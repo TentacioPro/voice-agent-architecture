@@ -112,3 +112,17 @@ export async function networkSample(room, previous) {
   return { result, received };
 }
 
+
+// Inbound bytes on the call's transport. This counts the SFU's RTCP and the agent's DTX packets,
+// so it keeps moving while the agent is silent and stops when the media path is cut.
+export async function transportBytes(room) {
+  const report = await microphone(room)?.getRTCStatsReport();
+  if (!report) return undefined;
+  let total;
+  for (const item of report.values()) {
+    if (item.type === 'transport' && Number.isFinite(item.bytesReceived)) total = (total ?? 0) + item.bytesReceived;
+  }
+  return total;
+}
+
+export const mediaWatchdog = { intervalMs: 500, stallMs: 2500, giveUpMs: 20000 };

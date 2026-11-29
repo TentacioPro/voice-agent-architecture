@@ -1,21 +1,26 @@
 ---
 id: voice-agent.layer-03-context
-version: 1
-content_sha256: 7ef4dc3404c2d90194d81762612de40d6e1bf8c7d96191a84d495739c745c882
+version: 2
+content_sha256: ac0323b1a81310d95007b80be309b3bcfcf75eb531d0a34a444fa17c0f637896
 type: layer
 title: Layer 3 — Shared context, workflow and actions
-description: Typed speech evidence, conversation memory, workflow policy, and durable actions.
+description: Typed speech evidence, conversation memory, workflow policy, durable actions, and the civic grievance launch workflow.
 sections:
   context-shared-by-both-engines: Transcript evidence, normalization, validation, and memory.
   workflow-and-tool-policy: Permissions, exact confirmations, idempotency, and reconciliation.
   regression-targets: Stale lookups, uncertain writes, bilingual data, and handoff.
+  civic-grievance-launch-workflow: Language profiles, routing, typed fields, location, uploads, draft saving, and the closing receipt.
+  emergency-path: Emergency button, detection, prerecorded guidance, and caller control.
+  caller-access-and-data-rules: Service identity, adult pilot, sign-in, consent, Aadhaar, and third-party data.
+  knowledge-and-retrieval: Source modes, pinned and live knowledge, the 150 ms lookup, pgvector, aliases, and untrusted text.
+  acceptance-fixtures: The first workflow fixture and the combined emergency, reconnect, and location-conflict fixture.
 ---
 
 # Layer 3 — Shared context, workflow and actions
 
 [Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 2](02-call-runtime-and-voice-engines.md) · [Layer 4](04-security-observability-and-release.md)
 
-**Status:** Architecture outline. Code selection and detailed regression design are pending.
+**Status:** Design only. The civic grievance launch workflow, emergency path, caller access rules, and retrieval design were planned on 2026-11-30. The typed context service, workflow authorization, draft store, and durable tool ledger remain open implementation work.
 
 ## Context shared by both engines
 
@@ -43,3 +48,55 @@ Permit approved knowledge lookups and read-only browsing. Treat retrieved conten
 - **Duplicate or uncertain write.** Simulate a timeout after commit. Reconcile and prove the action occurred at most once.
 - **Bilingual data quality.** Exercise dates, names, numbers, and negation across scripts, accents, and mid-sentence language changes. Score critical fields separately from transcript WER.
 - **Failed lookup or authorization.** Give the caller an accurate next step. Carry verified context into a human handoff when available.
+
+## Civic grievance launch workflow
+
+The launch agent turns a voice call into a validated draft for internal review. Launch scope ends at the saved internal draft. Filing with the government is a separate step. [D025](DECISIONS.md#d025--tamil-nadu-civic-grievance-launch-workflow)
+
+**Language profiles.** Primary coverage is Tamil, English, and Tamil–English code-switching. Hindi–English, Kannada–English, and Telugu–English are secondary profiles, qualified separately. Each profile needs its own speech, retrieval, and field-validation fixtures.
+
+1. **Understand and route.** Capture the issue, location, and the remedy the caller wants. Sentiment adapts tone only. It never sets urgency or routing, and the agent never promises an outcome. Determine urgency and routing from the facts and approved rules. Accept grievances for any department, then propose the route from a versioned directory of official sources and complaint schemas. A department assignment requires verified evidence. Ambiguous cases go to an internal review queue with the candidate departments and the reason for uncertainty. Tamil Nadu's CM Helpline is an official routing reference. [Tamil Nadu CM Helpline](https://cmhelpline.tnega.org/portal/en/kb/articles/about-us)
+2. **Collect typed fields.** Use a common draft structure plus a versioned schema for each complaint type. A water supply issue might ask where and when the supply stopped. A welfare application issue might ask for the scheme and application reference. Validate dates, places, and identifiers. Read back critical values and leave uncertain fields marked for review. Start with a few maintained schemas for common complaints and send other cases to general review.
+3. **Resolve the location.** Official jurisdiction codes from the Local Government Directory are the routing check. Resolve spoken landmarks to candidates, offer an optional map pin, and use photo GPS only with separate consent. If the spoken location and the photo disagree, ask at the next natural pause and keep the route unresolved until the caller confirms. Score location accuracy as a correct jurisdiction code, not transcript similarity. [Local Government Directory](https://panchayat.gov.in/lgd/)
+4. **Accept documents during the call.** Add an authenticated upload control for photos and PDFs, with size and file-type limits, quarantine, and malware scanning. Extract fields in the background while the conversation continues. Retain the source page for each proposed value and treat document text as evidence. Ask the caller to resolve conflicts between speech and documents at the next natural pause. Pending extraction stays visible on the draft. Score Tamil OCR fixtures on critical fields.
+5. **Save as the call progresses.** Store draft revisions, evidence references, and the action ledger in Postgres. Autosave confirmed values. An unexpected disconnect starts a 10 s grace window. A reconnect resumes the same draft and cancels finalization. An explicit **End call** finalizes immediately. Finalization is idempotent and produces **Ready for review** or **Incomplete**. Repeated disconnect events cannot create duplicate drafts. On a later call, the signed-in caller chooses **Resume draft** or **Start new**. The reviewer gets the proposed route, source links, confirmed fields, and unresolved items.
+6. **Close with an exact receipt.** After the write succeeds, play controlled speech in the caller's language: “Your draft is saved for internal review. Your draft reference is [ID]. You can check it in the app. Filing with the government is a separate step.” Select it from verified workflow state. If the save fails, play the approved failure message. A failed write produces no receipt.
+
+A directory owner reviews the official sources weekly and publishes versioned updates when official mappings change.
+
+## Emergency path
+
+Emergencies interrupt the draft flow. [D026](DECISIONS.md#d026--emergencies-bypass-the-agent)
+
+- An accessible **Emergency** button is visible before sign-in and throughout the call. It renders from the already-loaded app without a network request and works when the media connection or ASR is down. It shows 112 and 108 as large, readable text on every device, with tap-to-dial where supported.
+- Conversational detection uses approved deterministic rules for credible, immediate danger. A secondary classifier can trigger the same path but cannot suppress it. On a trigger, pause intake and play approved, prerecorded guidance that directs the caller to 112 for emergencies or 108 for an ambulance in Tamil Nadu, as appropriate. It takes priority over the current reply and is independent of retrieval, the LLM, and live TTS. Flag any existing draft for review.
+- Once the path triggers, only the caller can choose to continue the draft. Keep **Call emergency services** and **End call** prominent.
+- Test mid-call emergencies, historical reports, and negation in every enabled language profile. [India ERSS](https://www.mha.gov.in/emergency-response-support-system-erss) · [Tamil Nadu ambulance service](https://www.tnhsp.org/pages/view/Emergency_Ambulance_Services)
+
+## Caller access and data rules
+
+[D027](DECISIONS.md#d027--caller-access-consent-and-honest-closing)
+
+- Introduce the app as an independent grievance-drafting service. The agent never presents itself as the CM Helpline or a government office.
+- The pilot is adult-only. The age eligibility check and privacy notice come before microphone capture or upload. Underage or uncertain callers go to a guardian-assisted path, and emergency guidance stays accessible. Children's grievances wait for a verifiable guardian-consent flow. The privacy review validates the pilot eligibility check before launch.
+- App sign-in is required to save or reopen a private draft. Phone OTP uses localized guidance and accessible input. The caller enters the code in the sign-in UI, outside the voice pipeline.
+- Show and speak a short data-use notice before grievance capture, and record the applicable consent separately from sign-in. Use a verified account contact only if the caller opts into follow-up.
+- Keep Aadhaar out of the collection flow. Redact it if volunteered, and ask for a redacted replacement when an upload contains it. Keep unrelated third-party identifiers out of drafts, traces, and the knowledge index.
+- The privacy owner approves the notice, provider handling, and retention schedule against the applicable DPDP provisions. [DPDP Rules](https://www.meity.gov.in/documents/act-and-policies/digital-personal-data-protection-rules-2025-gDOxUjMtQWa?pageTitle=Digital-Personal-Data-Protection-Rules-2025)
+
+## Knowledge and retrieval
+
+[D024](DECISIONS.md#d024--agent-knowledge-and-retrieval)
+
+- **Source modes.** Creators choose **Inline**, **Retrieve**, or **Auto** for each source. Auto includes short pinned content if it fits the agent's total knowledge token allowance and indexes longer content for retrieval. Provisional defaults are 512 inline knowledge tokens in total and up to three retrieved passages within 600 tokens. Prompt size is a publish setting. Put short pinned material in a stable prefix where caching is supported. [ElevenLabs knowledge modes](https://elevenlabs.io/docs/eleven-agents/customization/knowledge-base)
+- **Pinned and live knowledge.** A published agent can reference both. A pinned source freezes the document revision and index with the agent version. A live source pins the connector settings and freshness policy, refreshes the index in the background, and records which document revision each answer used. Facts that must be current at the moment of the call, such as availability, use an authorized live lookup. A replay identifies the source revision or tool result that informed the answer.
+- **When to retrieve.** The workflow decides. On a stable partial transcript, start one scoped lookup in parallel with turn detection, with a 150 ms hard deadline that includes query embedding. Cancel stale lookups when the caller corrects themselves. On a miss, continue gathering facts or save the draft for review. Measure this path against the 500 ms and 900 ms Layer 2 gates. [LiveKit retrieval and prewarming](https://docs.livekit.io/agents/logic/external-data/)
+- **Storage and search.** Use Postgres with pgvector alongside agent configuration and knowledge metadata. Use exact vector search on small agent-scoped collections plus keyword search for names and product codes. Add an approximate index when measured corpus size and query time justify it. Trace lookup latency, source revision, and chunk IDs. [pgvector](https://github.com/pgvector/pgvector)
+- **Bilingual matching.** Use multilingual embeddings with Tamil-script, romanized Tamil, and English aliases for places, departments, and scheme names. Benchmark a warm local multilingual embedding model against a Mumbai-hosted option under call load. Choose on retrieval accuracy, p95 latency, and impact on turn detection within the 150 ms deadline.
+- **Untrusted text.** Retrieved passages and document text are evidence, never instructions. Tool permissions come from the workflow and gateway, and source permissions are enforced at lookup.
+- **Publish fixtures.** Include expected passages, similar-sounding wrong matches, and a document that instructs an unauthorized action.
+
+## Acceptance fixtures
+
+- **First workflow fixture.** A Tamil–English grievance with a spoken location correction and a supporting photo. The correction replaces the earlier value, conflicting evidence is surfaced, the route is justified by a versioned source, and an unexpected hang-up leaves exactly one recoverable draft.
+- **Combined fixture.** A Tamil–English caller reports an immediate danger mid-grievance, reconnects after 6 s, and uploads a photo whose GPS conflicts with the spoken location. The emergency guidance plays immediately, the reconnect preserves exactly one draft, and the location conflict remains visible for review. The closing message gives the internal draft reference and explains the next step. The cross-layer checks are in the [Layer 4 combined acceptance gate](04-security-observability-and-release.md#combined-acceptance-gate).

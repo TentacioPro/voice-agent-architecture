@@ -1,9 +1,7 @@
 """Serve the browser caller, room credentials and the bounded staging trace store."""
 
 import argparse
-import asyncio
 import hmac
-import json
 import math
 import os
 import secrets
@@ -29,6 +27,7 @@ BROWSER_EVENTS = {
     "microphone_unmuted", "microphone_changed", "speaker_changed", "capture_settings",
     "remote_audio_subscribed", "remote_audio_playing", "playback_blocked", "peer_connected",
     "room_reconnecting", "room_reconnected", "room_disconnected", "network_sample", "client_error",
+    "media_stalled", "media_restored", "media_lost",
 }
 WORKER_EVENTS = {
     "worker_connecting", "worker_ready", "worker_closed", "worker_error", "asr_final",
@@ -270,7 +269,7 @@ async def end_call(request):
     except api.TwirpError as error:
         if error.code != "not_found":
             raise web.HTTPBadGateway(text="Could not close the room. Retry End call.") from None
-    except (OSError, asyncio.TimeoutError):
+    except (TimeoutError, OSError):
         raise web.HTTPBadGateway(text="Could not close the room. Retry End call.") from None
     finally:
         call.ending = False

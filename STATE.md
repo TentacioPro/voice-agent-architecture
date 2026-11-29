@@ -1,16 +1,16 @@
 ---
 id: voice-agent.state
-version: 9
-content_sha256: cdbd82aab8a8b043827f137f1fc8dc50e6fb6be8bc8034ddee2dbc4c7786c897
+version: 11
+content_sha256: 79750b42ac5e16f356595dff2adecbdf855071368e0861df9203d04aafdc78bf
 type: checkpoint
 title: Current state
 description: Active scope and the first open gate for the next session.
-active_scope: Layer 1 acceptance for the India app-calling launch
-checkpoint: App calling is ready for controlled staging. Layer 1 production acceptance and hosted-agent reliability are open.
+active_scope: Layer 1 acceptance for the Tamil Nadu civic grievance app launch
+checkpoint: All four layers are planned for the civic grievance agent platform. React calls survive a caller-only link drop in the lab. Bandwidth, jitter, burst loss, TURN/TLS, devices, the 10 s retry state, and the hosted agent are open.
 read_first: where-to-resume
 sections:
   where-to-resume: Latest result, staging gates, blockers, and next action.
-  open-choices: Launch workflow, language, carrier, provider, and operating choices.
+  open-choices: What launch planning settled and the choices that remain open.
   other-layers: Implementation and verification status outside the active scope.
   constraints-to-carry-forward: User directions that still apply.
 ---
@@ -19,11 +19,15 @@ sections:
 
 [Notebook home](README.md) · [Decisions](DECISIONS.md) · [Test evidence](TEST-EVIDENCE.md)
 
-**Last updated** — 2026-11-30. **Active scope** — Layer 1 acceptance for the India app-calling launch.
+**Last updated** — 2026-11-30. **Active scope** — Layer 1 acceptance for the Tamil Nadu civic grievance app launch.
 
 ## Where to resume
 
-The React console is ready for controlled staging. The manual path passed in the local lab and through the India Cloud endpoint, including forced TURN/TLS. The first open Layer 1 gate is a paired clean and impaired WebRTC run through the actual React Call flow and deterministic responder. Exercise link loss during active audio and verify the next turn, then repeat the device and acoustic cases on physical iOS Safari and Android Chrome behind staging HTTPS. Repeat the combined fault cases with the hosted ASR, LLM, and TTS cascade when provider credentials are available. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk) · [Readiness matrix](01-media-and-audio-front-end.md#app-calling-production-readiness)
+Planning for all four layers closed on 2026-11-30. The launch product is a versioned agent platform whose first agent turns a Tamil, English, or Tamil–English voice call into a civic grievance draft for internal review. Each layer file now carries its launch rules: [Layer 1 exit criteria](01-media-and-audio-front-end.md#launch-exit-criteria), [Layer 2 launch decisions](02-call-runtime-and-voice-engines.md#launch-decisions), the [Layer 3 civic workflow](03-shared-context-workflow-and-actions.md#civic-grievance-launch-workflow), and the [Layer 4 agent platform](04-security-observability-and-release.md#agent-platform-and-studio). See [D018](DECISIONS.md#d018--layer-1-launch-exit-criteria) through [D031](DECISIONS.md#d031--canary-alerting-and-security-baseline). None of this is implemented yet. Implementation continues on the Layer 1 open gates, measured against the exit criteria.
+
+The paired clean and link-drop run through the React Call flow and deterministic responder now passes in the local impair gate. An 8 s caller-only media outage recovers in 320–450 ms after the link returns. The old reply stays silent, one track per direction remains, and the next exchange works. The SDK alone left the caller on **Connected** over 17–45+ s of dead air, so the console now has a media watchdog. It shows **Reconnecting audio** within 3.4 s and ends a lost call with a retry message after about 20 s. See [E011](TEST-EVIDENCE.md#e011--react-call-link-drop-before-the-watchdog), [E012](TEST-EVIDENCE.md#e012--react-call-media-watchdog), and [D017](DECISIONS.md#d017--watch-for-dead-air-in-the-app).
+
+The first open gate is to expand the impair gate with bandwidth caps, jitter, and burst loss, and to shorten the watchdog's lost-call threshold so **Retry** or **End call** appears by 10 s, then run the same cases over direct WebRTC and forced TURN/TLS. The lab has no TURN server yet, so this needs one or a staging route. Keep the unexplained stale-reply burst from E011 under watch with inbound retransmission evidence. Then repeat the device and acoustic cases on physical iOS Safari and Android Chrome behind staging HTTPS, and confirm the watchdog thresholds on mobile links. Rerun the same faults with the hosted ASR, LLM, and TTS cascade to separate transport silence from provider or playback silence. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk) · [Readiness matrix](01-media-and-audio-front-end.md#app-calling-production-readiness)
 
 The notebook checkpoint now includes the portable project-notebook skill. Resume from this file's YAML header and keep using the voice-agent notebook's existing version checker. See [D012](DECISIONS.md#d012--use-the-installed-skill-with-the-existing-notebook) and [E005](TEST-EVIDENCE.md#e005--notebook-tooling-verification).
 
@@ -33,28 +37,39 @@ The notebook checkpoint now includes the portable project-notebook skill. Resume
 | Cloud media smoke test | Passed through the India realtime endpoint from a single test host. Both SDK receivers decoded their expected markers. See [E007](TEST-EVIDENCE.md#e007--india-livekit-cloud-smoke-test). |
 | Cloud SIP loopback | Passed through the India SIP endpoint with an authenticated test trunk. Verified two-way RTP, DTMF, and far-leg hang-up. See [E008](TEST-EVIDENCE.md#e008--india-livekit-cloud-sip-loopback). |
 | India browser direct and TURN/TLS | Passed on one Windows host with no failures across 20 pairs. Marker round-trip p95 was 310 ms direct and 350 ms relayed. See [E009](TEST-EVIDENCE.md#e009--india-browser-direct-and-turntls-comparison). |
-| Network and device acceptance | Pending. Exercise controlled bandwidth, loss and jitter, Wi-Fi-to-mobile handoff, full rejoin, and physical microphone and speakerphone behavior. |
+| Network and device acceptance | Started. The local impair gate passes a caller-only link drop and a lost link from the React Call button, with the dead-air watchdog. See [E012](TEST-EVIDENCE.md#e012--react-call-media-watchdog). Bandwidth caps, jitter, burst loss, forced TURN/TLS, Wi-Fi-to-mobile handoff, full rejoin, and physical microphone and speakerphone behavior are pending. |
 | Phone release acceptance | Provider/PSTN call testing is paused. Carrier qualification belongs to the later phone release. See [D015](DECISIONS.md#d015--pause-provider-call-testing). |
-| Capacity and operations | Pending. Establish expected peak concurrency, measure media-specific budgets, and test queue bounds, production room access, durable traces, alerts, draining, and rollback. |
-| End-to-end app call | Manual browser audio, controls, trace export, and hang-up passed. Hosted turn-taking, interruption, ASR/LLM/TTS failure handling, the launch workflow, and 500 ms p95 caller-side timing are open. See [E010](TEST-EVIDENCE.md#e010--react-call-console-and-manual-audio). |
+| Capacity and operations | Pending. The provisional load gate is 50 sustained calls for 30 minutes and a 100-call burst, with 100 and 200 connected participants budgeted. See [D018](DECISIONS.md#d018--layer-1-launch-exit-criteria). Test queue bounds, production room access, durable traces, alerts, draining, and rollback. |
+| End-to-end app call | Manual browser audio, controls, trace export, and hang-up passed. Hosted turn-taking, interruption, ASR/LLM/TTS failure handling, the civic grievance workflow, and the 500 ms and 900 ms p95 caller-side gates are open. See [E010](TEST-EVIDENCE.md#e010--react-call-console-and-manual-audio). |
 
 The pinned Python RTC SDK sends `track_unsubscribed` without necessarily ending the old stream iterator. Close that reader explicitly and validate audio on its replacement. See [E004](TEST-EVIDENCE.md#e004--track-unsubscribe-and-reader-lifetime).
 
 ## Open choices
 
-The rollout targets India first and the US later. The launch workflow, first language pair, expected peak call count, final transport budgets, staging carrier, and production speech providers remain open. Tamil–English, appointments, and the current cascade vendors were used as examples or baseline candidates. See [D013](DECISIONS.md#d013--india-first-with-us-expansion).
+Launch planning settled the workflow ([D025](DECISIONS.md#d025--tamil-nadu-civic-grievance-launch-workflow)), the primary and secondary language profiles, the provisional peak and transport budgets ([D018](DECISIONS.md#d018--layer-1-launch-exit-criteria)), the media platform ([D019](DECISIONS.md#d019--responsive-web-on-livekit-cloud-india)), and the worker region ([D020](DECISIONS.md#d020--two-latency-gates-and-a-mumbai-cascade)). The rollout still targets India first and the US later ([D013](DECISIONS.md#d013--india-first-with-us-expansion)).
+
+Still open:
+
+- A traffic forecast to replace the provisional 50-call capacity.
+- The qualified ASR, LLM, and TTS routes. Deepgram, OpenAI, and Cartesia remain candidates.
+- The embedding choice, local or Mumbai-hosted.
+- Privacy review outcomes for the notice, the eligibility check, provider handling, the 30-day replay window, and the 7-day pilot audio limit.
+- Any cross-region fallback for the India media region.
+- The staging carrier for the later phone release.
 
 ## Other layers
 
 | Layer | State |
 |---|---|
-| [Layer 2](02-call-runtime-and-voice-engines.md) | Earlier work left a hosted-cascade worker and lab coverage for controlled playback and a spoken correction with scripted STT. Hosted provider calls, end-to-end latency, semantic backchannel behavior, the speech-native challenger, and the booking fixture remain unverified or unimplemented as described in the layer file. The current work stays on Layer 1. |
-| [Layer 3](03-shared-context-workflow-and-actions.md) | Design only. The typed context service, workflow authorization, and durable tool ledger are still open implementation work. |
-| [Layer 4](04-security-observability-and-release.md) | The staging console has role access codes, media diagnostics, and bounded in-memory trace export. Production identity, durable telemetry, alerting, canary, and rollback remain open. |
+| [Layer 2](02-call-runtime-and-voice-engines.md) | Earlier work left a hosted-cascade worker and lab coverage for controlled playback and a spoken correction with scripted STT. Launch decisions are planned: two latency gates, the Mumbai worker, stage ceilings, interruption timing, the filing guard, and pinned agent configuration. Hosted provider calls and all of these rules remain unimplemented. The speech-native challenger is post-launch. |
+| [Layer 3](03-shared-context-workflow-and-actions.md) | Design only. The civic grievance workflow, emergency path, caller access rules, and retrieval design are planned. The typed context service, draft store, retrieval index, workflow authorization, and durable tool ledger are open implementation work. |
+| [Layer 4](04-security-observability-and-release.md) | The staging console has role access codes, media diagnostics, and bounded in-memory trace export. Studio, the four roles, retention, alerting, canary, and the security baseline are planned. Production identity, durable telemetry, Studio, alerting, canary, and rollback remain open. |
 
 ## Constraints to carry forward
 
 - Treat this as a standalone project. The user excluded NammaKural and NammaKural Studio.
 - Reuse open-source infrastructure and upstream code. Use hosted LLMs. The Deepgram, OpenAI, and Cartesia adapters in the worker are a baseline selection awaiting live qualification.
 - Use real audio and receiver-side assertions. State which path ran and what remains open. The 500 ms p95 whole-agent target is distinct from any local playback sample and from media-only production budgets.
+- The product is an agent platform. Each call pins a published agent version and a runtime release, and the runtime enforces the same deadlines and safety rules for every configuration.
+- Emergency guidance never depends on retrieval, the LLM, live TTS, or a network request.
 - Keep one Markdown document per layer. For the user's update command, follow [Update md file system](README.md#update-md-file-system) and apply the session's new material to the existing notebook.

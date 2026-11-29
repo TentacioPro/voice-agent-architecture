@@ -57,10 +57,14 @@ class ProbeFailure(Exception):
 
 async def run_probe(
     url: str, token: str, role: str, remote_identity: str, timeout: float,
+    exchanges: int = 1, reply_frames: int = 90,
 ) -> None:
+    """Exchange markers ``exchanges`` times, following the remote track across replacements."""
     room = rtc.Room()
-    remote_audio = asyncio.get_running_loop().create_future()
     source = rtc.AudioSource(RATE, 1, queue_size_ms=80)
+    remote: dict[str, rtc.Track | None] = {"track": None}
+    track_ready = asyncio.Event()
+    track_changed = asyncio.Event()
     stage = "room connection"
 
     def log(event: str, **details: object) -> None:
@@ -68,12 +72,48 @@ async def run_probe(
             "time": datetime.now(UTC).isoformat(), "role": role, "event": event, **details,
         }), flush=True)
 
+    def remote_audio(track, participant) -> bool:
+        return participant.identity == remote_identity and track.kind == rtc.TrackKind.KIND_AUDIO
+
     @room.on("track_subscribed")
     def on_track(track, publication, participant):
-        if (participant.identity == remote_identity
-                and track.kind == rtc.TrackKind.KIND_AUDIO
-                and not remote_audio.done()):
-            remote_audio.set_result(track)
+        if not remote_audio(track, participant):
+            return
+        replaced = remote["track"] is not None
+        remote["track"] = track
+        track_ready.set()
+        track_changed.set()
+        log("subscribed", track_sid=track.sid, replaced=replaced)
+
+    @room.on("track_unsubscribed")
+    def on_untrack(track, publication, participant):
+        if remote_audio(track, participant) and remote["track"] is track:
+            # The pinned SDK can keep the old reader open; release it and wait for the replacement.
+            remote["track"] = None
+            track_ready.clear()
+            track_changed.set()
+            log("unsubscribed", track_sid=track.sid)
+
+    async def receive(frequency: int, exchange: int) -> None:
+        while True:
+            await track_ready.wait()
+            track = remote["track"]
+            track_changed.clear()
+            async with aclosing(rtc.AudioStream(
+                track, sample_rate=RATE, num_channels=1, frame_size_ms=10, capacity=200,
+            )) as stream:
+                found = asyncio.create_task(find_tone(stream, frequency, timeout))
+                changed = asyncio.create_task(track_changed.wait())
+                try:
+                    done, _ = await asyncio.wait({found, changed}, return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    for task in (found, changed):
+                        task.cancel()
+                    await asyncio.gather(found, changed, return_exceptions=True)
+                if found in done and not found.cancelled():
+                    found.result()
+                    log("received", frequency_hz=frequency, exchange=exchange)
+                    return
 
     try:
         async with asyncio.timeout(timeout):
@@ -86,32 +126,26 @@ async def run_probe(
             )
             log("published")
             stage = "remote audio subscription"
-            track = await remote_audio
-            log("subscribed", track_sid=track.sid)
-            async with aclosing(rtc.AudioStream(
-                track, sample_rate=RATE, num_channels=1, frame_size_ms=10, capacity=200,
-            )) as stream:
-                async def receive(frequency: int) -> None:
-                    await find_tone(stream, frequency, timeout)
-                    log("received", frequency_hz=frequency)
-
+            await track_ready.wait()
+            for exchange in range(1, exchanges + 1):
                 if role == "caller":
-                    reply = asyncio.create_task(receive(RESPONDER_MARKER))
+                    reply = asyncio.create_task(receive(RESPONDER_MARKER, exchange))
                     try:
-                        stage = "caller marker playback"
+                        stage = f"caller marker playback {exchange}"
                         await send(source, CALLER_MARKER, count=90)
-                        log("sent", frequency_hz=CALLER_MARKER)
-                        stage = "response marker reception"
+                        log("sent", frequency_hz=CALLER_MARKER, exchange=exchange)
+                        stage = f"response marker reception {exchange}"
                         await reply
                     finally:
                         reply.cancel()
                         await asyncio.gather(reply, return_exceptions=True)
                 else:
-                    stage = "caller marker reception"
-                    await receive(CALLER_MARKER)
-                    stage = "response marker playback"
-                    await send(source, RESPONDER_MARKER, count=90)
-                    log("sent", frequency_hz=RESPONDER_MARKER)
+                    stage = f"caller marker reception {exchange}"
+                    await receive(CALLER_MARKER, exchange)
+                    stage = f"response marker playback {exchange}"
+                    log("reply_started", frequency_hz=RESPONDER_MARKER, exchange=exchange)
+                    await send(source, RESPONDER_MARKER, count=reply_frames)
+                    log("sent", frequency_hz=RESPONDER_MARKER, exchange=exchange)
     except TimeoutError as exc:
         raise ProbeFailure(f"Timed out during {stage}") from exc
     except AssertionError as exc:
@@ -119,7 +153,6 @@ async def run_probe(
     except Exception as exc:
         raise ProbeFailure(f"Failed during {stage} ({type(exc).__name__})") from exc
     finally:
-        remote_audio.cancel()
         try:
             await asyncio.wait_for(room.disconnect(), timeout=5)
         finally:
@@ -131,7 +164,11 @@ def main() -> None:
     parser.add_argument("role", choices=("caller", "responder"))
     parser.add_argument("--remote-identity", required=True, help="Expected remote participant identity")
     parser.add_argument("--timeout", type=float, default=60, help="Exchange deadline in seconds")
+    parser.add_argument("--exchanges", type=int, default=1, help="Marker exchanges to complete")
+    parser.add_argument("--reply-ms", type=int, default=900, help="Responder marker length in milliseconds")
     args = parser.parse_args()
+    if args.exchanges < 1 or not 100 <= args.reply_ms <= 10_000:
+        parser.error("--exchanges must be at least 1 and --reply-ms between 100 and 10000")
     if not math.isfinite(args.timeout) or args.timeout <= 0:
         parser.error("--timeout must be a positive finite number")
 
@@ -145,7 +182,10 @@ def main() -> None:
         parser.error("Set VOICE_MEDIA_PROBE_TOKEN to a short-lived room token")
 
     try:
-        asyncio.run(run_probe(url, token, args.role, args.remote_identity, args.timeout))
+        asyncio.run(run_probe(
+            url, token, args.role, args.remote_identity, args.timeout,
+            exchanges=args.exchanges, reply_frames=args.reply_ms // 10,
+        ))
     except ProbeFailure as exc:
         parser.exit(1, f"{exc}\n")
 

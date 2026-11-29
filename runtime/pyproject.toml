@@ -5,7 +5,11 @@ requires-python = ">=3.11,<3.14"
 dependencies = ["livekit-agents[cartesia,deepgram,openai,silero]==1.9.0"]
 
 [dependency-groups]
-dev = ["pytest==8.4.2", "playwright==1.65.1"]
+dev = [
+    "pytest==8.4.2",
+    "playwright==1.65.1",
+    "ruff==0.17.5",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -15,4 +19,14 @@ markers = [
   "staging: opt-in staged media checks against a configured endpoint",
   "layer1: media and telephony acceptance",
   "layer2: call runtime acceptance",
+  "impair: media-path fault cases that need the impairment overlay",
 ]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = [".uv-cache", "artifacts", "web"]
+
+[tool.ruff.lint]
+# Correctness, bug-prone patterns, import order, and modern syntax. Line length is left to review.
+select = ["E4", "E7", "E9", "F", "B", "I", "UP"]

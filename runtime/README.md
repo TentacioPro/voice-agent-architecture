@@ -1,13 +1,14 @@
 ---
 id: voice-agent.runtime.runbook
-version: 4
-content_sha256: cadf6184a445ed326c8c3962fb772f12d20d0e1d23e7ff5e594bfcc40bd2e320
+version: 7
+content_sha256: 2818d9f9a9db20ee625542fa37fd67ff8bd085c2b20855f797247b9eb4ac149e
 type: runbook
 title: Standalone voice runtime
 description: Commands and prerequisites for the local media lab and hosted cascade worker.
 sections:
   lab-setup: Dependency setup, local browser and SIP gates, and teardown.
   staging-media-probe: Independent caller and responder commands for a staging room.
+  media-path-impairment: Fault overlay, caller-only link drop, and saved evidence.
   react-call-console: Caller and operator UI, capture settings, tracing, and browser end-to-end checks.
   hosted-worker: Provider configuration, worker startup, and release prerequisites.
 ---
@@ -27,6 +28,15 @@ npm ci --ignore-scripts
 ```
 
 The default Windows gate runs Layer 1 only. Use `./scripts/run-lab.ps1 -Gate media` for the joint media suite.
+
+Lint before committing. Both commands must exit clean.
+
+```powershell
+uv run --locked ruff check
+npm --prefix web run lint
+```
+
+Ruff rules live in `pyproject.toml`, and the console's ESLint rules, including the React hooks rules, live in `web/eslint.config.js`. Install the console's dev dependencies with `npm ci` in `web` first.
 
 On Linux, set `VOICE_LAB_NODE_IP` to a test runner interface address reachable by the SDK and browser. Install Chromium with `uv run --locked playwright install --with-deps chromium`. Start the lab with `docker compose -p voice-layer12 up -d --wait`. Set `VOICE_LAB_URL=ws://127.0.0.1:17880`, `VOICE_LAB_BROWSER=chromium`, and `VOICE_LAB_SIP_ADDRESS=sip`, then run `uv run --locked pytest -q -s -m layer1`. Stop it with `docker compose -p voice-layer12 down`.
 
@@ -59,6 +69,20 @@ uv run --locked pytest -q -s -m staging tests/test_browser_media.py
 
 Each pair sends the same 500 Hz tone from the browser and waits for the responder's 900 Hz reply. The direct run removes TURN servers from the browser's ICE config. The relay run permits only TURN/TLS servers and verifies TLS evidence on the selected inbound and outbound audio paths. The summary gives marker round-trip and join-to-reply marker p50 and p95, failed samples, and the paired relay-minus-direct delta. The round trip includes marker detection and buffering at both receivers.
 
+## Media-path impairment
+
+`./scripts/run-lab.ps1 -Gate impair` runs paired clean and link-drop calls from the React **Call** button against the deterministic responder in `media_probe.py`. The responder hears the 500 Hz caller marker and replies with 900 Hz. Here it completes two exchanges, and follows a replaced remote track if one appears.
+
+The gate adds `compose.impair.yaml` on top of the lab. LiveKit moves from the shared UDP port to a per-connection range (50000–50039), so each peer connection binds its own ports. A fault sidecar, `infra/impair`, shares LiveKit's network namespace and runs `fault drop <ports>`, `fault clear`, `fault ports`, and `fault show`. Signaling on 7880 is never touched.
+
+- **Caller ports.** Docker Desktop rewrites the server's source port, so the browser sees a peer-reflexive port that never appears in the container. The test reads the bound ports on the server side. It takes a baseline before **Call**, waits for a connected media path, then attributes the new ports to the caller before the responder joins.
+- **The drop.** The fault drops the caller's ports in both directions, plus new UDP flows in either direction and ICE/TCP. Without the egress rule, a server-initiated ICE restart on a fresh port bypasses the outage.
+- **The link-drop case.** It cuts media about 300 ms into a 3 s reply and holds the outage for 8 s. It then checks that no old-reply audio plays after the lift, that exactly one remote audio element and one audio track per participant remain, and that a second exchange succeeds.
+
+Each case writes `artifacts/impairment/<time>-<case>.json`. The file holds the call ID, selected ICE path, marker round trips, ICE and UI state timelines, inbound RTP counters, and the exported call trace. On a failure it also holds the exception, fault rule counters, and bound ports.
+
+A third case, `link-lost`, never lifts the fault and expects the console's watchdog to end the call with the lost-connection message and the **Call** button available. The link-drop case asserts that **Reconnecting audio** appears within 5 s and that **Connected** returns after the lift. Bandwidth caps, jitter, burst loss, and forced TURN/TLS are not covered yet.
+
 ## Hosted worker
 
 The worker takes explicit LiveKit, Deepgram, OpenAI, and Cartesia settings listed in `.env.example`. Supply settings via the process environment or container secret injection. Run `uv run --locked python src/voice_runtime/worker.py start` or build the Dockerfile and run it with the same environment. The worker uses named dispatch, prewarms Silero VAD, pins model configuration at startup, and disables session recording.
@@ -79,6 +103,6 @@ Open `http://127.0.0.1:8080`. In `manual` mode, open a second browser window, se
 
 Set `VOICE_WEB_AGENT_MODE=hosted` and run the configured named cascade worker for AI calls. Configure `VOICE_WEB_TRACE_SECRET` on both processes and `VOICE_WEB_TRACE_URL` on the worker to send stage timings to the same call trace. The worker emits structured logs keyed by call ID and sends the trace in a bounded background batch. The console's event schema stores timing, route, and capture settings. It excludes audio, transcripts, device labels, and access credentials.
 
-Mic capture starts with echo cancellation, noise suppression, automatic gain control, and preferred mono audio. The audio settings show both preferences and values reported by the browser, which can vary by device. The SDK uses its speech Opus preset, discontinuous transmission, and redundancy. It manages reconnect and the fallback media route. The React app batches diagnostics outside the audio flow. Speaker selection is available where the browser exposes that capability.
+Mic capture starts with echo cancellation, noise suppression, automatic gain control, and preferred mono audio. The audio settings show both preferences and values reported by the browser, which can vary by device. The SDK uses its speech Opus preset, discontinuous transmission, and redundancy. It manages reconnect and the fallback media route. The SDK reconnects only after ICE fails, so the console runs a media watchdog (`mediaWatchdog` in `web/src/call-client.js`). Once a remote audio track is subscribed, it reads inbound transport bytes every 500 ms. After 2.5 s without inbound bytes it shows **Reconnecting audio** and records `media_stalled`, and it records `media_restored` when bytes return. After 20 s it ends the call, records `media_lost`, and tells the caller to call again. The React app batches diagnostics outside the audio flow. Speaker selection is available where the browser exposes that capability.
 
 After building the console, `./scripts/run-lab.ps1 -Gate layer1` includes a two-browser manual-audio test with receiver-side tone assertions, controls, trace authorization, export, and clean hang-up. This lab covers Chromium and a mobile-sized viewport. Physical Android Chrome and iOS Safari, acoustic echo, weaker links, and the hosted cascade's receiver-side p95 require separate qualification. [Layer 1 app plan](../01-media-and-audio-front-end.md#next-steps-for-app-calling)

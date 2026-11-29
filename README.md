@@ -1,7 +1,7 @@
 ---
 id: voice-agent.notebook
-version: 9
-content_sha256: c429cb253ed5edf61c8fd7fb3eabd303a9d21218bab071e99afa509ac429a275
+version: 11
+content_sha256: e73a81f3504c5cd3657788d48d607ea6b9cdb872c2e0b98948a43d11c7a7b57d
 type: index
 title: Voice agent project notebook
 description: Entry point for resuming and updating the fixed project notebook.
@@ -16,7 +16,7 @@ sections:
 
 # Voice agent project notebook
 
-Start with [Current state](STATE.md). The active work is **Layer 1 acceptance for the India app-calling launch**. React manual calls passed in Chromium. Next, qualify impaired WebRTC and physical mobile audio, then exercise the same cases with the hosted agent. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk)
+Start with [Current state](STATE.md). The active work is **Layer 1 acceptance for the Tamil Nadu civic grievance app launch**. All four layers are planned. React calls survive a caller-only link drop in the lab, and the console reports dead air. Next, add bandwidth, jitter, burst loss, TURN/TLS, and the 10 s retry state to the impair gate, then qualify physical mobile audio and the hosted agent. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk)
 
 [Architecture diagram](../voice-agent-architecture.html) · [Folder picture](../voice-agent-architecture-folder.png) · [Runtime and test commands](runtime/README.md)
 

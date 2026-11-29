@@ -13,7 +13,6 @@ from playwright.async_api import Browser, async_playwright
 
 from voice_runtime.media_probe import run_probe
 
-
 FIXTURE = Path(__file__).with_name("fixtures") / "browser_media_probe.js"
 SDK_BUNDLE = FIXTURE.parents[2] / "node_modules/livekit-client/dist/livekit-client.umd.js"
 ROUTES = ("direct", "relay-tls")

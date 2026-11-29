@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 9
-content_sha256: 20475ea7233491f0b94fb7fc947c0fd5307f8d7cd2994a4aa8b5867071bbb684
+version: 11
+content_sha256: 8511fc6fc102959f9833908c489a1ae9ca7f60c896e4f10e9be7fadf53df6a48
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -16,6 +16,8 @@ sections:
   e008--india-livekit-cloud-sip-loopback: Authenticated SIP signaling, two-way RTP, DTMF, and hang-up through the India endpoint.
   e009--india-browser-direct-and-turntls-comparison: Paired browser media measurements on one staging test host.
   e010--react-call-console-and-manual-audio: Local React audio and trace checks plus manual calls through the India endpoint.
+  e011--react-call-link-drop-before-the-watchdog: Caller-only media faults from the React Call button, dead air, and one stale-audio burst.
+  e012--react-call-media-watchdog: Stall notice, recovery, and clear end state under the same faults.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -134,6 +136,52 @@ The final staging fixture passed a fresh one-pair smoke test. The local browser 
 On the dummy India Cloud project, a manual app call started both browser audio players, showed echo cancellation active in Chromium, exported the shared trace, and ended the room. On that call, the elapsed time from the caller's tap to room connection was 2,529 ms, and to microphone publication was 2,768 ms. The operator joined separately. An additional app call forced the caller through TURN/TLS, showed that route in the console, and started audio in both browsers.
 
 The app shell JavaScript measured 58,137 bytes with Brotli compression. The separate LiveKit SDK chunk measured 134,585 bytes. The build produced byte-matching Brotli and gzip representations. Physical mobile devices, real acoustic echo suppression, scripted impairment and handoff, and the hosted-agent receiver-side 500 ms p95 target remain open. [React runbook](runtime/README.md#react-call-console)
+
+## E011 — React call link drop before the watchdog
+
+**2026-11-30** · Ran `./scripts/run-lab.ps1 -Gate impair` from `runtime`. The host was Windows 11 running Docker Desktop on WSL2, with Docker 29.8.0 and Compose v5.5.1. The stack was LiveKit 1.13.11 with the per-connection UDP range 50000–50039, Playwright 1.65.1 driving installed Edge, and livekit-client 2.25.0, which uses one peer connection for both directions. The node IP was 192.168.1.4. Each call started at the React **Call** button. The caller sent a scripted 500 Hz marker, and the deterministic responder replied with a 3 s 900 Hz marker. The fault dropped only the caller's media ports. Signaling stayed up. [Runbook](runtime/README.md#media-path-impairment) · [D016](DECISIONS.md#d016--fault-only-the-callers-media-path-in-the-lab)
+
+Three problems came up while building the harness. Each is fixed in the gate.
+
+- The browser saw the server as a peer-reflexive candidate on a port that never appears inside the container, because Docker Desktop rewrites it. The first drop matched nothing. The test now reads the caller's ports on the server side.
+- A server-initiated ICE restart on a fresh port went out through egress and bypassed the outage. Holding new flows in both directions fixed it.
+- The SDK reconnects only once ICE reaches `failed`. With the outage held, the UI stayed on **Connected** over dead air for 17 s, 33 s, and more than 45 s in separate runs.
+
+The fixed case cut media about 300 ms into the reply and held the outage for 8 s. Across 24 gate runs, the link-drop case passed 23 times and the clean case passed 23 times.
+
+| Measure | Observed range |
+|---|---|
+| Marker round trip, clean and link-drop | 130–200 ms |
+| Cut to ICE `disconnected` | 4.9–7.7 s |
+| Start of the clear command to ICE `connected` (18 runs; the clear itself took 230–440 ms) | 110–580 ms |
+| ICE reconnect plus one marker round trip | 280–670 ms |
+
+In passing runs, the old reply stayed silent after recovery. One remote audio element remained, and one audio track per participant remained on the server. The second exchange succeeded. The UI never showed **Reconnecting audio** during the 8 s outage.
+
+Two runs failed.
+
+- **Stale reply audio.** In one link-drop run, about 360 ms after recovery, the caller decoded a 100 ms burst of the old 900 Hz reply. The responder had finished sending that reply before the fault lifted. Retransmission of the outage gap is the leading explanation. It is unconfirmed, because this Edge build does not report `nackCount` or retransmitted packets on inbound audio. Ten later runs that recorded inbound counters did not reproduce it.
+- **A clean case before connection.** One clean case failed before the call connected. Its cause was not recorded, because exception capture was added after that run.
+
+The default joint media gate passed with the extended responder: `10 passed, 3 deselected in 30.37s`. Each case saved its call ID, ICE path, receiver timings, state timelines, inbound counters, and call trace in `runtime/artifacts/impairment/`, which is local and not committed.
+
+Not covered here: bandwidth caps, jitter, burst loss, forced TURN/TLS, Wi-Fi-to-mobile handoff, HTTP throttling, physical devices, and the hosted cascade.
+
+## E012 — React call media watchdog
+
+**2026-11-30** · Added the console's media watchdog and reran the impair gate five times with three cases each. All 15 passed. [D017](DECISIONS.md#d017--watch-for-dead-air-in-the-app)
+
+| Case | Result |
+|---|---|
+| Clean | Marker round trip 140–190 ms. No stall, reconnect, or loss events in the trace. |
+| Link drop, 8 s | **Reconnecting audio** appeared 2.9–3.4 s after the cut. **Connected** returned 0.6–1.1 s after the start of the clear command. ICE reconnect plus one marker round trip took 320–450 ms. No stale audio played. Exactly one track per direction remained. The trace held `media_stalled` and `media_restored`. |
+| Link lost | **Reconnecting audio** appeared 2.9–3.4 s after the cut. The call ended 20.1–21.2 s after the cut, with “The connection was lost. Check your network and call again.” and the **Call** button available. The trace held `media_lost`. |
+
+The pre-commit review found that a watchdog-ended call left the room and call record open on the server. The console now sends the same best-effort close request as **End call**, and the link-lost case asserts that the server marks the call ended. After that fix, two more impair runs passed all three cases, and the lost calls ended on the server 20.5 s and 21.1 s after the cut.
+
+The final app shell measured 58,608 bytes with Brotli compression, 471 bytes more than in E010. The LiveKit SDK chunk was unchanged. The watchdog thresholds are lab values. They have not been checked against weak mobile links, where a 2.5 s inbound gap may appear without an outage.
+
+The default gate passed with the rebuilt console, including the two-browser React manual call: `8 passed, 3 skipped, 3 deselected in 24.63s`. The three skipped cases are the impair cases, which need the overlay. After the close-request fix, the gate passed three of four runs, for example `8 passed, 3 skipped, 3 deselected in 21.46s`. The failing run's test was not captured. One further attempt failed to start the lab stack and passed on a clean restart. E006 records an earlier intermittent four-room timeout in this gate.
 
 ## Record the next run
 

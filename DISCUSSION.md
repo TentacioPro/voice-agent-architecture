@@ -1,7 +1,7 @@
 ---
 id: voice-agent.discussion
-version: 3
-content_sha256: f523d07115498f32a9f998f67408c0bc366b604769ad885d8904af26373da8eb
+version: 5
+content_sha256: 1bf500345835f033ffae108d509ecac12dc21cf3bf499e23743f100469c343c2
 type: discussion-notes
 title: Discussion notes
 description: Subject index of brainstormed designs, use cases, and examples.
@@ -22,7 +22,8 @@ This is a topic index of the conversation. Use the layer documents for detailed 
 
 ## Product and conversation
 
-- Start with one caller job. Booking and support were examples. No launch workflow has been selected.
+- Start with one caller job. Booking and support were early examples. The launch job is a Tamil Nadu civic grievance draft for internal review. [D025](DECISIONS.md#d025--tamil-nadu-civic-grievance-launch-workflow)
+- Positioning against integrated voice-agent platforms such as ElevenLabs: competing head-on on voice quality and time to market is unrealistic. The design can win on correctness (exact readbacks, revision-bound confirmations, idempotent actions), on Indian code-switching and data residency, and on vendor control. Those strengths are less visible to buyers than voice quality and turn-taking.
 - Identify the automated assistant, collect several details from one answer, ask focused repair questions, and use the caller's language preference. State the outcome or next step. Transfer with verified context when needed.
 - The workflow defines prerequisites, allowed tools, transitions, and confirmation. The dialogue policy chooses wording and question order. Turn-taking decides when the agent listens, speaks, pauses, or yields.
 - Use system prompts for general behavior, flow prompts for the current objective, and flow config for enforced rules. Tune eagerness, semantic endpointing, interruption policy, and generation temperature independently. Log the effective settings per turn.
@@ -36,12 +37,15 @@ This is a topic index of the conversation. Use the layer documents for detailed 
 - Barge-in takes the floor. A short “no” can be a correction. “Mm-hmm” can be a backchannel and carries no booking confirmation. A cough or false interruption may justify resuming once. The agent can give sparse listening feedback. Use audio timing and partials for speed, and finals for meaning.
 - The two voice engines share a playback gate. Exact readbacks, confirmed outcomes, and fallbacks use controlled speech. The cascade offers direct control over STT, LLM, and TTS. The hosted native challenger must show measurable benefit in latency, naturalness, or cost with equivalent correctness. Test both on the same media, workflow, and backend.
 
+- Signaling can stay up while media dies. The LiveKit client then waits for ICE to fail before reconnecting, which can leave a caller on dead air under a **Connected** label for half a minute. The console now watches inbound transport bytes and says so within a few seconds. An open question is whether the stall threshold false-triggers on weak mobile links, and whether the app should also hasten SDK recovery. [D017](DECISIONS.md#d017--watch-for-dead-air-in-the-app)
+- One lab outage replayed a short burst of a reply that had finished before the link returned. If retransmitted packets can play after a gap, the Layer 2 playback gate must also be able to discard stale agent audio after reconnect, not only on barge-in. [E011](TEST-EVIDENCE.md#e011--react-call-link-drop-before-the-watchdog)
+
 ## Recognition, vocabulary and normalization
 
 - Give providers a common STT event contract for speech start and end, partials, stable segments, errors, and closure. Carry segment and revision IDs and audio timestamps. Treat confidence, word timing, and endpoint hints as optional capabilities. A final segment can arrive before the caller has finished the turn.
 - Preserve fillers and false starts when emitted. Derive pauses, overlap, hesitation, and backchannels from audio and context. Preserve corrections, negation, and hedges during normalization. For “Tuesday at two—actually, Wednesday, around three,” mark Tuesday superseded and Wednesday approximate.
 - Measure raw and normalized word error rate with a shared scoring policy. Score critical entities and negation separately, along with partial latency, revision churn, and downstream task success. Document how script variants and romanization are scored.
-- Test code-switching within a sentence, authentic regional accents, regional number words, and mixed-script names. Check that TTS pronounces them naturally. Tamil–English examples were discussed. They are examples, with the launch language pair still open.
+- Test code-switching within a sentence, authentic regional accents, regional number words, and mixed-script names. Check that TTS pronounces them naturally. Tamil, English, and Tamil–English are now the primary launch profiles. Hindi–English, Kannada–English, and Telugu–English are secondary profiles, each with its own fixtures.
 - Use AI4Bharat IndicVoices for speech and spoken variants, Wikidata's CC0 labels and aliases for public entities, and the first-party catalog for domain terms. Version canonical IDs, source provenance, native script, romanized aliases, and useful pronunciations. For example, Thiruvanmiyur, Tiruvanmiyur, and திருவான்மியூர் can resolve to one place ID. Promote verified corrections only after paired tests show a gain without increasing similar-sounding false matches. [IndicVoices](https://huggingface.co/datasets/ai4bharat/IndicVoices/blob/main/README.md) · [Wikidata licensing](https://www.wikidata.org/wiki/Wikidata%3ALicensing)
 
 ## Live context, memory and tools
@@ -59,11 +63,19 @@ This is a topic index of the conversation. Use the layer documents for detailed 
 - A useful debugger aligns the audio timeline with decisions, context, tool outcomes, and playback. Preserve redacted failure fixtures. Replay recorded or sandbox tool outcomes so debugging cannot repeat a live action.
 - Run fixed replays and adaptive callers with goals, corrections, interruptions, accents, realistic timing and noise. Discover failures, save audio and seeds, promote cases to regression, and compare the same calls against the current release. Keep a holdout set. Score task correctness, exact entities, naturalness, turn-taking, deadline misses, and cost per successful call.
 
+- Launch risks raised in planning, still unmeasured:
+  - The 200 ms device-inclusive media budget may miss on lower-end Android, where output buffering alone can use much of a leg.
+  - The stage timeouts of 300, 400, and 200 ms sum to the 900 ms gate, so they work only as ceilings. Typical stage p95s must sit far below them.
+  - A filing guard that holds complete clauses costs more in verb-final Tamil than in English. It needs per-language latency and miss rates.
+  - A hosted query embedding from Mumbai may use most of the 150 ms retrieval deadline. A local embedding model is the alternative.
+  - UDP-blocked networks may push setup past 5 s while the connection falls back to TURN over TCP or TLS.
+  - Proving 0.1% one-way audio needs about 3,000 clean connected calls, so the sample has to be automated.
+
 ## Reliability, governance and releases
 
 - Bound dependency waits and concurrent calls. Use prepared fallback audio, warm backup providers where applicable, and handoff or callback. Restore verified state after reconnect, re-ask interrupted confirmations, and reconcile writes. Drain on deploy and route overflow deliberately.
 - Verify caller identity, authorize the action, and confirm exact details as separate checks. Treat caller ID as a hint. Use a call-scoped verification result. Scope tools and web browsing, defend against untrusted input, restrict destinations, and enforce rate limits and opt-outs. Keep sensitive values out of model context and telemetry where possible.
 - Abuse test examples include account probing, a retrieved page trying to trigger an unauthorized transfer, and a caller correcting a detail during confirmation. Check what the caller heard and what the backend denied, disclosed, or committed.
-- Map data sent to each provider, provider retention and region, and requirements for disclosure, consent, recording, opt-out, access and deletion by market and use case. Scope recording/transcript access and audit sensitive operations. No jurisdiction-specific launch policy has been selected.
+- Map data sent to each provider, provider retention and region, and requirements for disclosure, consent, recording, opt-out, access and deletion by market and use case. Scope recording/transcript access and audit sensitive operations. The India launch follows the DPDP Act and Rules, subject to the privacy owner's review. [D027](DECISIONS.md#d027--caller-access-consent-and-honest-closing)
 - Put live health, audio and trace debugging, replay, release diffs, review, canary, rollback, and audit in the operator studio. Pin each call to an immutable pipeline release. Version event schemas independently. Record model revision when available because hosted aliases can change. Keep audited emergency controls available on active calls.
 - The developer loop is edit, call, inspect, replay, release. Review changes to write permissions, confirmation policy, and retention. Compare canaries by channel, workflow, and language. Roll back new calls while active calls stay pinned, subject to emergency controls.

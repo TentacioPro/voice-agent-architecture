@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  api, captureDefaults, captureSettings, createRoom, listDevices, microphone, networkSample,
-  traceBuffer, warmMedia,
+  api, captureDefaults, captureSettings, createRoom, listDevices, mediaWatchdog, microphone,
+  networkSample, traceBuffer, transportBytes, warmMedia,
 } from './call-client.js';
+
+const lostMessage = 'The connection was lost. Check your network and call again.';
 
 const emptyDevices = { inputs: [], outputs: [] };
 
@@ -57,7 +59,7 @@ export function useCall() {
     current.trace.event('capture_settings', settings);
   }
 
-  function wireRoom(current, { RoomEvent, Track }) {
+  function wireRoom(current, { DisconnectReason, RoomEvent, Track }) {
     const { room, trace } = current;
     const audio = new Map();
     const refreshPeer = () => setPeer(room.remoteParticipants.size > 0);
@@ -97,16 +99,22 @@ export function useCall() {
     });
     room.on(RoomEvent.Reconnected, () => {
       trace.event('room_reconnected');
-      setPhase('connected');
+      if (!current.stalled) setPhase('connected');
       refreshPeer();
     });
-    room.on(RoomEvent.Disconnected, () => {
+    // A deliberate end (this client, the room closed by the agent or operator) is not a lost call.
+    const endedOnPurpose = new Set([
+      DisconnectReason.CLIENT_INITIATED, DisconnectReason.ROOM_DELETED, DisconnectReason.PARTICIPANT_REMOVED,
+    ]);
+    room.on(RoomEvent.Disconnected, reason => {
       trace.event('room_disconnected');
       void trace.flush();
       clearInterval(current.meterTimer);
       clearInterval(current.networkTimer);
+      clearInterval(current.watchTimer);
       for (const track of audio.keys()) detach(track);
       if (active.current !== current) return;
+      if (current.mediaLost || (!current.leaving && !endedOnPurpose.has(reason))) setError(lostMessage);
       meter.current?.style.setProperty('--level', 0);
       setPeer(false);
       setPlaybackBlocked(false);
@@ -145,11 +153,60 @@ export function useCall() {
       } finally { sampling = false; }
     };
     current.networkTimer = setInterval(sample, 5000);
+    startWatchdog(current);
     current.meterTimer = setInterval(() => {
       const level = room.localParticipant.isMicrophoneEnabled ? room.localParticipant.audioLevel : 0;
       meter.current?.style.setProperty('--level', Math.min(1, level * 2.8));
     }, 125);
     void sample();
+  }
+
+  // The SDK reconnects only once ICE fails, which takes about 30 s in Chromium while signaling stays
+  // up. Watch inbound transport bytes so the caller is told about dead air within seconds, and end
+  // the call with a clear message if media does not return.
+  function startWatchdog(current) {
+    const { room, trace } = current;
+    let lastBytes;
+    let lastChange = performance.now();
+    let checking = false;
+    current.watchTimer = setInterval(async () => {
+      if (checking || active.current !== current || room.state === 'disconnected' || current.leaving) return;
+      checking = true;
+      try {
+        const armed = [...room.remoteParticipants.values()].some(participant => (
+          [...participant.audioTrackPublications.values()].some(publication => publication.track)));
+        const bytes = await transportBytes(room).catch(() => undefined);
+        const now = performance.now();
+        if (!armed) { lastChange = now; return; }
+        if (bytes !== undefined && bytes !== lastBytes) {
+          lastBytes = bytes;
+          if (current.stalled) {
+            current.stalled = false;
+            trace.event('media_restored', { durationMs: Math.round(now - lastChange) });
+            if (room.state === 'connected') setPhase('connected');
+          }
+          lastChange = now;
+          return;
+        }
+        const quiet = now - lastChange;
+        if (!current.stalled && quiet >= mediaWatchdog.stallMs) {
+          current.stalled = true;
+          trace.event('media_stalled');
+          setPhase('reconnecting');
+        }
+        if (current.stalled && quiet >= mediaWatchdog.giveUpMs) {
+          trace.event('media_lost', { durationMs: Math.round(quiet) });
+          current.mediaLost = true;
+          clearInterval(current.watchTimer);
+          void room.disconnect();
+          // Close the room as End call does, so the agent and the call record do not linger.
+          if (current.ownsCall && current.credentials) {
+            const { callId, access } = current.credentials;
+            void api(`/calls/${callId}`, { access, method: 'DELETE', keepalive: true }).catch(() => {});
+          }
+        }
+      } finally { checking = false; }
+    }, mediaWatchdog.intervalMs);
   }
 
   async function connect(request, ownsCall) {
@@ -165,6 +222,7 @@ export function useCall() {
     setActual({});
     setMicMuted(false);
     const current = createSession();
+    current.ownsCall = ownsCall;
     try {
       const credentials = await request();
       current.credentials = credentials;
@@ -182,6 +240,7 @@ export function useCall() {
       startSamplers(current);
     } catch (problem) {
       current.trace.event('client_error');
+      current.leaving = true;
       await current.room.disconnect().catch(() => {});
       if (ownsCall && current.credentials) {
         const { callId, access } = current.credentials;
@@ -207,6 +266,7 @@ export function useCall() {
     pending.current = true;
     setError('');
     setPhase('ending');
+    if (active.current) active.current.leaving = true;
     try {
       await active.current?.room.disconnect();
       if (endRoom && call) {
@@ -235,9 +295,10 @@ export function useCall() {
     setCall(current => current?.callId === callId && !current.ended ? { ...current, ended: true } : current);
   }, []);
 
-  return {
+  // DOM refs travel apart from the render state, so reading control during render reads no refs.
+  const control = {
     phase, error, call, devices, input, output, micMuted, speakerMuted, playbackBlocked, peer,
-    network, actual, capture, changing, audioHost, meter, mediaReady, mediaError,
+    network, actual, capture, changing, mediaReady, mediaError,
     start: code => connect(() => api('/calls', { method: 'POST', body: { code } }), true),
     inspect, markEnded,
     join: (callId, code) => connect(() => api(`/calls/${encodeURIComponent(callId)}/operator`, {
@@ -276,4 +337,5 @@ export function useCall() {
       setCapture(next);
     }),
   };
+  return [control, { audioHost, meter }];
 }

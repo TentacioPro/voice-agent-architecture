@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-01-media
-version: 6
-content_sha256: 2ad8d8b1085e57258a4817365ac8233e99b2ec74e5c2482132c38292b91a29f7
+version: 8
+content_sha256: 3b6b42eeca86a9011628f849fbcf07bc9328180dc191a8ff8b82fe71cfb0f256
 type: layer
 title: Layer 1 — Media and audio front end
 description: Browser and SIP transport, audio frames, track lifecycle, and media acceptance.
@@ -13,6 +13,7 @@ sections:
   deployment-and-acceptance: Production staging gates for network, carrier, devices, and operations.
   architecture-diagram-crosswalk: Where app media, agent interaction, and release gates sit in the diagram.
   app-calling-production-readiness: Verified baseline and required evidence on weak links, devices, and under load.
+  launch-exit-criteria: Device scope, media platform, numeric release gates, sample sizes, and the Android budget risk.
   next-steps-for-app-calling: Direct and relayed browser runs, recovery, and the cross-layer test handoff.
   local-verification: Measured local result and remaining coverage gaps.
 ---
@@ -21,7 +22,7 @@ sections:
 
 [Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 2](02-call-runtime-and-voice-engines.md)
 
-**Status** — Ready for controlled staging. Layer 1 production acceptance is open. The React manual call, local media regressions, and single-host India direct and TURN/TLS checks passed. The first release uses browser and mobile WebRTC. Carrier acceptance belongs to the later phone release.
+**Status** — Ready for controlled staging. Layer 1 production acceptance is open, and its plan is closed: the [launch exit criteria](#launch-exit-criteria) set the targets the open gates must meet. The React manual call, local media regressions, single-host India direct and TURN/TLS checks, and the local caller-only link-drop gate passed. The first release uses browser and mobile WebRTC. Carrier acceptance belongs to the later phone release.
 
 [Runtime and test commands](runtime/README.md) · [Media integration tests](runtime/tests/test_media_call.py)
 
@@ -103,14 +104,45 @@ Run the staging gates against the same pinned build, network route, and settings
 | **Media queue and overload** | Exercise a slow consumer, jitter bursts, and room churn at expected peak load and above it. Clear playback and end calls during the load run. | Report queue high-water mark, drops, audible cutoff, room isolation, and room or worker cleanup. Check the app outcome when the room-close request fails or a browser disappears. |
 | **Release operations** | Verify staging HTTPS, production identity and room isolation, durable traces, independent active audio checks, worker and media failure, draining, and rollback. | A failed or one-way call triggers an alert and leaves enough evidence to diagnose it. Operators can roll back new calls and confirm active calls finish or fail cleanly. [Layer 4 app release controls](04-security-observability-and-release.md#app-calling-release-controls) |
 
-Use the deterministic responder first to qualify transport without provider variability. Repeat the failed and representative cases with the hosted cascade to qualify the complete app. Record route, device, impairment settings, build, sample count, p50, p95, and failure counts. Choose the app's media acceptance budgets and expected peak from staging data. Keep the **500 ms p95 last spoken word to first useful audio** target for the complete agent call. The single-host marker comparison of 310 ms direct and 350 ms relayed at p95 measures a different interval. [Measured baseline](TEST-EVIDENCE.md#e009--india-browser-direct-and-turntls-comparison)
+Use the deterministic responder first to qualify transport without provider variability. Repeat the failed and representative cases with the hosted cascade to qualify the complete app. Record route, device, impairment settings, build, sample count, p50, p95, and failure counts. Provisional budgets and the launch load profile are set in [Launch exit criteria](#launch-exit-criteria). Confirm them against staging data. Keep the **500 ms p95 last spoken word to first useful audio** target for the complete agent call. The single-host marker comparison of 310 ms direct and 350 ms relayed at p95 measures a different interval. [Measured baseline](TEST-EVIDENCE.md#e009--india-browser-direct-and-turntls-comparison)
+
+## Launch exit criteria
+
+Planning for Layer 1 production acceptance closed on 2026-11-30. The plan does not make the layer production-ready by itself. Readiness is what the evidence shows when these gates run on the pinned launch build and route, and it has to be kept after launch. [D018](DECISIONS.md#d018--layer-1-launch-exit-criteria) · [D019](DECISIONS.md#d019--responsive-web-on-livekit-cloud-india)
+
+**Device scope.** Responsive web on desktop browsers, iOS Safari, and Android Chrome. The launch call is a foreground call that the caller starts. Test an incoming phone call, brief backgrounding, and headset or Bluetooth route changes. Returning to the page restores audio or offers **Tap to resume**, which is part of the iOS flow. Lock-screen continuity and the system call UI wait for a native app.
+
+**Media platform.** Use LiveKit Cloud's India endpoint for production and acceptance, and self-hosted LiveKit for the lab. Verify the production project's quotas and contracted SLA. Budget at least 100 connected participants for 50 active calls and at least 200 for the 100-call burst, before operators and probes. Test quota exhaustion, reconnect, and what callers see during an outage. The pinned India region has one location and no automatic failover outside pinned regions, so any cross-region fallback is a separate explicit decision. [LiveKit quotas](https://docs.livekit.io/deploy/admin/quotas-and-limits/) · [Regional endpoints](https://docs.livekit.io/deploy/admin/regions/endpoints/) · [Region pinning](https://docs.livekit.io/deploy/admin/regions/region-pinning/)
+
+| Gate | Provisional release criterion on the supported device and network profiles |
+|---|---|
+| **Call setup** | At least 99.5% of valid attempts establish verified two-way audio within 5 s of tapping **Call**, with mic permission already granted. Report first-time permission and restrictive networks separately. |
+| **One-way audio** | At most 0.1% of connected calls, verified at both receivers. A connected room alone does not count. Report the sample count with the rate. |
+| **Recovery** | At most 3 s p95 for Wi-Fi-to-mobile handoff and 5 s p95 for full rejoin, measured from the last good audio before the break to verified audio in both directions. Failed recoveries count as misses. **Retry** or **End call** appears by 10 s. |
+| **Playback clear to silence** | At most 150 ms p95 from the runtime issuing the clear to the old reply becoming inaudible at the caller. A late chunk from that reply stays silent. |
+| **Media latency** | 200 ms p95 combined for the two steady-state legs, planned as 100 ms up and 100 ms back. It includes mic capture and processing, both network legs, receive buffering, and playout. ASR, turn detection, LLM, and TTS are tracked separately in Layer 2. |
+| **Load** | Ramp through 10, 25, and 50 simultaneous two-way calls, hold 50 for 30 minutes, then burst to 100. Check audio delivery, room isolation, playback clears, and cleanup throughout. |
+
+**Sample sizes.** With zero failures, about 600 setup attempts and 3,000 connected calls support the 99.5% and 0.1% bounds at 95% confidence, assuming independent trials. Automate both counts. Report clean direct, TURN, impaired, and restrictive-network results separately so a healthy aggregate cannot hide a failing route.
+
+**Measuring the media budget.** The E009 marker round trips of 310 ms direct and 350 ms TURN at p95 included buffering and tone detection at both receivers. They establish what the fixture observed, not how much of the caller-to-agent-to-caller interval belongs to Layer 1. Measure on physical devices with an acoustic loopback, including a lower-end Android phone. Cross-check with per-stage stats (network RTT, jitter-buffer delay, and playout delay) and a zero-processing echo responder whose fixture overhead is measured locally.
+
+**Known launch risk.** The device-inclusive 200 ms budget may miss on lower-end Android, where audio output buffering alone can take much of a 100 ms leg. If it misses, measure the full acoustic turn before changing either layer's budget. A Layer 1 miss consumes time the cascade needs to meet 500 ms. Test playback clear-to-silence on the same Android baseline.
+
+**Gaps to close against these criteria.**
+
+- The lab watchdog ends a lost call after about 20 s ([D017](DECISIONS.md#d017--watch-for-dead-air-in-the-app)). The 10 s **Retry** or **End call** state requires a shorter threshold, qualified on mobile links.
+- Production access uses short-lived, room-scoped tokens from the signed-in app identity. Reject cross-room joins and rate-limit the token endpoint.
+- Restrictive networks need TURN over TLS and TCP on port 443 proven from outside the staging network, including UDP-blocked and carrier-grade NAT mobile networks. The UDP-then-relay fallback may threaten the 5 s setup target there.
+- Production needs a live one-way-audio check, for example the client publishing while the agent hears no audio energy for several seconds. It alerts with a trace slice.
+- SDK, LiveKit, and browser upgrades rerun the deterministic gates. Active probes run in production. The load gates rerun when a traffic forecast (peak calls starting per minute × average call duration, plus burst headroom) replaces the provisional 50 calls.
 
 ## Next steps for app calling
 
 1. **Run the India browser comparison.** The fixture uses a fresh room, short-lived participant tokens, and the standalone responder for each call. It checks both receiver markers and the selected ICE path for active audio in each direction. The forced relay case requires relay-only policy and TURN/TLS evidence from browser stats. The initial comparison passed 20 pairs through LiveKit Cloud's India realtime endpoint. [Runbook](runtime/README.md#browser-comparison-on-staging) · [E009](TEST-EVIDENCE.md#e009--india-browser-direct-and-turntls-comparison)
 2. **Measure the route cost.** Use the browser audio clock for marker round-trip time. Report join to first reply marker and failures by route with sample count, p50, and p95. Report paired relay-minus-direct marker time. Use the initial single-host comparison as a baseline and the representative network runs to set the app's media budget.
-3. **Exercise Indian access networks and devices.** Repeat on representative mobile data and broadband, with supported desktop and mobile browsers. During active audio, switch Wi-Fi to mobile data and test the case that requires a full rejoin. Measure time to restored two-way audio. Verify one current track per direction, no stale audio after rejoin, mic permission and device changes, and acoustic echo on supported speakerphones. Include controlled loss and jitter for repeatable regression runs.
-4. **Qualify load and operations.** Establish expected peak concurrent app calls. Test room isolation, bounded playback queues, playback clear to audible stop, failure alerts, draining, and rollback under the expected direct and relayed mix. Use the measured baseline to set media acceptance budgets.
+3. **Exercise Indian access networks and devices.** Repeat on representative mobile data and broadband, with supported desktop and mobile browsers. During active audio, switch Wi-Fi to mobile data and test the case that requires a full rejoin. Measure time to restored two-way audio. Verify one current track per direction, no stale audio after rejoin, mic permission and device changes, and acoustic echo on supported speakerphones. Include controlled loss and jitter for repeatable regression runs. The local impair gate now covers a caller-only link drop and a lost link from the React Call button, with the console's dead-air watchdog. Bandwidth caps, jitter, burst loss, forced TURN/TLS, and handoff remain. [E012](TEST-EVIDENCE.md#e012--react-call-media-watchdog)
+4. **Qualify load and operations.** Use the provisional 50-call launch capacity and 100-call burst from [Launch exit criteria](#launch-exit-criteria). Test room isolation, bounded playback queues, playback clear to audible stop, failure alerts, draining, and rollback under the expected direct and relayed mix. Use the measured baseline to set media acceptance budgets.
 5. **Run the end-to-end agent through the React Call control.** The manual two-browser path already covers room access, audio, controls, trace export, and hang-up. Exercise spoken input, audible hosted responses, interruption, and the selected workflow's outcome in staging. Run deterministic cases on changes and hosted-provider calls before launch. Measure last spoken word to first useful audio at the browser, with a target under 500 ms at p95, and correlate that result with Layer 2 stage timings. [React test evidence](TEST-EVIDENCE.md#e010--react-call-console-and-manual-audio) · [Layer 2 test plan](02-call-runtime-and-voice-engines.md#first-test-and-merge-gate)
 
 ## Local verification
@@ -124,3 +156,5 @@ Run `./scripts/run-lab.ps1 -Gate layer1` from the runtime directory. The origina
 This is a local regression gate. It exercises track replacement, while ICE recovery and relay selection remain staging cases. Four simultaneous calls check isolation. Establish production capacity against the planned traffic and run the other staging gates before launch.
 
 The joint media run added a standalone SDK caller and responder case. Both receivers detected their expected marker. The final run passed all nine tests, including two Layer 2 regressions. See [E006](TEST-EVIDENCE.md#e006--standalone-media-probe-and-local-regression).
+
+`./scripts/run-lab.ps1 -Gate impair` adds caller-only media faults behind the React Call button. An 8 s outage recovers with two-way audio in 320–450 ms after the link returns, and one track per direction remains. With the watchdog, the caller sees **Reconnecting audio** within 3.4 s, and a link that never returns ends the call with a retry message after about 20 s. Before the watchdog, the UI showed **Connected** over 17–45+ s of dead air. One of 24 earlier link-drop runs replayed a 100 ms burst of the previous reply after recovery. It has not recurred since, and its cause is unconfirmed. See [E011](TEST-EVIDENCE.md#e011--react-call-link-drop-before-the-watchdog) and [E012](TEST-EVIDENCE.md#e012--react-call-media-watchdog).

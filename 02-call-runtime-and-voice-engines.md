@@ -1,12 +1,13 @@
 ---
 id: voice-agent.layer-02-runtime
-version: 3
-content_sha256: e3e5116f96ada744b39ba1a4adde40456a3e7bc422b66297917cb7ae543c0b59
+version: 4
+content_sha256: 3d9b914924da57570eda3c5ed923964fe14dfc39e067e6b1ac88a226d1c40ae7
 type: layer
 title: Layer 2 — Call runtime and voice engines
 description: Streaming cascade, speech-native challenger, turn-taking, and controlled playback.
 sections:
   scope-and-voice-engines: Responsibilities and the three speech paths.
+  launch-decisions: Latency gates, cascade budget, provider routes, interruption, stage timeouts, failure behavior, filing guard, and pinned agent configuration.
   code-to-reuse: SDK hooks, VAD, provider adapters, and reference code.
   integration-contract: Layer boundaries and hosted engine admission criteria.
   runtime-invariants: Turn ownership, playback cancellation, confirmation, and stale work.
@@ -23,7 +24,7 @@ sections:
 
 [Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 1](01-media-and-audio-front-end.md) · [Layer 3](03-shared-context-workflow-and-actions.md)
 
-**Status** — Standalone hosted-cascade worker and executable local media regressions. Hosted-provider calls, controlled workflow integration, and the speech-native challenger still require acceptance.
+**Status** — Standalone hosted-cascade worker and executable local media regressions. The launch decisions below are planned, not implemented. Hosted-provider calls, controlled workflow integration, the filing guard, and pinned agent configuration still require implementation and acceptance. The speech-native challenger is post-launch.
 
 [Runtime and test commands](runtime/README.md) · [Worker](runtime/src/voice_runtime/worker.py) · [Media integration tests](runtime/tests/test_media_call.py)
 
@@ -34,6 +35,24 @@ Layer 1 supplies live audio and publishes playback. This layer decides when a tu
 - **Streaming cascade baseline** uses STT → hosted text LLM → streaming TTS. Reuse the STT transcript in Layer 3.
 - **Hosted speech-to-speech challenger** receives live audio, turn signals, and scoped state. Run streaming STT alongside it to supply evidence for shared typed state.
 - **Controlled speech** renders exact readbacks, backend-confirmed outcomes, and fallback prompts from verified values or approved text.
+
+## Launch decisions
+
+Planned on 2026-11-30 for the India app launch. [D020](DECISIONS.md#d020--two-latency-gates-and-a-mumbai-cascade) · [D021](DECISIONS.md#d021--ship-the-cascade-first) · [D022](DECISIONS.md#d022--interruption-stage-timeouts-and-failure-behavior) · [D028](DECISIONS.md#d028--guard-filing-claims-before-speech)
+
+| Area | Launch rule |
+|---|---|
+| **Latency gates** | 500 ms p95 from the caller's last word to the first useful audible response, and 900 ms p95 to the start of the substantive answer on ordinary turns. An approved acknowledgment counts for the first gate only when it says what is actually happening, such as “I'll check Tuesday's availability”, and plays when the tool gateway confirms the lookup started. A model proposal alone does not trigger it. Generic “one moment” and listening sounds such as “mm-hmm” do not count. Tool-dependent results have their own workflow deadline. Release acceptance uses caller-side fixtures. Production monitors estimated speech-to-playback timing. Timeouts count as misses. |
+| **Cascade allowance** | Plan on about 300 ms for turn detection, remaining ASR, LLM time to the first speakable phrase, and TTS first audio until the acoustic media measurements return. Attribute each part on one caller-side trace. The stages must overlap: streaming ASR, semantic turn detection tuned on launch-language fixtures, and cancellable generation from stable partials. Keep workers and supported provider connections warm and report cold first turns separately. Stage p95s do not add up to the end-to-end p95. |
+| **Region and providers** | Run the worker in LiveKit Cloud's India agent region, `ap-south` (Mumbai). Prefer India endpoints for ASR, LLM, and TTS. Deepgram, OpenAI, and Cartesia remain candidates until each configured route passes measured latency and data-handling requirements, including verified zero-retention terms. An endpoint outside India qualifies only if policy permits it and the full cascade meets its gates under load. [Turn-taking tuning](https://docs.livekit.io/agents/logic/turns/tuning/) |
+| **Engines** | Ship the cascade first. Keep hosted speech-to-speech as a post-launch challenger, compared on the same receiver-side tests for latency, interruption, exact readbacks, and tool correctness before agent creators can select it. |
+| **Interruption** | 200 ms p95 from genuine caller speech onset to the pause or clear command. With Layer 1's 150 ms clear-to-silence gate, measure onset-to-audible-stop directly against about 350 ms. Pause early, then classify. Resume the same reply for a backchannel when safe. Cancel it for a correction and block late LLM text and TTS chunks. Include Tamil–English clips with “aama”, “seri”, and “illa”. |
+| **Stage timeouts** | ASR finalization 300 ms, LLM first speakable phrase 400 ms, and TTS first audio 200 ms. These are safety ceilings, and hitting one is a stage failure. They sum to the 900 ms substantive gate, so typical stage p95s must sit well below them. Measure the 500 ms and 900 ms gates independently. |
+| **Failure behavior** | ASR or LLM fallback is allowed only before the affected output is committed. If the primary LLM misses its deadline, play the prepared repair prompt and use the qualified backup on the next turn with the same committed context. Once a reply is audible, keep its TTS voice fixed. If TTS fails mid-reply, end that reply and play a prepared repair prompt in the configured voice and language. After one failed turn, offer a repair prompt. After two consecutive failures, hand off if configured or end gracefully. [LiveKit fallback behavior](https://docs.livekit.io/agents/logic/fallback-strategies/) |
+| **Filing guard** | Before TTS, hold each complete clause of generated speech that could imply a government filing. Tamil clauses are usually verb-final, so such a claim surfaces at the clause end. Closing and status turns use approved templates selected from verified workflow state and skip the guard. On a guard failure, play approved recovery audio. Evaluate unseen paraphrases and claims split across stream chunks. Report fixture counts, false-negative and false-positive rates, and added p95 time to first audible speech separately for Tamil, English, and Tanglish. |
+| **Emergency priority** | Approved prerecorded emergency guidance takes priority over the current reply at the playback gate. It needs no retrieval, LLM, or live TTS. Layer 3 owns detection. |
+| **Agent configuration** | Resolve and pin the published agent version and the runtime release at call start. Enforce deadlines, playback cancellation, permissions, and confirmation rules the same way for every configuration. Render tables, URLs, abbreviations, and numbers for speech. Layer 3 keeps the exact typed values. |
+| **Retrieval on the voice path** | Start one scoped lookup from a stable partial transcript in parallel with turn detection, under a 150 ms hard deadline that includes query embedding. Cancel it when the caller corrects themselves. Layer 3 owns sources and scope. |
 
 ## Code to reuse
 

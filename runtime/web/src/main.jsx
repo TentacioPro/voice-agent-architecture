@@ -98,7 +98,6 @@ function Trace({ call, onEnded, showCallerNetwork }) {
         if (open) timer = setTimeout(refresh, 3000);
       }
     }
-    setTrace(null);
     void refresh();
     return () => { open = false; clearTimeout(timer); };
   }, [callId, access, onEnded]);
@@ -136,7 +135,7 @@ function Trace({ call, onEnded, showCallerNetwork }) {
 }
 
 function Console() {
-  const control = useCall();
+  const [control, { audioHost: audioHostRef, meter: meterRef }] = useCall();
   const { call, phase } = control;
   const [view, setView] = useState('caller');
   const [mode, setMode] = useState(null);
@@ -188,7 +187,7 @@ function Console() {
           <section className="call-panel" aria-labelledby="title">
             <div className="call-heading"><h1 id="title">{title}</h1><p>{description}</p></div>
             <div className="signal-panel">
-              <Signal meter={control.meter} active={live && !control.micMuted} />
+              <Signal meter={meterRef} active={live && !control.micMuted} />
               <p className="call-status" role="status"><span data-phase={phase} />{phaseLabels[phase]}</p>
               {live && !control.peer && <p className="waiting">{agentView ? 'Waiting for caller' : call?.mode === 'manual' ? 'Waiting for test agent' : 'Waiting for voice agent'}</p>}
             </div>
@@ -215,7 +214,7 @@ function Console() {
               {!busy && call.mode === 'manual' && <button className="primary" disabled={!control.mediaReady} onClick={() => control.join(call.callId, code)}>Join test audio</button>}
               <button className="secondary" disabled={phase === 'connecting' || phase === 'ending'} onClick={() => control.leave(true)}>End room</button>
             </div>}
-            <div ref={control.audioHost} aria-hidden="true" />
+            <div ref={audioHostRef} aria-hidden="true" />
           </section>
           <aside className="diagnostics" aria-label="Call diagnostics">
             <div className="section-heading"><h2>Connection</h2><span className="connection-dot" data-live={live} /></div>

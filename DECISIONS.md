@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 5
-content_sha256: f677261d2387a4874a2fa367bd10dd8d7431f34d4330311e9e282dbdf75008c9
+version: 7
+content_sha256: 21330fde937d8b568493871915be56e09441f855bfab5fdcfbafd009241f5fd2
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -21,6 +21,22 @@ sections:
   d013--india-first-with-us-expansion: Initial India coverage, later US coverage, and a dummy Cloud project for the first smoke test.
   d014--ship-app-calling-first: App launch scope and separate phone release acceptance.
   d015--pause-provider-call-testing: Pause carrier and PSTN tests while qualifying app calls.
+  d016--fault-only-the-callers-media-path-in-the-lab: Caller-only media faults from the React Call flow against the deterministic responder.
+  d017--watch-for-dead-air-in-the-app: Console stall notice and clear end state ahead of SDK recovery.
+  d018--layer-1-launch-exit-criteria: Numeric Layer 1 release gates, load profile, media budget, and sample sizes.
+  d019--responsive-web-on-livekit-cloud-india: Mobile scope and the production media platform.
+  d020--two-latency-gates-and-a-mumbai-cascade: 500 ms and 900 ms gates, honest acknowledgments, worker region, and provider routes.
+  d021--ship-the-cascade-first: Speech-to-speech becomes a post-launch challenger.
+  d022--interruption-stage-timeouts-and-failure-behavior: Barge-in timing, stage ceilings, fallback, voice stability, and repeated failure.
+  d023--build-a-versioned-agent-platform: Agents as published configurations pinned per call, with internal creators at launch.
+  d024--agent-knowledge-and-retrieval: Source modes, pinned and live knowledge, the bounded lookup, and pgvector.
+  d025--tamil-nadu-civic-grievance-launch-workflow: Launch workflow, language profiles, routing, uploads, and draft saving.
+  d026--emergencies-bypass-the-agent: Emergency button and prerecorded guidance independent of the voice pipeline.
+  d027--caller-access-consent-and-honest-closing: Service identity, adult pilot, sign-in, consent, Aadhaar, and the closing receipt.
+  d028--guard-filing-claims-before-speech: Clause-level guard and approved templates for closing and status turns.
+  d029--studio-roles-and-separated-publishing: Four roles, publisher separation, and rollback as the only emergency lever.
+  d030--retention-recording-and-replay: Recording default, pilot audio, replay window, and per-class retention.
+  d031--canary-alerting-and-security-baseline: Single-axis canary, paging conditions, and launch security requirements.
 ---
 
 # Decision log
@@ -118,3 +134,99 @@ Ship browser and mobile calling over WebRTC first. Keep SIP support and its regr
 **User direction** · 2026-11-30
 
 Pause Twilio and carrier/PSTN call tests. Continue app-calling qualification over WebRTC and TURN. Production app access will use room tokens and the signed-in user's app identity. [Layer 1 readiness matrix](01-media-and-audio-front-end.md#app-calling-production-readiness)
+
+## D016 — Fault only the caller's media path in the lab
+
+**Implementation choice** · 2026-11-30
+
+Qualify outages from the React **Call** button against the existing deterministic responder. Apply faults to the media path, not to page load, token fetch, or signaling. In the lab, LiveKit uses a per-connection UDP range, so the fault sidecar can drop the caller's ports and leave the responder's ports untouched. It also holds new ICE flows in both directions and ICE/TCP for the length of the outage. The impair gate is an overlay. The default lab keeps its single UDP port. Bandwidth, jitter, burst loss, and forced TURN/TLS follow once the link-drop case is repeatable. [E011](TEST-EVIDENCE.md#e011--react-call-link-drop-before-the-watchdog) · [Runbook](runtime/README.md#media-path-impairment)
+
+## D017 — Watch for dead air in the app
+
+**User direction** · 2026-11-30
+
+The console detects dead air itself instead of waiting for the SDK, which reconnects only after ICE fails, about 30 s in Chromium. The SDK still owns recovery. The watchdog reads inbound transport bytes every 500 ms once a remote audio track is subscribed. Those bytes include the SFU's RTCP and the agent's DTX packets. After 2.5 s without inbound bytes, the caller sees **Reconnecting audio**. After 20 s, the call ends with “The connection was lost. Check your network and call again.” and the **Call** button returns. Unexpected SDK disconnects show the same message. The thresholds are an implementation choice for the lab. Qualify them on representative mobile links before launch. [E012](TEST-EVIDENCE.md#e012--react-call-media-watchdog)
+
+## D018 — Layer 1 launch exit criteria
+
+**User direction** · 2026-11-30
+
+Planning for Layer 1 production acceptance is closed. The provisional gates are at least 99.5% setup success to verified two-way audio within 5 s, at most 0.1% one-way audio, recovery within 3 s p95 for handoff and 5 s p95 for full rejoin with **Retry** or **End call** by 10 s, and at most 150 ms p95 from playback clear to silence. The two steady-state media legs share a 200 ms p95 budget that includes device capture and playout. Qualify 50 sustained calls and a 100-call burst until a traffic forecast replaces them. About 600 setup attempts and 3,000 connected calls with zero failures support the rate bounds at 95% confidence. Report routes separately. The E009 marker round trips included receiver buffering and detection, so they do not split the budget by leg. If lower-end Android misses the media budget, measure the full acoustic turn before changing either layer's budget. This revises the lab's 20 s lost-call threshold in [D017](#d017--watch-for-dead-air-in-the-app). [Launch exit criteria](01-media-and-audio-front-end.md#launch-exit-criteria)
+
+## D019 — Responsive web on LiveKit Cloud India
+
+**User direction** · 2026-11-30
+
+Launch as responsive web on iOS Safari, Android Chrome, and desktop browsers, with a foreground call the caller starts. Test phone-call interruption, brief backgrounding, and audio route changes, and keep **Tap to resume** in the iOS flow. Lock-screen continuity waits for a native app. Use LiveKit Cloud's India endpoint for production and self-hosted LiveKit for the lab. Verify quotas and the contracted SLA, budget 100 and 200 connected participants for the sustained load and the burst, and test quota exhaustion and outage behavior. Cross-region fallback needs its own decision. This builds on [D003](#d003--use-livekit-for-media-transport) and [D014](#d014--ship-app-calling-first).
+
+## D020 — Two latency gates and a Mumbai cascade
+
+**User direction** · 2026-11-30
+
+Measure 500 ms p95 from the caller's last word to the first useful audible response and 900 ms p95 to the start of the substantive answer on ordinary turns. An approved acknowledgment counts for the first gate only when it states what is actually happening and plays from a confirmed tool-start event. Generic fillers and listening sounds do not count. Plan on about 300 ms for the cascade until the media measurements return. Run the worker in LiveKit Cloud's `ap-south` agent region, prefer India endpoints, and keep the current vendors as candidates until each route passes latency and data-handling checks. This refines [D006](#d006--convert-the-500-ms-ambition-into-measurable-deadlines) and [D008](#d008--treat-provider-choices-as-candidates). [Layer 2 launch decisions](02-call-runtime-and-voice-engines.md#launch-decisions)
+
+## D021 — Ship the cascade first
+
+**User direction** · 2026-11-30
+
+The streaming cascade is the launch engine. Hosted speech-to-speech is a post-launch challenger, compared on the same receiver-side tests for latency, interruption, exact readbacks, and tool correctness before agent creators can select it. This narrows [D004](#d004--keep-two-voice-engines-behind-one-playback-boundary) for launch.
+
+## D022 — Interruption, stage timeouts and failure behavior
+
+**User direction** · 2026-11-30
+
+Target 200 ms p95 from genuine speech onset to the pause or clear command, and measure onset to audible stop directly. Pause early, resume for a backchannel when safe, and cancel for a correction. Stage timeouts of 300 ms for ASR finalization, 400 ms for the first speakable LLM phrase, and 200 ms for first TTS audio are safety ceilings. LLM fallback applies on the next turn at launch, after a prepared repair prompt. An audible reply keeps its voice. After two consecutive failed turns, hand off if configured or end gracefully.
+
+## D023 — Build a versioned agent platform
+
+**User direction** · 2026-11-30
+
+Agents are versioned configurations created in an authenticated Studio. Each call pins a published agent version and a runtime release. Creators are internal at launch, and knowledge, tools, credentials, and traces are scoped per agent from day one. Every publish validates presets and runs the agent's deterministic fixtures, and timing- or behavior-affecting changes add a hosted run. Layer 4 owns Studio, versioning, publish gates, and rollback. Layer 2 pins and enforces. Layer 3 owns retrieval scope, workflows, and tool authorization. [Agent platform and Studio](04-security-observability-and-release.md#agent-platform-and-studio)
+
+## D024 — Agent knowledge and retrieval
+
+**User direction** · 2026-11-30
+
+Each source is Inline, Retrieve, or Auto. Pinned sources freeze revision and index with the agent version. Live sources pin connector settings and freshness and record the revision each answer used. The workflow starts one scoped lookup from a stable partial with a 150 ms hard deadline that includes embedding. Use Postgres with pgvector, exact search on small agent-scoped collections, keyword and multilingual alias search, and provisional limits of 512 inline tokens and three passages within 600 tokens. Benchmark a local embedding model against a Mumbai-hosted one. Retrieved text is evidence, never instructions. [Knowledge and retrieval](03-shared-context-workflow-and-actions.md#knowledge-and-retrieval)
+
+## D025 — Tamil Nadu civic grievance launch workflow
+
+**User direction** · 2026-11-30
+
+The launch agent turns a call into a validated civic grievance draft for internal review. Primary coverage is Tamil, English, and Tamil–English. Hindi–English, Kannada–English, and Telugu–English are secondary profiles qualified separately. Route from a versioned directory of official sources and complaint schemas, use official jurisdiction codes as the routing check, accept photo and PDF uploads during the call, and save draft revisions in Postgres with an idempotent finalize after a 10 s grace window. Launch scope ends at the saved internal draft. This settles the launch workflow left open in [D013](#d013--india-first-with-us-expansion). [Civic grievance launch workflow](03-shared-context-workflow-and-actions.md#civic-grievance-launch-workflow)
+
+## D026 — Emergencies bypass the agent
+
+**User direction** · 2026-11-30
+
+An accessible **Emergency** button stays visible before sign-in and throughout the call. It renders from the loaded app with no network request, shows 112 and 108 in large text, and offers tap-to-dial where supported. Deterministic rules and an escalate-only classifier trigger approved prerecorded guidance that takes priority over the current reply, independent of retrieval, the LLM, and live TTS. Only the caller can choose to continue the draft. [Emergency path](03-shared-context-workflow-and-actions.md#emergency-path)
+
+## D027 — Caller access, consent and honest closing
+
+**User direction** · 2026-11-30
+
+Introduce the app as an independent grievance-drafting service. Run an adult-only pilot with the eligibility check and privacy notice before mic capture or upload, and route underage or uncertain callers to a guardian-assisted path. Require sign-in to save or reopen a private draft, with phone OTP entered outside the voice pipeline. Record consent separately from sign-in. Keep Aadhaar out of collection. Close with an exact receipt in the caller's language only after the save succeeds. [Caller access and data rules](03-shared-context-workflow-and-actions.md#caller-access-and-data-rules)
+
+## D028 — Guard filing claims before speech
+
+**User direction** · 2026-11-30
+
+Closing and status turns use approved templates selected from verified workflow state. Generated speech that could imply a government filing is held at the clause level before TTS, which matters for verb-final Tamil clauses. A guard failure plays approved recovery audio. Report fixture counts, false-negative and false-positive rates, and added p95 time to first audible speech separately for Tamil, English, and Tanglish, including unseen paraphrases and claims split across chunks.
+
+## D029 — Studio roles and separated publishing
+
+**User direction** · 2026-11-30
+
+Use organization SSO with MFA and four roles: Creator, Publisher, Reviewer, and Operations. A Publisher approves and publishes the exact evaluated version, and the API prevents anyone who authored or edited that revision from publishing it. A later edit needs fresh approval. Rollback is the only emergency lever: Operations restores the last known-good approved version and logs who, why, and which versions. [Roles and publishing](04-security-observability-and-release.md#roles-and-publishing)
+
+## D030 — Retention, recording and replay
+
+**User direction** · 2026-11-30
+
+Raw call recording is off by default. Replay uses redacted traces and transcripts for a proposed 30 days, with the source revisions needed to reconstruct it. Pilot audio requires separate opt-in consent, audited access, and a proposed 7-day maximum, stored apart from drafts and audit logs. Raw uploads, drafts, voice, and transcripts get separate rules approved by the privacy review before launch. [Data retention and recording](04-security-observability-and-release.md#data-retention-and-recording)
+
+## D031 — Canary, alerting and security baseline
+
+**User direction** · 2026-11-30
+
+Canary one axis at a time with an approved pilot cohort, freezing the other axis for that cohort. Page on confirmed missed emergency responses, unauthorized data exposure, and false filing confirmations, with an offline classifier and reviewer flags to find missed emergencies. Launch requires per-agent secrets, encrypted storage in India, verified zero-retention provider terms, tamper-evident audit logs, closed launch-blocking findings from the penetration test and privacy impact assessment, and a rehearsed DPDP breach runbook. [Canary and rollback](04-security-observability-and-release.md#canary-and-rollback) · [Security baseline](04-security-observability-and-release.md#security-baseline)

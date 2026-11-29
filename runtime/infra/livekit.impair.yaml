@@ -1,0 +1,14 @@
+# Lab media server for impairment runs. Each peer connection gets its own UDP port
+# from the range, so a fault can target the caller without touching the responder.
+port: 7880
+rtc:
+  tcp_port: 17881
+  port_range_start: 50000
+  port_range_end: 50039
+  use_external_ip: false
+  advertise_internal_ip: true
+  enable_loopback_candidate: true
+redis:
+  address: redis:6379
+keys:
+  layer12lab: layer12-local-test-credentials-only
