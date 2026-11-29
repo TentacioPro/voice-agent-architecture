@@ -1,0 +1,11 @@
+port: 7880
+rtc:
+  tcp_port: 17881
+  udp_port: 17882
+  use_external_ip: false
+  advertise_internal_ip: true
+  enable_loopback_candidate: true
+redis:
+  address: redis:6379
+keys:
+  layer12lab: layer12-local-test-credentials-only

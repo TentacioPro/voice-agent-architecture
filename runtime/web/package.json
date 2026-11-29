@@ -1,0 +1,14 @@
+{
+  "name": "voice-call-console",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "build": "vite build" },
+  "dependencies": {
+    "@fontsource/barlow": "5.2.8",
+    "livekit-client": "2.25.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  },
+  "devDependencies": { "vite": "7.3.6" }
+}

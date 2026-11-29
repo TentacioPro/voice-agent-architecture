@@ -1,0 +1,29 @@
+services:
+  redis:
+    image: redis:7-alpine
+  livekit:
+    image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+    command: ["--config", "/etc/livekit.yaml", "--node-ip", "${VOICE_LAB_NODE_IP:-127.0.0.1}"]
+    volumes:
+      - ./infra/livekit.lab.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:17880:7880"
+      - "${VOICE_LAB_NODE_IP:-127.0.0.1}:17881:17881"
+      - "${VOICE_LAB_NODE_IP:-127.0.0.1}:17882:17882/udp"
+    depends_on:
+      - redis
+  sip:
+    image: livekit/sip:v1.11.0@sha256:eac7a15dbf8173b04ce1a59ed95f4b07da9db4ff796ab1fb86e92a499d3ee8d8
+    environment:
+      SIP_CONFIG_BODY: |
+        api_key: layer12lab
+        api_secret: layer12-local-test-credentials-only
+        ws_url: ws://livekit:7880
+        redis:
+          address: redis:6379
+        sip_port: 5060
+        rtp_port: 12000-12100
+        use_external_ip: false
+    depends_on:
+      - livekit
+      - redis

@@ -1,0 +1,7 @@
+{
+  "name": "voice-layer12-browser-probe",
+  "private": true,
+  "devDependencies": {
+    "livekit-client": "2.25.0"
+  }
+}

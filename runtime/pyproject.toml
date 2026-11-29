@@ -1,0 +1,18 @@
+[project]
+name = "voice-agent-runtime"
+version = "0.1.0"
+requires-python = ">=3.11,<3.14"
+dependencies = ["livekit-agents[cartesia,deepgram,openai,silero]==1.9.0"]
+
+[dependency-groups]
+dev = ["pytest==8.4.2", "playwright==1.65.1"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = [
+  "media: exercises a running LiveKit media server",
+  "staging: opt-in staged media checks against a configured endpoint",
+  "layer1: media and telephony acceptance",
+  "layer2: call runtime acceptance",
+]

@@ -1,0 +1,8 @@
+.env
+.venv
+.uv-cache
+.pytest_cache
+artifacts
+node_modules
+test-diagnostics.log
+**/__pycache__
