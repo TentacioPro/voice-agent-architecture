@@ -350,6 +350,8 @@ def public_call(body: NewCall, request: Request):
     allowed = {x.strip() for x in os.environ.get("STUDIO_PUBLIC_AGENTS", "").split(",") if x.strip()}
     if body.agent_id not in allowed:
         raise err(404, "not_found", "no public agent with that id")
+    if not os.environ.get("SARVAM_API_KEY"):  # the app runs without keys; voice calls need this one
+        raise err(503, "key_not_set", "SARVAM_API_KEY is not set, so voice calls are off. Add it to .env and restart.")
     ip = request.client.host if request.client else "?"
     hits = [t for t in _public_hits.get(ip, []) if t > time.time() - 600]
     if len(hits) >= int(os.environ.get("PUBLIC_CALLS_PER_10MIN", "5")):

@@ -2,7 +2,8 @@
 # http://localhost:8000/call?agent=civic-grievance (the caller page). Studio sign-in: admin / nammakural
 # (set STUDIO_ADMIN_PASSWORD in .env to change it). Voice calls need Sarvam: put SARVAM_API_KEY=... in a `.env`
 # file next to this one (git-ignored). Without it the stack still starts and calls fail with a clear error.
-# Local only: every port binds to 127.0.0.1 and the LiveKit keys below are fixed demo values, not secrets.
+# Ports: 8000 is the app (Studio at /, caller page at /call). The LiveKit keys below are fixed demo values, not
+# secrets. Voice from another machine needs HTTPS (browsers only allow the microphone on localhost or HTTPS).
 name: voice-agent-demo
 
 x-livekit-keys: &livekit-keys
@@ -45,9 +46,9 @@ services:
         keys:
           demolocal: demo-local-credentials-only-not-a-secret
     ports:
-      - "127.0.0.1:${DEMO_LIVEKIT_PORT:-7880}:7880"
-      - "127.0.0.1:${DEMO_RTC_TCP_PORT:-7881}:${DEMO_RTC_TCP_PORT:-7881}"
-      - "127.0.0.1:${DEMO_RTC_UDP_PORT:-7882}:${DEMO_RTC_UDP_PORT:-7882}/udp"
+      - "${DEMO_LIVEKIT_PORT:-7880}:7880"
+      - "${DEMO_RTC_TCP_PORT:-7881}:${DEMO_RTC_TCP_PORT:-7881}"
+      - "${DEMO_RTC_UDP_PORT:-7882}:${DEMO_RTC_UDP_PORT:-7882}/udp"
     restart: unless-stopped
 
   api:
@@ -61,13 +62,14 @@ services:
       STUDIO_DB_PATH: /tmp/studio.db
       STUDIO_PUBLIC_AGENTS: civic-grievance,helpline-guide
       STUDIO_DEMO_PUBLISH_SEED: "1"
+      PUBLIC_CALLS_PER_10MIN: "50"
       STUDIO_ADMIN_USER: admin
       STUDIO_ADMIN_PASSWORD: ${STUDIO_ADMIN_PASSWORD:-nammakural}
       STUDIO_ADMIN_TOKEN_FILE: /secrets/admin-token.txt
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       PYTHONPATH: /app/src
     ports:
-      - "127.0.0.1:${DEMO_HTTP_PORT:-8000}:8000"
+      - "${DEMO_HTTP_PORT:-8000}:8000"
 
   worker:
     <<: *app
