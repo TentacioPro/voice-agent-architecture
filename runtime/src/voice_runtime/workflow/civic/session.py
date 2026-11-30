@@ -85,7 +85,7 @@ class DraftSaveFailed(Exception):
 
 
 # Fields whose answer is the caller's own words: a bare reply to the question fills them.
-BARE_ANSWER_FIELDS = ("location_landmark",)
+BARE_ANSWER_FIELDS = ("location_landmark", "issue_detail")
 
 
 @dataclass(frozen=True)
@@ -551,6 +551,8 @@ class GrievanceSession:
                 r = self.plugin.read(str(value))
                 if r.intent:
                     self._set("issue", r.intent, "valid", "reading", r.intent_candidates)
+                    if "issue_detail" not in self._fields and text.strip():  # the caller's own words describe it
+                        self._set("issue_detail", text.strip(), "tentative", "voice")
                 else:  # no maintained schema: keep the caller's words and send it to general review
                     self._set("issue", GENERAL_REVIEW, "tentative", "reading")
                     self._set("issue_detail", str(value), "tentative", "reading")

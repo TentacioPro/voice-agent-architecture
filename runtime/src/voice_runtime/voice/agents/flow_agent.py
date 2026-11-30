@@ -141,6 +141,9 @@ class LLMWorder:
                     yield delta
 
 
+_CARD_NAMES = {"route.department": {"ta": "துறை", "en": "department"}}
+
+
 def card(snap: Snapshot, ended: bool = False) -> dict[str, Any]:
     """What the caller's page shows, all from the Layer 3 snapshot."""
     lang = snap.language
@@ -152,9 +155,15 @@ def card(snap: Snapshot, ended: bool = False) -> dict[str, Any]:
         stage = "sealed"
     else:
         stage = "confirm" if snap.next_goal.kind == "confirm" else "collecting"
-    facts = [{"key": f.key, "label": f.labels.get(lang) or f.labels.get("en") or str(f.value)}
+    names = {**_CARD_NAMES, **prompts().get("labels", {}).get("fields", {})}
+
+    def named(key: str) -> dict[str, str]:  # the caller page shows each row's name in Tamil and English
+        n = names.get(key, {})
+        return {"key": key, "label_ta": n.get("ta", key), "label_en": n.get("en", key)}
+
+    facts = [{**named(f.key), "label": (v := f.labels.get(lang) or f.labels.get("en") or str(f.value)), "value": v}
              for f in snap.speakable_facts if f.grounding]
-    missing = [k for k, f in snap.fields.items() if f.status == "missing"]
+    missing = [named(k) for k, f in snap.fields.items() if f.status == "missing"]
     hazard = ({"priority": snap.emergency.priority, "rule_code": snap.emergency.rule_code,
                "emergency_number": snap.emergency.number} if snap.emergency.triggered else None)
     return {"stage": stage, "facts": facts, "missing": missing, "revision": snap.revision,
