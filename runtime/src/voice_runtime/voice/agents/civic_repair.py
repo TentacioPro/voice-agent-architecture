@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from typing import Iterable, List, Optional
+from collections.abc import Iterable
 
 _PUNCT = re.compile(r"[\s\.,!?।'\"\-:;()]+")
 _TAMIL = re.compile(r"[஀-௿]")
@@ -110,7 +110,7 @@ def norm(text: str) -> str:
     return _PUNCT.sub(" ", unicodedata.normalize("NFC", text or "").lower()).strip()
 
 
-def _any(patterns: Iterable[str], text: str) -> Optional[re.Match]:
+def _any(patterns: Iterable[str], text: str) -> re.Match | None:
     for p in patterns:
         m = re.search(p, text)
         if m:
@@ -118,7 +118,7 @@ def _any(patterns: Iterable[str], text: str) -> Optional[re.Match]:
     return None
 
 
-def _residual(text: str, pattern_hit: Optional[re.Match]) -> List[str]:
+def _residual(text: str, pattern_hit: re.Match | None) -> list[str]:
     t = text
     if pattern_hit:
         t = t[: pattern_hit.start()] + " " + t[pattern_hit.end():]
@@ -144,7 +144,7 @@ def has_complaint_content(text: str, category_aliases: Iterable[str]) -> bool:
     return False
 
 
-def classify_meta(text: str, category_aliases: Iterable[str] = (), offered_human: bool = False) -> Optional[str]:
+def classify_meta(text: str, category_aliases: Iterable[str] = (), offered_human: bool = False) -> str | None:
     """'help' | 'greeting' | 'hear_check' | 'human' | None. None means: hand the text to the flow."""
     t = norm(text)
     if not t:
@@ -174,7 +174,7 @@ def meta_reply(kind: str, n: int) -> str:
     return pool[n % len(pool)]
 
 
-def repair_cause(text: str, confidence: Optional[float]) -> str:
+def repair_cause(text: str, confidence: float | None) -> str:
     """'unheard' only when there is nothing usable or STT itself was unsure; typed text is never 'unheard'."""
     if not norm(text):
         return "unheard"
@@ -183,7 +183,7 @@ def repair_cause(text: str, confidence: Optional[float]) -> str:
     return "not_understood"
 
 
-def echo(text: str, limit: int = 40) -> Optional[str]:
+def echo(text: str, limit: int = 40) -> str | None:
     """What we heard, for saying back. Only Tamil script is echoed (Latin typed words would read badly in TTS)."""
     t = " ".join((text or "").split())
     if not t or not _TAMIL.search(t):
@@ -191,7 +191,7 @@ def echo(text: str, limit: int = 40) -> Optional[str]:
     return t if len(t) <= limit else t[:limit].rsplit(" ", 1)[0] + "…"
 
 
-def repair_reply(goal: Optional[str], level: int, cause: str, heard: str, base_prompt: str) -> str:
+def repair_reply(goal: str | None, level: int, cause: str, heard: str, base_prompt: str) -> str:
     """level counts consecutive no-progress turns (1 = first)."""
     if cause == "unheard":
         return UNHEARD_TA[min(level, len(UNHEARD_TA)) - 1]
@@ -207,5 +207,5 @@ def repair_reply(goal: Optional[str], level: int, cause: str, heard: str, base_p
     return TYPE_TA[((level - 3) // 2) % len(TYPE_TA)] if level % 2 == 1 else examples
 
 
-def same_reply(a: Optional[str], b: Optional[str]) -> bool:
+def same_reply(a: str | None, b: str | None) -> bool:
     return bool(a) and bool(b) and norm(a) == norm(b)

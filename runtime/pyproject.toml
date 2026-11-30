@@ -51,8 +51,8 @@ extend-immutable-calls = ["fastapi.Depends", "voice_runtime.studio_platform.stud
 
 [tool.ruff.lint.per-file-ignores]
 # Ported from nammakural-studio 58a8f0f. Clear these in a later cleanup.
-"src/voice_runtime/voice/agents/**" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
-"src/voice_runtime/voice/{factory,recorder,studio_worker}.py" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
-"src/voice_runtime/workflow/**" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
-"src/voice_runtime/studio_platform/{studio,evals}/**" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
-"scripts/studio/**" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
+"src/voice_runtime/voice/agents/**" = ["UP042", "E741", "B033", "B007", "UP041", "UP012"]
+"src/voice_runtime/voice/{factory,recorder,studio_worker}.py" = ["UP042", "E741", "B033", "B007", "UP041", "UP012"]
+"src/voice_runtime/workflow/**" = ["UP042", "E741", "B033", "B007", "UP041", "UP012"]
+"src/voice_runtime/studio_platform/{studio,evals}/**" = ["UP042", "E741", "B033", "B007", "UP041", "UP012"]
+"scripts/studio/**" = ["UP042", "E741", "B033", "B007", "UP041", "UP012"]

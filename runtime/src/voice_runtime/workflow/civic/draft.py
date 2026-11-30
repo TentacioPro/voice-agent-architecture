@@ -11,7 +11,7 @@ Replaces build 5's `generate_formal_petition`, which dropped the locality ("Towe
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 CATEGORY = {
     "street_lighting": ("Streetlight not working", "தெருவிளக்கு எரியவில்லை"),
@@ -43,7 +43,7 @@ _UNIT = [("வாரம்", "week", 7), ("week", "week", 7), ("மாசம்"
          ("நாள்", "day", 1), ("நாளா", "day", 1), ("naal", "day", 1), ("day", "day", 1)]
 
 
-def normalise_duration(raw: Optional[str]) -> Optional[Dict[str, Any]]:
+def normalise_duration(raw: str | None) -> dict[str, Any] | None:
     """"ரெண்டு நாளா" -> {"en": "2 days", "ta": "2 நாட்களாக", "days": 2}. None if it can't be read."""
     if not raw:
         return None
@@ -67,13 +67,13 @@ def normalise_duration(raw: Optional[str]) -> Optional[Dict[str, Any]]:
     return None
 
 
-def locality(slots: Dict[str, Any]) -> Optional[str]:
+def locality(slots: dict[str, Any]) -> str | None:
     j = str(slots.get("jurisdiction") or "")
     m = re.search(r"\(([^)]+)\)", j)
     return m.group(1) if m else None
 
 
-def place_text(slots: Dict[str, Any]) -> str:
+def place_text(slots: dict[str, Any]) -> str:
     loc = str(slots.get("location_address") or "").strip()
     area = locality(slots)
     if area and loc and area.lower() not in loc.lower():
@@ -81,7 +81,7 @@ def place_text(slots: Dict[str, Any]) -> str:
     return loc or (area or "not given")
 
 
-def submission(slots: Dict[str, Any]) -> Dict[str, Any]:
+def submission(slots: dict[str, Any]) -> dict[str, Any]:
     """How the citizen (or, with their mandate, a delivery partner) files it. Public channels only (I1)."""
     ch = str(slots.get("fallback_channel") or "")
     if ch == "gcc_pgrs" or "Greater Chennai" in str(slots.get("jurisdiction") or ""):
@@ -95,7 +95,7 @@ def submission(slots: Dict[str, Any]) -> Dict[str, Any]:
             "note_ta": "முதல்வர் உதவி எண் 1100-க்கு அழையுங்கள், அல்லது அதன் இணையதளத்தில் பதிவு செய்யுங்கள் (மொபைல் OTP)."}
 
 
-def build_draft(slots: Dict[str, Any], case_id: Optional[str], revision: int, *, sealed: bool) -> Dict[str, Any]:
+def build_draft(slots: dict[str, Any], case_id: str | None, revision: int, *, sealed: bool) -> dict[str, Any]:
     cat = str(slots.get("category") or "")
     cat_en, cat_ta = CATEGORY.get(cat, (cat.replace("_", " ").capitalize() or "Civic problem", "குடிமை பிரச்சனை"))
     place = place_text(slots)
@@ -106,7 +106,7 @@ def build_draft(slots: Dict[str, Any], case_id: Optional[str], revision: int, *,
     words = slots.get("issue_description")
     sub = submission(slots)
 
-    facts: List[Dict[str, str]] = []
+    facts: list[dict[str, str]] = []
     for key in ("category", "location_address", "duration", "ward", "district", "jurisdiction", "target_agency"):
         if key == "category" and cat:
             val = f"{cat_ta} ({cat_en})"
@@ -157,6 +157,6 @@ def build_draft(slots: Dict[str, Any], case_id: Optional[str], revision: int, *,
             "submission": sub, "text": text}
 
 
-def render_petition(slots: Dict[str, Any], case_id: str, revision: int) -> str:
+def render_petition(slots: dict[str, Any], case_id: str, revision: int) -> str:
     """Drop-in for build 5's generate_formal_petition (used when the case is sealed)."""
     return build_draft(slots, case_id, revision, sealed=True)["text"]

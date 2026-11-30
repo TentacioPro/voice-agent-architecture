@@ -7,7 +7,6 @@ and frustration score (0.0..1.0) so VoiceOrchestrator can adapt empathy or offer
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict
 
 
 @dataclass(frozen=True)
@@ -39,7 +38,7 @@ _POSITIVE_CUES = (
 
 class CallerSentimentAnalyzer:
     def __init__(self) -> None:
-        self._consecutive_frustrated: Dict[str, int] = {}
+        self._consecutive_frustrated: dict[str, int] = {}
 
     def analyze(self, session_id: str, text: str) -> SentimentSnapshot:
         lowered = (text or "").lower().strip()

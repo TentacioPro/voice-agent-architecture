@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent / "assets"
 
@@ -28,23 +28,23 @@ class StatewideResolution:
     resolved: bool
     abstained: bool
     reason: str
-    district_code: Optional[str] = None
-    district_name: Optional[str] = None
-    local_body_type: Optional[str] = None
-    local_body: Optional[str] = None
-    zone: Optional[str] = None
-    ward: Optional[str] = None
-    road_id: Optional[str] = None
-    landmark_name: Optional[str] = None
-    department: Optional[str] = None
-    default_channel: Optional[str] = None
-    ambiguous_area: Optional[str] = None
-    disambiguation_prompt_ta: Optional[str] = None
-    disambiguation_prompt_en: Optional[str] = None
+    district_code: str | None = None
+    district_name: str | None = None
+    local_body_type: str | None = None
+    local_body: str | None = None
+    zone: str | None = None
+    ward: str | None = None
+    road_id: str | None = None
+    landmark_name: str | None = None
+    department: str | None = None
+    default_channel: str | None = None
+    ambiguous_area: str | None = None
+    disambiguation_prompt_ta: str | None = None
+    disambiguation_prompt_en: str | None = None
     confidence: float = 0.0
 
 
-def _load_json_safe(path: Path) -> Optional[Dict[str, Any]]:
+def _load_json_safe(path: Path) -> dict[str, Any] | None:
     """Fail-closed JSON loader (Rule H6): returns None if file is missing or unreadable."""
     try:
         if not path.exists():
@@ -57,9 +57,9 @@ def _load_json_safe(path: Path) -> Optional[Dict[str, Any]]:
 class StatewideJurisdictionResolver:
     def __init__(
         self,
-        geo_path: Optional[Path] = None,
-        taxonomy_path: Optional[Path] = None,
-        wards_path: Optional[Path] = None,
+        geo_path: Path | None = None,
+        taxonomy_path: Path | None = None,
+        wards_path: Path | None = None,
     ) -> None:
         gp = geo_path or (ROOT / "data/geo/tn_38_districts.json")
         tp = taxonomy_path or (ROOT / "data/taxonomy/issue_department.json")
@@ -69,13 +69,13 @@ class StatewideJurisdictionResolver:
         self.taxonomy = _load_json_safe(tp) or {}
         self.wards_pack = _load_json_safe(wp) or {}
         self.data_available = bool(self.geo.get("districts"))
-        self.districts: List[Dict[str, Any]] = self.geo.get("districts", [])
-        self.landmarks: List[Dict[str, Any]] = self.wards_pack.get("landmarks", [])
-        self.ambiguous_areas: Dict[str, Any] = self.wards_pack.get("ambiguous_areas", {})
+        self.districts: list[dict[str, Any]] = self.geo.get("districts", [])
+        self.landmarks: list[dict[str, Any]] = self.wards_pack.get("landmarks", [])
+        self.ambiguous_areas: dict[str, Any] = self.wards_pack.get("ambiguous_areas", {})
 
-    def _match_landmark(self, raw_lower: str) -> Optional[tuple[float, Dict[str, Any]]]:
+    def _match_landmark(self, raw_lower: str) -> tuple[float, dict[str, Any]] | None:
         best_score = 0.0
-        best_lm: Optional[Dict[str, Any]] = None
+        best_lm: dict[str, Any] | None = None
         for lm in self.landmarks:
             for alias in lm.get("aliases", []):
                 al = alias.lower().strip()
@@ -117,7 +117,7 @@ class StatewideJurisdictionResolver:
             return (best_score, best_lm)
         return None
 
-    def _check_ambiguous_area(self, raw_lower: str) -> Optional[tuple[str, Dict[str, Any]]]:
+    def _check_ambiguous_area(self, raw_lower: str) -> tuple[str, dict[str, Any]] | None:
         for area_key, spec in self.ambiguous_areas.items():
             trig = spec.get("trigger_pattern", "")
             if trig and re.search(trig, raw_lower, re.IGNORECASE):
@@ -126,14 +126,14 @@ class StatewideJurisdictionResolver:
                     return (area_key, spec)
         return None
 
-    def _district_by_name(self, name: str) -> Optional[Dict[str, Any]]:
+    def _district_by_name(self, name: str) -> dict[str, Any] | None:
         nl = name.lower()
         for d in self.districts:
             if d.get("name", "").lower() == nl:
                 return d
         return None
 
-    def resolve(self, location_text: str, category: Optional[str] = None) -> StatewideResolution:
+    def resolve(self, location_text: str, category: str | None = None) -> StatewideResolution:
         if not self.data_available:
             return StatewideResolution(resolved=False, abstained=True, reason="missing_geo_data_abstained")
 
@@ -192,7 +192,7 @@ class StatewideJurisdictionResolver:
             )
 
         # 3. District-level match across all 38 TN districts (ward stays None -> never fabricated!)
-        matches: List[tuple[float, Dict[str, Any]]] = []
+        matches: list[tuple[float, dict[str, Any]]] = []
         for dist in self.districts:
             best = 0.0
             for alias in dist.get("aliases", []):

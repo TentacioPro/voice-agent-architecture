@@ -18,7 +18,7 @@ import os
 import re
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import httpx
 
@@ -53,7 +53,7 @@ def enqueue_completion(db: DB, call_id: str) -> bool:
                 (call_id, "pending", t, t)) == 1
 
 
-def claim_completion(db: DB, lease_s: float = LEASE_S) -> Optional[Tuple[str, str, List[str]]]:
+def claim_completion(db: DB, lease_s: float = LEASE_S) -> tuple[str, str, list[str]] | None:
     token = uuid.uuid4().hex
     t = now()
     with db.tx() as c:
@@ -87,7 +87,7 @@ def sweep(db: DB) -> int:
     return db.x("UPDATE completion_jobs SET status='pending', lease_token=NULL WHERE status='running' AND lease_until < ?", (now(),))
 
 
-def disposition_for(db: DB, call_id: str) -> Tuple[str, str]:
+def disposition_for(db: DB, call_id: str) -> tuple[str, str]:
     """(status, disposition). Status is how the call ended technically; disposition is the outcome."""
     call = db.one("SELECT * FROM calls WHERE id=?", (call_id,)) or {}
     events = db.q("SELECT kind, data FROM call_events WHERE call_id=? ORDER BY seq", (call_id,))
@@ -114,7 +114,7 @@ def disposition_for(db: DB, call_id: str) -> Tuple[str, str]:
     return status, disp
 
 
-def qa_tags(db: DB, call_id: str) -> List[str]:
+def qa_tags(db: DB, call_id: str) -> list[str]:
     tags = set()
     for e in db.q("SELECT kind, data FROM call_events WHERE call_id=?", (call_id,)):
         d = j(e["data"], {})
@@ -138,8 +138,8 @@ def qa_tags(db: DB, call_id: str) -> List[str]:
     return sorted(tags)
 
 
-def run_completion(db: DB, call_id: str, token: str, done_steps: List[str], webhook_url: Optional[str] = None) -> List[str]:
-    failed: List[str] = []
+def run_completion(db: DB, call_id: str, token: str, done_steps: list[str], webhook_url: str | None = None) -> list[str]:
+    failed: list[str] = []
     webhook_url = webhook_url if webhook_url is not None else os.environ.get("STUDIO_WEBHOOK_URL", "")
     for step in COMPLETION_STEPS:
         if step in done_steps:
@@ -181,8 +181,8 @@ def run_completion(db: DB, call_id: str, token: str, done_steps: List[str], webh
 
 # ---------- outbox ----------
 
-def enqueue_outbox(db: DB, *, kind: str, call_id: Optional[str], case_id: Optional[str], target: str, key: str,
-                   payload: Dict[str, Any], max_attempts: int = MAX_ATTEMPTS) -> Optional[str]:
+def enqueue_outbox(db: DB, *, kind: str, call_id: str | None, case_id: str | None, target: str, key: str,
+                   payload: dict[str, Any], max_attempts: int = MAX_ATTEMPTS) -> str | None:
     oid = f"obx_{uuid.uuid4().hex[:12]}"
     t = now()
     n = db.x("INSERT OR IGNORE INTO outbox(id, kind, call_id, case_id, target, idempotency_key, payload, status, max_attempts,"
@@ -191,7 +191,7 @@ def enqueue_outbox(db: DB, *, kind: str, call_id: Optional[str], case_id: Option
     return oid if n == 1 else None
 
 
-def claim_outbox(db: DB, lease_s: float = LEASE_S) -> Optional[Dict[str, Any]]:
+def claim_outbox(db: DB, lease_s: float = LEASE_S) -> dict[str, Any] | None:
     token = uuid.uuid4().hex
     t = now()
     with db.tx() as c:
@@ -209,7 +209,7 @@ def _backoff(attempts: int) -> float:
     return min(MAX_DELAY_S, BASE_DELAY_S * (2 ** max(0, attempts - 1)))
 
 
-def finish_outbox(db: DB, item: Dict[str, Any], outcome: str, *, error: str = "", receipt: Optional[Dict[str, Any]] = None) -> str:
+def finish_outbox(db: DB, item: dict[str, Any], outcome: str, *, error: str = "", receipt: dict[str, Any] | None = None) -> str:
     """outcome: sent | retry | dead. Returns the new status."""
     attempts = item["attempts"] + 1
     if outcome == "retry" and attempts >= item["max_attempts"]:
@@ -229,7 +229,7 @@ def finish_outbox(db: DB, item: Dict[str, Any], outcome: str, *, error: str = ""
     return status
 
 
-def deliver(db: DB, item: Dict[str, Any], sandbox_dir: Optional[str] = None, http: Optional[httpx.Client] = None) -> str:
+def deliver(db: DB, item: dict[str, Any], sandbox_dir: str | None = None, http: httpx.Client | None = None) -> str:
     payload = j(item["payload"], {})
     if item["kind"] == "case_delivery":
         case = db.one("SELECT * FROM cases WHERE id=?", (item["case_id"],))

@@ -5,7 +5,6 @@ context, and the stop-cue matcher. Audio-level turn-taking (endpointing, barge-i
 from __future__ import annotations
 
 import re
-from typing import Dict, Optional, Set
 
 from voice_runtime.workflow.civic.core.contracts import SlotKind, TurnState
 
@@ -17,14 +16,14 @@ def strip_punctuation(text: str) -> str:
 
 
 class TurnCoordinator:
-    def __init__(self, locale_cfg: Dict) -> None:
+    def __init__(self, locale_cfg: dict) -> None:
         self.state: TurnState = TurnState.LISTENING
         self.epoch: int = 1
         self.active_slot_kind: SlotKind = SlotKind.FREE_TEXT
         self.in_critical_confirmation: bool = False
 
         ep = locale_cfg.get("endpointing_ms", {})
-        self.endpointing_ms: Dict[SlotKind, int] = {
+        self.endpointing_ms: dict[SlotKind, int] = {
             SlotKind.YES_NO: int(ep.get("YES_NO", 200)),
             SlotKind.SHORT_CHOICE: int(ep.get("SHORT_CHOICE", 420)),
             SlotKind.FREE_TEXT: int(ep.get("FREE_TEXT", 700)),
@@ -33,8 +32,8 @@ class TurnCoordinator:
         }
         self.max_low_conf_extension_ms: int = min(int(ep.get("max_low_conf_extension_ms", 1500)), 1500)
 
-        self.backchannels: Set[str] = {strip_punctuation(x) for x in locale_cfg.get("backchannels", [])}
-        self.stop_cues: Set[str] = {strip_punctuation(x) for x in locale_cfg.get("stop_cues", [])}
+        self.backchannels: set[str] = {strip_punctuation(x) for x in locale_cfg.get("backchannels", [])}
+        self.stop_cues: set[str] = {strip_punctuation(x) for x in locale_cfg.get("stop_cues", [])}
         self.listening_cues = list(locale_cfg.get("listening_cues", ["Mm-hmm."]))
 
         # Timing / cadence state
@@ -43,9 +42,9 @@ class TurnCoordinator:
         self.ema_pause_ms: float = 450.0
         self.ema_alpha: float = 0.25
 
-        self._speech_start_ns: Optional[int] = None
-        self._silence_start_ns: Optional[int] = None
-        self._barge_hold_start_ns: Optional[int] = None
+        self._speech_start_ns: int | None = None
+        self._silence_start_ns: int | None = None
+        self._barge_hold_start_ns: int | None = None
         self._playback_paused: bool = False
         self._last_listening_cue_ns: int = 0
 

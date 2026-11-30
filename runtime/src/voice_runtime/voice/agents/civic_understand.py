@@ -18,7 +18,7 @@ import logging
 import os
 import re
 import time
-from typing import Any, Dict, Optional
+from typing import Any
 
 import httpx
 
@@ -60,12 +60,12 @@ SYSTEM = (
 _JSON = re.compile(r"\{.*\}", re.S)
 
 
-def enabled(cfg: Dict[str, Any]) -> bool:
+def enabled(cfg: dict[str, Any]) -> bool:
     u = cfg.get("understanding") or {}
     return bool(u.get("llm")) and bool(os.environ.get("SARVAM_API_KEY"))
 
 
-async def read(text: str, cfg: Dict[str, Any], client: Optional[httpx.AsyncClient] = None) -> Optional[Dict[str, Any]]:
+async def read(text: str, cfg: dict[str, Any], client: httpx.AsyncClient | None = None) -> dict[str, Any] | None:
     """The LLM's reading of one caller turn, validated to the schema; None on any failure."""
     u = cfg.get("understanding") or {}
     key = os.environ.get("SARVAM_API_KEY")
@@ -98,14 +98,14 @@ async def read(text: str, cfg: Dict[str, Any], client: Optional[httpx.AsyncClien
     return out
 
 
-def _clean_place(p: Any) -> Optional[str]:
+def _clean_place(p: Any) -> str | None:
     if not p or not isinstance(p, str):
         return None
     p = re.sub(r"[^\w\s,.'\-஀-௿]", " ", p).strip()
     return p[:80] or None
 
 
-def rebuild(reading: Dict[str, Any]) -> Optional[str]:
+def rebuild(reading: dict[str, Any]) -> str | None:
     """One plain complaint line in words the deterministic NLU knows. None when there is nothing to add."""
     parts = []
     if reading.get("place"):
@@ -163,12 +163,12 @@ def generic_place(v: Any) -> bool:
     return not t or t in _GENERIC_PLACES or t in _DISTRICTS
 
 
-def hints_from(reading: Optional[Dict[str, Any]], said: str, known: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def hints_from(reading: dict[str, Any] | None, said: str, known: dict[str, Any]) -> dict[str, Any] | None:
     """Slot hints for the orchestrator from an LLM reading. `known` = slots the keyword NLU and earlier turns have.
     Only fills gaps; replaces a place only when the known one is generic (a district or "our street")."""
     if not reading or reading.get("intent") not in ("complaint", "unclear"):
         return None
-    h: Dict[str, Any] = {}
+    h: dict[str, Any] = {}
     if reading.get("category") and not known.get("category") and problem_cue(said):
         h["category"] = reading["category"]
     place = reading.get("place")

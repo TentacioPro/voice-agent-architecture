@@ -14,7 +14,7 @@ import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 
 class SlotKind(str, Enum):
@@ -95,9 +95,9 @@ class EntityCandidate:
 @dataclass(frozen=True)
 class EntityResolution:
     normalized: str
-    candidates: Tuple[EntityCandidate, ...]
-    validated_slots: Dict[str, Any]
-    provenance: Dict[str, Any]
+    candidates: tuple[EntityCandidate, ...]
+    validated_slots: dict[str, Any]
+    provenance: dict[str, Any]
     needs_disambiguation: bool = False
     unsupported_jurisdiction: bool = False
 
@@ -105,12 +105,12 @@ class EntityResolution:
 @dataclass(frozen=True)
 class ToolCallSpec:
     name: str
-    arguments: Dict[str, Any]
+    arguments: dict[str, Any]
     epoch: int
     side_effect_class: SideEffectClass = SideEffectClass.READ_ONLY
     execution_policy: ExecutionPolicy = ExecutionPolicy.NON_BLOCKING
     response_schedule: ResponseSchedule = ResponseSchedule.WHEN_IDLE
-    idempotency_key: Optional[str] = None
+    idempotency_key: str | None = None
 
     def args_hash(self) -> str:
         payload = json.dumps(self.arguments, sort_keys=True, default=str)
@@ -121,17 +121,17 @@ class ToolCallSpec:
 class AgentStep:
     display_text: str
     tts_text: str
-    tool_calls: Tuple[ToolCallSpec, ...] = ()
-    state_patch: Dict[str, Any] = field(default_factory=dict)
+    tool_calls: tuple[ToolCallSpec, ...] = ()
+    state_patch: dict[str, Any] = field(default_factory=dict)
     is_critical_readback: bool = False
     epoch: int = 0
 
 
 @dataclass(frozen=True)
 class SpokenPlan:
-    chunks: Tuple[str, ...]
+    chunks: tuple[str, ...]
     speaking_rate: float
-    pronunciation_applied: Tuple[str, ...] = ()
+    pronunciation_applied: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -160,14 +160,14 @@ class CaseRecord:
     status: CaseStatus = CaseStatus.DRAFT
     draft_revision: int = 1
     confirmation_count: int = 0
-    slots: Dict[str, Any] = field(default_factory=dict)
+    slots: dict[str, Any] = field(default_factory=dict)
     formal_petition: str = ""
     channel_id: str = "generic_civic_portal_v1"
-    attachments: List[AttachmentRecord] = field(default_factory=list)
-    cluster_id: Optional[str] = None
-    external_ref: Optional[str] = None
+    attachments: list[AttachmentRecord] = field(default_factory=list)
+    cluster_id: str | None = None
+    external_ref: str | None = None
     external_ref_verified: bool = False
-    handoff_package: Optional[Dict[str, Any]] = None
+    handoff_package: dict[str, Any] | None = None
     created_at_utc: float = field(default_factory=time.time)
     updated_at_utc: float = field(default_factory=time.time)
 
@@ -183,10 +183,10 @@ class OutboxEvent:
     draft_revision: int = 1
     idempotency_key: str = ""
     event_type: str = "DISPATCH_GRIEVANCE"
-    payload: Dict[str, Any] = field(default_factory=dict)
+    payload: dict[str, Any] = field(default_factory=dict)
     status: str = "PENDING"  # PENDING | PROCESSING | COMPLETED | DLQ
     attempts: int = 0
-    last_error: Optional[str] = None
+    last_error: str | None = None
     created_at_utc: float = field(default_factory=time.time)
 
 
@@ -196,7 +196,7 @@ class AuditLog:
     session_id: str
     actor_role: str
     action: str
-    details_redacted: Dict[str, Any]
+    details_redacted: dict[str, Any]
     created_at_utc: float = field(default_factory=time.time)
 
 
@@ -206,7 +206,7 @@ class AuditLog:
 
 class EntityResolverAdapter(ABC):
     @abstractmethod
-    def resolve(self, transcript: TranscriptEvent, active_slot: Optional[str] = None) -> EntityResolution:
+    def resolve(self, transcript: TranscriptEvent, active_slot: str | None = None) -> EntityResolution:
         ...
 
 
@@ -215,9 +215,9 @@ class LLMAdapter(ABC):
     async def plan_turn(
         self,
         system_prompt: str,
-        mission_state_card: Dict[str, Any],
+        mission_state_card: dict[str, Any],
         redacted_user_text: str,
-        allowed_tools: List[str],
+        allowed_tools: list[str],
         epoch: int,
     ) -> AgentStep:
         ...
@@ -225,19 +225,19 @@ class LLMAdapter(ABC):
 
 class CaseStoreAdapter(ABC):
     @abstractmethod
-    def save_case_and_outbox(self, case: CaseRecord, outbox: Optional[OutboxEvent] = None) -> None:
+    def save_case_and_outbox(self, case: CaseRecord, outbox: OutboxEvent | None = None) -> None:
         ...
 
     @abstractmethod
-    def get_case(self, case_id: str) -> Optional[CaseRecord]:
+    def get_case(self, case_id: str) -> CaseRecord | None:
         ...
 
     @abstractmethod
-    def list_cases(self, limit: int = 50) -> List[CaseRecord]:
+    def list_cases(self, limit: int = 50) -> list[CaseRecord]:
         ...
 
     @abstractmethod
-    def fetch_pending_outbox(self, limit: int = 10) -> List[OutboxEvent]:
+    def fetch_pending_outbox(self, limit: int = 10) -> list[OutboxEvent]:
         ...
 
     @abstractmethod
@@ -249,5 +249,5 @@ class CaseStoreAdapter(ABC):
         ...
 
     @abstractmethod
-    def list_audits(self, session_id: Optional[str] = None, limit: int = 50) -> List[AuditLog]:
+    def list_audits(self, session_id: str | None = None, limit: int = 50) -> list[AuditLog]:
         ...

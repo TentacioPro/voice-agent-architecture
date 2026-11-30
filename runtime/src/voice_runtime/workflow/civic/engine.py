@@ -9,7 +9,7 @@ from __future__ import annotations
 import time
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 import yaml
 
@@ -26,14 +26,14 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 STATUS_ALIASES = {"APPROVED": "SEALED"}
 
 
-def _yaml(rel: str) -> Dict[str, Any]:
+def _yaml(rel: str) -> dict[str, Any]:
     return yaml.safe_load((ASSETS / rel).read_text(encoding="utf-8"))
 
 
 class CivicEngine:
     """One engine per worker process; sessions are keyed by call id."""
 
-    def __init__(self, db_path: str = ":memory:", overrides: Optional[Dict[str, Any]] = None) -> None:
+    def __init__(self, db_path: str = ":memory:", overrides: dict[str, Any] | None = None) -> None:
         providers = _yaml("config/providers.yaml")
         overrides = overrides or {}
         locale = _yaml(providers["active_locale"])
@@ -54,13 +54,13 @@ class CivicEngine:
     def grant_consent(self, session_id: str) -> None:
         self.orch.grant_consent(session_id)
 
-    def withdraw_and_wipe(self, session_id: str) -> Dict[str, Any]:
+    def withdraw_and_wipe(self, session_id: str) -> dict[str, Any]:
         return self.orch.withdraw_consent_and_wipe(session_id)
 
     def consent_given(self, session_id: str) -> bool:
         return self.orch.privacy.assert_consent(session_id)
 
-    async def turn(self, session_id: str, text: str, confidence: float = 0.9, hints: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    async def turn(self, session_id: str, text: str, confidence: float = 0.9, hints: dict[str, Any] | None = None) -> dict[str, Any]:
         ev = TranscriptEvent(
             asr_raw=text,
             asr_final=text,
@@ -74,7 +74,7 @@ class CivicEngine:
         out["case_status_display"] = STATUS_ALIASES.get(out.get("case_status") or "", out.get("case_status"))
         return out
 
-    def case(self, case_id: str) -> Optional[Dict[str, Any]]:
+    def case(self, case_id: str) -> dict[str, Any] | None:
         c = self.store.get_case(case_id)
         if not c:
             return None

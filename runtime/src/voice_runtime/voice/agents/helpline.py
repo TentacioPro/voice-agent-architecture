@@ -11,8 +11,9 @@ import json
 import logging
 import re
 import unicodedata
+from collections.abc import AsyncIterable, Callable
 from pathlib import Path
-from typing import Any, AsyncIterable, Callable, Dict, List, Optional
+from typing import Any
 
 from livekit.agents import Agent, llm
 from livekit.agents.voice import ModelSettings
@@ -25,7 +26,7 @@ _DIGITS = re.compile(r"\d[\d\s-]{1,14}\d|\d")
 _SENT_END = re.compile(r"([.!?।]\s)")
 
 
-def _tokens(text: str) -> List[str]:
+def _tokens(text: str) -> list[str]:
     return _WORD.findall(unicodedata.normalize("NFC", text or "").lower())
 
 
@@ -33,9 +34,9 @@ class HelplineKB:
     def __init__(self, path: Path = KB_PATH) -> None:
         data = json.loads(path.read_text(encoding="utf-8"))
         self.meta = {k: v for k, v in data.items() if k != "entries"}
-        self.entries: List[Dict[str, Any]] = data["entries"]
+        self.entries: list[dict[str, Any]] = data["entries"]
 
-    def search(self, query: str, k: int = 2) -> List[Dict[str, Any]]:
+    def search(self, query: str, k: int = 2) -> list[dict[str, Any]]:
         q = _tokens(query)
         qs = " ".join(q)
         scored = []
@@ -56,7 +57,7 @@ class HelplineKB:
         scored.sort(key=lambda x: -x[0])
         return [e for _, e in scored[:k]]
 
-    def allowed_numbers(self, entries: List[Dict[str, Any]]) -> set[str]:
+    def allowed_numbers(self, entries: list[dict[str, Any]]) -> set[str]:
         return {e["number"] for e in entries} | {"112"}
 
 
@@ -82,10 +83,10 @@ class HelplineAgent(Agent):
         self,
         *,
         call_id: str,
-        config: Dict[str, Any],
-        kb: Optional[HelplineKB] = None,
-        on_decision: Optional[Callable[[Dict[str, Any]], None]] = None,
-        llm_impl: Optional[llm.LLM] = None,
+        config: dict[str, Any],
+        kb: HelplineKB | None = None,
+        on_decision: Callable[[dict[str, Any]], None] | None = None,
+        llm_impl: llm.LLM | None = None,
     ) -> None:
         super().__init__(instructions=config.get("system_prompt") or SYSTEM, llm=llm_impl)
         self.call_id = call_id
@@ -93,7 +94,7 @@ class HelplineAgent(Agent):
         self.kb = kb or HelplineKB()
         self.on_decision = on_decision or (lambda d: None)
         self._allowed: set[str] = {"112", "1100"}
-        self._retrieved: List[str] = []
+        self._retrieved: list[str] = []
 
     async def on_enter(self) -> None:
         self.session.say(self.cfg.get("greeting", "Vanakkam! Endha problem-ku endha helpline-nu sollren. Enna problem?"))
@@ -120,10 +121,10 @@ class HelplineAgent(Agent):
         ctx = chat_ctx.copy()
         ctx.add_message(role="system", content=self.retrieve(query))
         buf = ""
-        spoken: List[str] = []
-        dropped: List[Dict[str, Any]] = []
+        spoken: list[str] = []
+        dropped: list[dict[str, Any]] = []
 
-        def emit(sentence: str) -> Optional[str]:
+        def emit(sentence: str) -> str | None:
             ok, bad = check_sentence(sentence, self._allowed)
             if ok:
                 spoken.append(sentence)

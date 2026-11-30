@@ -7,7 +7,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from voice_runtime.workflow.civic.core.contracts import (
     AttachmentRecord,
@@ -91,7 +91,7 @@ class SQLiteCaseStore(CaseStoreAdapter):
                 """
             )
 
-    def save_case_and_outbox(self, case: CaseRecord, outbox: Optional[OutboxEvent] = None) -> None:
+    def save_case_and_outbox(self, case: CaseRecord, outbox: OutboxEvent | None = None) -> None:
         now = time.time()
         case.updated_at_utc = now
         attachments_payload = [
@@ -189,19 +189,19 @@ class SQLiteCaseStore(CaseStoreAdapter):
             updated_at_utc=row["updated_at_utc"],
         )
 
-    def get_case(self, case_id: str) -> Optional[CaseRecord]:
+    def get_case(self, case_id: str) -> CaseRecord | None:
         with self._lock:
             row = self._conn.execute("SELECT * FROM cases WHERE case_id = ?", (case_id,)).fetchone()
             return self._row_to_case(row) if row else None
 
-    def list_cases(self, limit: int = 50) -> List[CaseRecord]:
+    def list_cases(self, limit: int = 50) -> list[CaseRecord]:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM cases ORDER BY updated_at_utc DESC LIMIT ?", (limit,)
             ).fetchall()
             return [self._row_to_case(r) for r in rows]
 
-    def fetch_pending_outbox(self, limit: int = 10) -> List[OutboxEvent]:
+    def fetch_pending_outbox(self, limit: int = 10) -> list[OutboxEvent]:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM outbox WHERE status = 'PENDING' ORDER BY created_at_utc ASC LIMIT ?",
@@ -244,7 +244,7 @@ class SQLiteCaseStore(CaseStoreAdapter):
                 ),
             )
 
-    def list_audits(self, session_id: Optional[str] = None, limit: int = 50) -> List[AuditLog]:
+    def list_audits(self, session_id: str | None = None, limit: int = 50) -> list[AuditLog]:
         with self._lock:
             if session_id:
                 rows = self._conn.execute(
@@ -280,9 +280,9 @@ class SQLiteCaseStore(CaseStoreAdapter):
         frustration_score: float,
         was_fallback: bool,
         safety_triggered: bool,
-        tools_invoked: List[Dict[str, Any]],
-        timings: Dict[str, float],
-        working_memory: Dict[str, Any],
+        tools_invoked: list[dict[str, Any]],
+        timings: dict[str, float],
+        working_memory: dict[str, Any],
     ) -> int:
         with self._lock, self._conn:
             row = self._conn.execute(
@@ -318,7 +318,7 @@ class SQLiteCaseStore(CaseStoreAdapter):
             )
             return next_idx
 
-    def list_session_turns(self, session_id: str, limit: int = 100) -> List[Dict[str, Any]]:
+    def list_session_turns(self, session_id: str, limit: int = 100) -> list[dict[str, Any]]:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT * FROM session_turns WHERE session_id = ? ORDER BY turn_index ASC LIMIT ?",

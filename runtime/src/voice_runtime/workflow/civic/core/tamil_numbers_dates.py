@@ -12,11 +12,10 @@ from __future__ import annotations
 
 import datetime as dt
 import re
-from typing import Dict, Optional, Set, Tuple
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
-TAMIL_AND_TANGLISH_DIGITS: Dict[str, str] = {
+TAMIL_AND_TANGLISH_DIGITS: dict[str, str] = {
     # Tamil Unicode
     "பூஜ்யம்": "0", "சைபர்": "0", "ஜீரோ": "0",
     "ஒன்று": "1", "ஒண்ணு": "1", "ஒன்னு": "1",
@@ -42,7 +41,7 @@ TAMIL_AND_TANGLISH_DIGITS: Dict[str, str] = {
     "double": "DOUBLE", "triple": "TRIPLE",
 }
 
-TAMIL_ORDINALS: Dict[str, str] = {
+TAMIL_ORDINALS: dict[str, str] = {
     "முதலாவது": "1st", "ஒண்ணாவது": "1st",
     "இரண்டாவது": "2nd", "ரெண்டாவது": "2nd",
     "மூன்றாவது": "3rd", "மூணாவது": "3rd",
@@ -55,21 +54,21 @@ TAMIL_ORDINALS: Dict[str, str] = {
     "பத்தாவது": "10th",
 }
 
-RELATIVE_DAYS: Dict[str, int] = {
+RELATIVE_DAYS: dict[str, int] = {
     "இன்னைக்கு": 0, "இன்று": 0, "innaikku": 0, "today": 0,
     "நேத்து": -1, "நேற்று": -1, "nethu": -1, "yesterday": -1,
     "முந்தாநேத்து": -2, "munthanethu": -2,
     "நாளைக்கு": 1, "நாளை": 1, "nalaikku": 1, "tomorrow": 1,
 }
 
-PARTS_OF_DAY: Dict[str, str] = {
+PARTS_OF_DAY: dict[str, str] = {
     "காலைல": "morning", "காலை": "morning", "kalaila": "morning", "morning": "morning",
     "மதியம்": "afternoon", "madhiyam": "afternoon", "afternoon": "afternoon",
     "சாயங்காலம்": "evening", "மாலை": "evening", "evening": "evening",
     "ராத்திரி": "night", "இரவு": "night", "rathiri": "night", "night": "night",
 }
 
-REPAIR_DENYLIST: Set[str] = {
+REPAIR_DENYLIST: set[str] = {
     "இல்ல", "இல்லை", "வேண்டாம்", "வேணாம்", "illa", "illai", "vendaam", "no", "stop", "நிறுத்து", "நிறுத்துங்க",
     "ஆமா", "ஆமாம்", "உறுதி", "சரி", "aama", "urudhi", "confirm", "yes", "ok",
 }
@@ -82,12 +81,12 @@ def parse_tamil_ordinals(text: str) -> str:
     return out
 
 
-def parse_relative_date_ist(text: str, now_ist: Optional[dt.datetime] = None) -> Tuple[Optional[str], Optional[str]]:
+def parse_relative_date_ist(text: str, now_ist: dt.datetime | None = None) -> tuple[str | None, str | None]:
     """Returns (YYYY-MM-DD in IST, part_of_day) if a relative date or duration phrase is found."""
     ref = (now_ist or dt.datetime.now(IST)).astimezone(IST).date()
     lowered = (text or "").lower()
 
-    part_of_day: Optional[str] = None
+    part_of_day: str | None = None
     for k, v in PARTS_OF_DAY.items():
         if k in lowered:
             part_of_day = v

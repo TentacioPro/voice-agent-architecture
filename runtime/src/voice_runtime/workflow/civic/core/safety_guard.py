@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
-from typing import Any, Callable, Coroutine, Dict, List, Optional
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -37,10 +38,10 @@ def _boundary_match(keyword: str, text: str) -> bool:
 class SafetyGuard:
     def __init__(
         self,
-        locale_cfg: Dict[str, Any],
-        async_hazard_hook: Optional[Callable[[str], Coroutine[Any, Any, Optional[SafetyVerdict]]]] = None,
+        locale_cfg: dict[str, Any],
+        async_hazard_hook: Callable[[str], Coroutine[Any, Any, SafetyVerdict | None]] | None = None,
     ) -> None:
-        self.rules: List[Dict[str, Any]] = list(locale_cfg.get("emergency_rules", []))
+        self.rules: list[dict[str, Any]] = list(locale_cfg.get("emergency_rules", []))
         self.async_hazard_hook = async_hazard_hook
 
     def check_deterministic(self, text: str) -> SafetyVerdict:

@@ -7,14 +7,15 @@ is never re-read during the call, so a publish mid-call cannot change a live cal
 from __future__ import annotations
 
 import os
-from typing import Any, Callable, Dict
+from collections.abc import Callable
+from typing import Any
 
 from livekit.agents import TurnHandlingOptions
 
 ARCHITECTURES = ("civic_flow", "rag_llm")
 
 
-def turn_handling_from(cfg: Dict[str, Any], vad_available: bool) -> TurnHandlingOptions:
+def turn_handling_from(cfg: dict[str, Any], vad_available: bool) -> TurnHandlingOptions:
     t = cfg.get("turn", {})
     detection = t.get("detection", "stt")
     turn_detection: Any = detection
@@ -45,7 +46,7 @@ def turn_handling_from(cfg: Dict[str, Any], vad_available: bool) -> TurnHandling
     )
 
 
-def build_llm(cfg: Dict[str, Any]):
+def build_llm(cfg: dict[str, Any]):
     l = cfg.get("llm", {})
     if l.get("provider", "sarvam") != "sarvam":
         raise ValueError(f"unsupported llm provider {l.get('provider')}")
@@ -55,7 +56,7 @@ def build_llm(cfg: Dict[str, Any]):
                       max_tokens=int(l.get("max_tokens", 160)))
 
 
-def build_agent(arch: str, *, call_id: str, cfg: Dict[str, Any], on_decision: Callable, llm_impl=None, engine=None):
+def build_agent(arch: str, *, call_id: str, cfg: dict[str, Any], on_decision: Callable, llm_impl=None, engine=None):
     if arch == "civic_flow":
         from voice_runtime.voice.agents.civic import CivicAgent
         from voice_runtime.workflow.civic.engine import CivicEngine
@@ -69,7 +70,7 @@ def build_agent(arch: str, *, call_id: str, cfg: Dict[str, Any], on_decision: Ca
     raise ValueError(f"unknown architecture {arch!r}; known: {ARCHITECTURES}")
 
 
-def provider_summary(cfg: Dict[str, Any]) -> Dict[str, Any]:
+def provider_summary(cfg: dict[str, Any]) -> dict[str, Any]:
     return {
         "stt": {"class": "livekit.plugins.sarvam.STT", **{k: cfg.get("stt", {}).get(k) for k in ("model", "mode")}},
         "tts": {"class": "livekit.plugins.sarvam.TTS", **{k: cfg.get("tts", {}).get(k) for k in ("model", "speaker", "pace")}},

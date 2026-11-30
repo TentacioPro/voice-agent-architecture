@@ -14,7 +14,7 @@ import time
 import uuid
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -98,14 +98,14 @@ def me(p: Principal = Depends(require("viewer"))):
 
 # ---------------- agents & versions ----------------
 
-def agent_row(agent_id: str) -> Dict[str, Any]:
+def agent_row(agent_id: str) -> dict[str, Any]:
     a = db.one("SELECT * FROM agents WHERE id=?", (agent_id,))
     if not a:
         raise err(404, "not_found", f"no agent {agent_id}")
     return a
 
 
-def version(agent_id: str, rev: Optional[int]) -> Dict[str, Any]:
+def version(agent_id: str, rev: int | None) -> dict[str, Any]:
     if rev is None:
         v = db.one("SELECT * FROM agent_versions WHERE agent_id=? ORDER BY revision DESC LIMIT 1", (agent_id,))
     else:
@@ -143,11 +143,11 @@ def get_version(agent_id: str, rev: int, p: Principal = Depends(require("viewer"
 
 
 class NewVersion(BaseModel):
-    config: Dict[str, Any]
+    config: dict[str, Any]
     note: str = ""
 
 
-def validate_config(cfg: Dict[str, Any]) -> List[str]:
+def validate_config(cfg: dict[str, Any]) -> list[str]:
     problems = []
     if cfg.get("architecture") not in ARCHS:
         problems.append(f"architecture must be one of {sorted(ARCHS)}")
@@ -189,8 +189,8 @@ def new_version(agent_id: str, body: NewVersion, p: Principal = Depends(require(
     return version(agent_id, rev)
 
 
-def _flatten(d: Any, prefix: str = "") -> Dict[str, Any]:
-    out: Dict[str, Any] = {}
+def _flatten(d: Any, prefix: str = "") -> dict[str, Any]:
+    out: dict[str, Any] = {}
     if isinstance(d, dict):
         for k, v in d.items():
             out.update(_flatten(v, f"{prefix}{k}."))
@@ -206,7 +206,7 @@ def diff(agent_id: str, a: int, b: int, p: Principal = Depends(require("viewer")
     return {"a": a, "b": b, "changes": [{"key": k, "a": fa.get(k), "b": fb.get(k)} for k in keys if fa.get(k) != fb.get(k)]}
 
 
-def gate_for(agent_id: str, rev: int) -> Dict[str, Any]:
+def gate_for(agent_id: str, rev: int) -> dict[str, Any]:
     v = version(agent_id, rev)
     cfg = v["config"]
     need = float(cfg.get("publish_gate", {}).get("min_pass_rate", 1.0))
@@ -265,11 +265,11 @@ def rollback(agent_id: str, body: Publish, p: Principal = Depends(require("admin
 
 class NewCall(BaseModel):
     agent_id: str
-    revision: Optional[int] = None  # None = published revision (or latest draft for a test call)
+    revision: int | None = None  # None = published revision (or latest draft for a test call)
     test: bool = True
 
 
-def _mint(call_id: str, room: str, identity: str) -> Dict[str, Any]:
+def _mint(call_id: str, room: str, identity: str) -> dict[str, Any]:
     from livekit import api as lk
 
     key, secret = os.environ.get("LIVEKIT_API_KEY", ""), os.environ.get("LIVEKIT_API_SECRET", "")
@@ -283,7 +283,7 @@ def _mint(call_id: str, room: str, identity: str) -> Dict[str, Any]:
     return {"token": tok.to_jwt(), "livekit_url": os.environ.get("LIVEKIT_PUBLIC_URL", "ws://localhost:7880")}
 
 
-def _create_call(agent_id: str, rev: Optional[int], test: bool, actor: str, channel: str) -> Dict[str, Any]:
+def _create_call(agent_id: str, rev: int | None, test: bool, actor: str, channel: str) -> dict[str, Any]:
     a = agent_row(agent_id)
     if rev is None:
         rev = a["published_revision"] if not test else None
@@ -305,7 +305,7 @@ def new_call(body: NewCall, p: Principal = Depends(require("operator"))):
     return out
 
 
-_public_hits: Dict[str, List[float]] = {}
+_public_hits: dict[str, list[float]] = {}
 
 
 @app.post("/v1/public/calls")
@@ -321,7 +321,7 @@ def public_call(body: NewCall, request: Request):
     return _create_call(body.agent_id, None, False, "public", "public_web")
 
 
-def _call_out(c: Dict[str, Any]) -> Dict[str, Any]:
+def _call_out(c: dict[str, Any]) -> dict[str, Any]:
     turns = db.q("SELECT metrics FROM turns WHERE call_id=?", (c["id"],))
     e2e = [j(t["metrics"], {}).get("e2e_latency") for t in turns]
     e2e = [x for x in e2e if isinstance(x, (int, float))]
@@ -340,7 +340,7 @@ def _call_out(c: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @app.get("/v1/calls")
-def list_calls(status: str = "all", agent: Optional[str] = None, limit: int = 50, p: Principal = Depends(require("viewer"))):
+def list_calls(status: str = "all", agent: str | None = None, limit: int = 50, p: Principal = Depends(require("viewer"))):
     sql, args = "SELECT * FROM calls WHERE 1=1", []
     if status == "live":
         sql += " AND status='live'"
@@ -352,7 +352,7 @@ def list_calls(status: str = "all", agent: Optional[str] = None, limit: int = 50
     return {"items": [_call_out(c) for c in db.q(sql, tuple(args))], "next_cursor": None}
 
 
-def call_row(call_id: str) -> Dict[str, Any]:
+def call_row(call_id: str) -> dict[str, Any]:
     c = db.one("SELECT * FROM calls WHERE id=?", (call_id,))
     if not c:
         raise err(404, "not_found", f"no call {call_id}")
@@ -388,7 +388,7 @@ def get_events(call_id: str, p: Principal = Depends(require("operator"))):
 
 
 class Flag(BaseModel):
-    turn: Optional[int] = None
+    turn: int | None = None
     note: str = Field(default="", max_length=500)
 
 
@@ -400,7 +400,7 @@ def flag(call_id: str, body: Flag, p: Principal = Depends(require("operator"))):
 
 
 class QA(BaseModel):
-    tags: List[str]
+    tags: list[str]
     note: str = Field(default="", max_length=1000)
 
 
@@ -423,10 +423,10 @@ def qa(call_id: str, body: QA, p: Principal = Depends(require("operator"))):
 
 # ---------------- text test panel, replay ----------------
 
-_text_sessions: Dict[str, Any] = {}
+_text_sessions: dict[str, Any] = {}
 
 
-async def _text_turn(cfg: Dict[str, Any], key: str, text: str, action: Optional[str] = None) -> Dict[str, Any]:
+async def _text_turn(cfg: dict[str, Any], key: str, text: str, action: str | None = None) -> dict[str, Any]:
     if cfg["architecture"] == "civic_flow":
         from voice_runtime.voice.agents.civic import CivicAgent
         from voice_runtime.workflow.civic.engine import CivicEngine
@@ -456,9 +456,9 @@ async def _text_turn(cfg: Dict[str, Any], key: str, text: str, action: Optional[
 
 class TextTurn(BaseModel):
     text: str = Field(default="", max_length=500)
-    action: Optional[str] = Field(default=None, pattern="^(consent|confirm)$")
-    session: Optional[str] = None
-    revision: Optional[int] = None
+    action: str | None = Field(default=None, pattern="^(consent|confirm)$")
+    session: str | None = None
+    revision: int | None = None
 
 
 @app.post("/v1/agents/{agent_id}/test-text")
@@ -498,12 +498,12 @@ async def replay(call_id: str, body: Replay, p: Principal = Depends(require("ope
 
 class EvalRun(BaseModel):
     agent_id: str
-    revision: Optional[int] = None
+    revision: int | None = None
     suite: str
     repeat: int = Field(default=1, ge=1, le=10)
 
 
-async def _run_eval(run_id: str, cfg: Dict[str, Any], suite: str, repeat: int) -> None:
+async def _run_eval(run_id: str, cfg: dict[str, Any], suite: str, repeat: int) -> None:
     from voice_runtime.studio_platform.evals.runner import run_suite
 
     try:
@@ -528,7 +528,7 @@ async def eval_run(body: EvalRun, p: Principal = Depends(require("operator"))):
 
 
 @app.get("/v1/evals")
-def list_evals(agent: Optional[str] = None, p: Principal = Depends(require("viewer"))):
+def list_evals(agent: str | None = None, p: Principal = Depends(require("viewer"))):
     sql, args = "SELECT id, agent_id, revision, suite, repeat, status, pass_rate, created_at, finished_at FROM eval_runs", ()
     if agent:
         sql, args = sql + " WHERE agent_id=?", (agent,)
@@ -556,7 +556,7 @@ def suites(agent_id: str, p: Principal = Depends(require("viewer"))):
 
 # ---------------- overview ----------------
 
-def _pct(vals: List[float], q: float) -> Optional[int]:
+def _pct(vals: list[float], q: float) -> int | None:
     if not vals:
         return None
     s = sorted(vals)
@@ -569,7 +569,7 @@ STAGES = [("transcription_delay", "Speech-to-text final"), ("end_of_turn_delay",
 
 
 @app.get("/v1/overview")
-def overview(range: str = "7d", agent: Optional[str] = None, include_tests: bool = True, p: Principal = Depends(require("viewer"))):
+def overview(range: str = "7d", agent: str | None = None, include_tests: bool = True, p: Principal = Depends(require("viewer"))):
     since = time.time() - {"today": 86400, "7d": 7 * 86400, "30d": 30 * 86400}.get(range, 7 * 86400)
     sql, args = "SELECT * FROM calls WHERE created_at >= ?", [since]
     if agent:
@@ -586,7 +586,7 @@ def overview(range: str = "7d", agent: Optional[str] = None, include_tests: bool
         events = db.q(f"SELECT kind, data FROM call_events WHERE call_id IN ({marks}) AND kind IN ('false_interruption','error')", tuple(ids))
     else:
         events = []
-    by_disp: Dict[str, int] = {}
+    by_disp: dict[str, int] = {}
     for c in calls:
         by_disp[c["disposition"] or ("live" if c["status"] == "live" else "pending")] = by_disp.get(c["disposition"] or ("live" if c["status"] == "live" else "pending"), 0) + 1
     stage_vals = {k: [] for k, _ in STAGES}
@@ -596,7 +596,7 @@ def overview(range: str = "7d", agent: Optional[str] = None, include_tests: bool
             if isinstance(m.get(k), (int, float)):
                 stage_vals[k].append(float(m[k]))
     agent_turns = [t for t in turns if t["agent_text"]]
-    tags: Dict[str, int] = {}
+    tags: dict[str, int] = {}
     for q in (db.q(f"SELECT auto_tags FROM qa_reviews WHERE call_id IN ({','.join('?' * len(ids))})", tuple(ids)) if ids else []):
         for tg in j(q["auto_tags"], []):
             tags[tg] = tags.get(tg, 0) + 1
@@ -627,7 +627,7 @@ def overview(range: str = "7d", agent: Optional[str] = None, include_tests: bool
     }
 
 
-def _funnel(calls: List[Dict[str, Any]], turns: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _funnel(calls: list[dict[str, Any]], turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Civic calls only: started -> consented -> reached the confirm step -> sealed -> sent (sandbox counts)."""
     civic = {c["id"] for c in calls if c["agent_id"] == "civic-grievance"}
     consented, confirm = set(), set()
@@ -654,12 +654,12 @@ def _n(k: int, one: str, many: str) -> str:
     return f"{k} {one if k == 1 else many}"
 
 
-def _alerts(calls: List[Dict[str, Any]], events: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _alerts(calls: list[dict[str, Any]], events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Derived from recorded rows only; no alert rule engine exists yet."""
     out = []
     errs = [j(e["data"], {}) for e in events if e["kind"] == "error"]
     if errs:
-        kinds: Dict[str, int] = {}
+        kinds: dict[str, int] = {}
         for e in errs:
             k = f"{e.get('source') or '?'}: {e.get('error') or '?'}"
             kinds[k] = kinds.get(k, 0) + 1
@@ -679,9 +679,9 @@ def _alerts(calls: List[Dict[str, Any]], events: List[Dict[str, Any]]) -> List[D
     return out
 
 
-def _providers(calls: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _providers(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The providers the most recent call per agent froze at start (from call_started)."""
-    seen: Dict[str, Dict[str, Any]] = {}
+    seen: dict[str, dict[str, Any]] = {}
     for c in sorted(calls, key=lambda x: -(x["started_at"] or x["created_at"] or 0)):
         if c["agent_id"] in seen or not c["providers"]:
             continue
@@ -726,7 +726,7 @@ def agent_runtime(agent_id: str, p: Principal = Depends(require("viewer"))):
     if not a:
         raise err(404, "not_found", agent_id)
     cfg = version(agent_id, None)["config"]
-    out: Dict[str, Any] = {"agent_id": agent_id, "architecture": cfg.get("architecture"), "source": "image"}
+    out: dict[str, Any] = {"agent_id": agent_id, "architecture": cfg.get("architecture"), "source": "image"}
     if cfg.get("architecture") == "civic_flow":
         import yaml as _yaml
         assets = PACKAGE / "workflow" / "civic" / "assets"
@@ -779,7 +779,7 @@ def hazard_test(agent_id: str, body: HazardTest, p: Principal = Depends(require(
 # ---------------- cases & outbox ----------------
 
 @app.get("/v1/cases")
-def list_cases(status: Optional[str] = None, p: Principal = Depends(require("viewer"))):
+def list_cases(status: str | None = None, p: Principal = Depends(require("viewer"))):
     sql, args = "SELECT id, call_id, agent_id, status, channel_id, sandbox, office_reference, created_at, updated_at FROM cases", ()
     if status:
         sql, args = sql + " WHERE status=?", (status,)
@@ -812,7 +812,7 @@ def get_case(case_id: str, p: Principal = Depends(require("viewer"))):
 
 
 @app.get("/v1/outbox")
-def list_outbox(status: Optional[str] = None, p: Principal = Depends(require("viewer"))):
+def list_outbox(status: str | None = None, p: Principal = Depends(require("viewer"))):
     sql, args = "SELECT id, kind, call_id, case_id, status, attempts, max_attempts, last_error, next_attempt_at, updated_at FROM outbox", ()
     if status:
         sql, args = sql + " WHERE status=?", (status,)
@@ -865,14 +865,14 @@ def snapshot(call_id: str):
 
 
 class Events(BaseModel):
-    events: List[Dict[str, Any]]
+    events: list[dict[str, Any]]
 
 
-def _squash(t: Optional[str]) -> str:
+def _squash(t: str | None) -> str:
     return "".join((t or "").split())
 
 
-def _reply_turn(call_id: str, cur: int, text: str) -> Optional[int]:
+def _reply_turn(call_id: str, cur: int, text: str) -> int | None:
     """Which turn an assistant message belongs to: the oldest recent turn still without a reply whose decision
     produced this text (an interrupted reply is a prefix of the decided text). Falls back to the newest turn if it
     has no reply yet. None: no turn explains it."""
@@ -890,7 +890,7 @@ def _reply_turn(call_id: str, cur: int, text: str) -> Optional[int]:
     return None
 
 
-def _ingest(call_id: str, ev: Dict[str, Any]) -> None:
+def _ingest(call_id: str, ev: dict[str, Any]) -> None:
     kind, data, at = ev["kind"], ev.get("data") or {}, float(ev.get("at") or now())
     inserted = db.x("INSERT OR IGNORE INTO call_events(call_id, seq, kind, at, data) VALUES (?,?,?,?,?)",
                     (call_id, int(ev["seq"]), kind, at, json.dumps(data, ensure_ascii=False)))

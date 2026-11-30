@@ -11,7 +11,7 @@ Sandbox sends stop at SENT with sandbox=1 and no reference.
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Optional
+from typing import Any
 
 from voice_runtime.studio_platform.studio.db import DB, now
 
@@ -36,7 +36,7 @@ class TransitionError(ValueError):
 
 
 def transition(db: DB, case_id: str, to: str, *, actor: str, reason: str,
-               evidence: Optional[Dict[str, Any]] = None, office_reference: Optional[str] = None) -> Dict[str, Any]:
+               evidence: dict[str, Any] | None = None, office_reference: str | None = None) -> dict[str, Any]:
     with db.tx() as c:
         row = c.execute("SELECT status FROM cases WHERE id=?", (case_id,)).fetchone()
         if not row:
@@ -53,7 +53,7 @@ def transition(db: DB, case_id: str, to: str, *, actor: str, reason: str,
     return {"case_id": case_id, "from": frm, "to": to}
 
 
-def create_sealed_case(db: DB, *, case: Dict[str, Any], call_id: str, agent_id: str, sandbox: bool) -> bool:
+def create_sealed_case(db: DB, *, case: dict[str, Any], call_id: str, agent_id: str, sandbox: bool) -> bool:
     """Insert a case the caller sealed with two confirmations. Idempotent on case id."""
     t = now()
     with db.tx() as c:

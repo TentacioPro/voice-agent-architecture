@@ -11,7 +11,7 @@ Implements Pillar 6 (Concepts #45-#49):
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List
+from typing import Any
 
 from voice_runtime.workflow.civic.core.contracts import SpokenPlan
 
@@ -32,17 +32,17 @@ _CLAUSE_SPLIT_RE = re.compile(r"(?<=[.!?,;:])\s+")
 class SpeechNormalizer:
     def __init__(
         self,
-        locale_cfg: Dict[str, Any],
-        vocab_pack: Dict[str, Any],
+        locale_cfg: dict[str, Any],
+        vocab_pack: dict[str, Any],
         first_chunk_words: int = 4,
         critical_readback_rate: float = 0.75,
     ) -> None:
-        self.acronyms: Dict[str, str] = dict(locale_cfg.get("acronyms", {}))
-        self.pronunciations: Dict[str, str] = dict(vocab_pack.get("tts_pronunciations", {}))
+        self.acronyms: dict[str, str] = dict(locale_cfg.get("acronyms", {}))
+        self.pronunciations: dict[str, str] = dict(vocab_pack.get("tts_pronunciations", {}))
         self.first_chunk_words = max(3, min(first_chunk_words, 6))
         self.critical_readback_rate = critical_readback_rate
 
-    def update_vocab_pack(self, vocab_pack: Dict[str, Any]) -> None:
+    def update_vocab_pack(self, vocab_pack: dict[str, Any]) -> None:
         self.pronunciations = dict(vocab_pack.get("tts_pronunciations", {}))
 
     def _group_digits(self, m: re.Match) -> str:
@@ -59,7 +59,7 @@ class SpeechNormalizer:
         text = _EMOJI_RE.sub("", text)
         text = re.sub(r"\s+", " ", text).strip()
 
-        applied: List[str] = []
+        applied: list[str] = []
 
         # Versioned pronunciation overrides
         for term, spoken in self.pronunciations.items():
@@ -87,7 +87,7 @@ class SpeechNormalizer:
             pronunciation_applied=tuple(applied),
         )
 
-    def _split_for_streaming(self, text: str) -> List[str]:
+    def _split_for_streaming(self, text: str) -> list[str]:
         if not text:
             return []
         clauses = [c.strip() for c in _CLAUSE_SPLIT_RE.split(text) if c.strip()]
@@ -96,7 +96,7 @@ class SpeechNormalizer:
 
         first = clauses[0]
         words = first.split()
-        result: List[str] = []
+        result: list[str] = []
         if len(words) > self.first_chunk_words + 2:
             result.append(" ".join(words[: self.first_chunk_words]))
             result.append(" ".join(words[self.first_chunk_words :]))

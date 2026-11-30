@@ -7,7 +7,7 @@ from __future__ import annotations
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Dict, List
+from typing import Any
 
 
 @dataclass
@@ -17,13 +17,13 @@ class SubagentProfile:
     specialty: str
     system_prompt: str
     voice_rate: float = 1.0
-    allowed_tools: List[str] = field(default_factory=list)
+    allowed_tools: list[str] = field(default_factory=list)
 
 
 class AgentToolsAndMCPManager:
     def __init__(self) -> None:
         # Default specialist subagents for grievance workflows
-        self.subagents: Dict[str, SubagentProfile] = {
+        self.subagents: dict[str, SubagentProfile] = {
             "intake_primary": SubagentProfile(
                 agent_id="intake_primary",
                 name="Primary Civic Intake Agent",
@@ -48,14 +48,14 @@ class AgentToolsAndMCPManager:
                 allowed_tools=["lookup_case_status", "transfer_to_agent", "transfer_to_human"],
             ),
         }
-        self.active_agent_by_session: Dict[str, str] = {}
-        self.transfer_history: List[Dict[str, Any]] = []
+        self.active_agent_by_session: dict[str, str] = {}
+        self.transfer_history: list[dict[str, Any]] = []
 
     def get_active_agent(self, session_id: str) -> SubagentProfile:
         aid = self.active_agent_by_session.get(session_id, "intake_primary")
         return self.subagents.get(aid, self.subagents["intake_primary"])
 
-    def transfer_to_agent(self, session_id: str, target_agent_id: str, reason: str, carried_slots: Dict[str, Any]) -> Dict[str, Any]:
+    def transfer_to_agent(self, session_id: str, target_agent_id: str, reason: str, carried_slots: dict[str, Any]) -> dict[str, Any]:
         if target_agent_id not in self.subagents:
             raise KeyError(f"Unknown subagent: {target_agent_id}")
         prev = self.active_agent_by_session.get(session_id, "intake_primary")

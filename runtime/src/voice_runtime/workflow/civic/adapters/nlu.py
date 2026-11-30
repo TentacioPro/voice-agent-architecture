@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 from difflib import SequenceMatcher
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any
 
 from voice_runtime.workflow.civic.core.contracts import (
     EntityCandidate,
@@ -33,7 +33,7 @@ from voice_runtime.workflow.civic.core.tamil_numbers_dates import (
     parse_tamil_ordinals,
 )
 
-_YES_NO_STOP_TOKENS: Set[str] = {
+_YES_NO_STOP_TOKENS: set[str] = {
     "aama", "aamam", "aamanga", "seri", "sari", "seringa", "uruthi", "urudhi", "confirm", "confirmed",
     "yes", "no", "ok", "okay", "illa", "illai", "vendam", "vendaam", "stop", "wait",
     "ஆமா", "ஆமாம்", "ஆமாங்க", "சரி", "சரிங்க", "உறுதி", "முறுதி", "முருதி", "உருதி",
@@ -78,7 +78,7 @@ def _detect_caller_language(text: str) -> str:
     return "ta"
 
 
-def _extract_citizen_place_phrase(text: str, sw: Any) -> Optional[str]:
+def _extract_citizen_place_phrase(text: str, sw: Any) -> str | None:
     """Extracts the citizen's own place words without pasting gazetteer streets (L9, L23, L24)."""
     clean = re.sub(r"^(?:அதான்\s+சொல்லுவோம்ல|நான்\s+வந்து|இங்க)\s*", "", (text or "").strip())
 
@@ -122,25 +122,25 @@ def _extract_citizen_place_phrase(text: str, sw: Any) -> Optional[str]:
 class LocalEntityGraphNLU(EntityResolverAdapter):
     def __init__(
         self,
-        vocab_pack: Dict[str, Any],
-        locale_cfg: Dict[str, Any],
+        vocab_pack: dict[str, Any],
+        locale_cfg: dict[str, Any],
         disambiguation_margin: float = 0.12,
     ) -> None:
         self.locale_cfg = locale_cfg
         self.disambiguation_margin = disambiguation_margin
         self.privacy = PrivacyFirewall(locale_cfg)
         self.statewide = StatewideJurisdictionResolver()
-        self.vocab_pack: Dict[str, Any] = {}
-        self.hard_denylist: Set[str] = set()
+        self.vocab_pack: dict[str, Any] = {}
+        self.hard_denylist: set[str] = set()
         self.hot_reload_vocab(vocab_pack)
 
-    def hot_reload_vocab(self, vocab_pack: Dict[str, Any]) -> None:
+    def hot_reload_vocab(self, vocab_pack: dict[str, Any]) -> None:
         self.vocab_pack = vocab_pack
         self.hard_denylist = {w.strip().lower() for w in vocab_pack.get("hard_denylist", [])} | REPAIR_DENYLIST
 
-    def apply_phonetic_repairs(self, text: str, active_slot: Optional[str], conf: float) -> Tuple[str, List[str]]:
+    def apply_phonetic_repairs(self, text: str, active_slot: str | None, conf: float) -> tuple[str, list[str]]:
         repaired = text
-        applied: List[str] = []
+        applied: list[str] = []
         for rule in self.vocab_pack.get("phonetic_repairs", []):
             wrong = str(rule.get("wrong", "")).strip()
             right = str(rule.get("right", "")).strip()
@@ -187,8 +187,8 @@ class LocalEntityGraphNLU(EntityResolverAdapter):
         return (text.translate(str.maketrans({"ழ": "ல", "ள": "ல", "ண": "ன", "ந": "ன", "ற": "ர"}))
                 .replace(" ", ""))
 
-    def _score_aliases(self, text_lower: str, entries: List[Dict[str, Any]], entity_type: str) -> List[EntityCandidate]:
-        scored: List[EntityCandidate] = []
+    def _score_aliases(self, text_lower: str, entries: list[dict[str, Any]], entity_type: str) -> list[EntityCandidate]:
+        scored: list[EntityCandidate] = []
         stemmed_text = self._stem_agglutinative(text_lower)
         folded_text = self._sound_key(text_lower)
         for entry in entries:
@@ -221,7 +221,7 @@ class LocalEntityGraphNLU(EntityResolverAdapter):
         scored.sort(key=lambda c: c.score, reverse=True)
         return scored
 
-    def resolve(self, transcript: TranscriptEvent, active_slot: Optional[str] = None) -> EntityResolution:
+    def resolve(self, transcript: TranscriptEvent, active_slot: str | None = None) -> EntityResolution:
         raw = transcript.asr_final or transcript.asr_raw or ""
         # L43: Reject non-Tamil/non-Latin Indic scripts (Gujarati, Devanagari, etc.)
         if _OTHER_SCRIPT_RE.search(raw):
@@ -252,7 +252,7 @@ class LocalEntityGraphNLU(EntityResolverAdapter):
             ] + [c for c in cat_candidates if c.canonical != "drainage_sewage"]
 
         all_candidates = jur_candidates + cat_candidates
-        validated_slots: Dict[str, Any] = {}
+        validated_slots: dict[str, Any] = {}
         needs_disambiguation = False
         unsupported_jurisdiction = False
 

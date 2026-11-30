@@ -6,12 +6,13 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from voice_runtime.workflow.civic.core.contracts import ResponseSchedule, SideEffectClass, ToolCallSpec
 
-ToolHandler = Callable[[Dict[str, Any]], Awaitable[Dict[str, Any]]]
+ToolHandler = Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]
 
 
 @dataclass
@@ -19,8 +20,8 @@ class ToolOutcome:
     name: str
     epoch: int
     ok: bool
-    result: Optional[Dict[str, Any]] = None
-    error: Optional[str] = None
+    result: dict[str, Any] | None = None
+    error: str | None = None
     latency_ms: float = 0.0
     coalesced: bool = False
     dropped_stale: bool = False
@@ -30,10 +31,10 @@ class ToolOutcome:
 
 class DynamicToolEngine:
     def __init__(self, progress_bridge_threshold_ms: float = 500.0) -> None:
-        self.handlers: Dict[str, ToolHandler] = {}
+        self.handlers: dict[str, ToolHandler] = {}
         self.progress_bridge_threshold_ms = progress_bridge_threshold_ms
-        self._inflight: Dict[str, asyncio.Task] = {}
-        self._prefetch_cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+        self._inflight: dict[str, asyncio.Task] = {}
+        self._prefetch_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._prefetch_ttl_s: float = 15.0
 
     def register(self, name: str, handler: ToolHandler) -> None:
@@ -43,7 +44,7 @@ class DynamicToolEngine:
         self,
         spec: ToolCallSpec,
         is_epoch_current: Callable[[int], bool],
-        on_progress_bridge: Optional[Callable[[str], Awaitable[None]]] = None,
+        on_progress_bridge: Callable[[str], Awaitable[None]] | None = None,
         timeout_s: float = 3.0,
     ) -> ToolOutcome:
         t0 = time.monotonic()
@@ -125,10 +126,10 @@ class DynamicToolEngine:
 
     async def execute_parallel_readonly(
         self,
-        specs: List[ToolCallSpec],
+        specs: list[ToolCallSpec],
         is_epoch_current: Callable[[int], bool],
-        on_progress_bridge: Optional[Callable[[str], Awaitable[None]]] = None,
-    ) -> List[ToolOutcome]:
+        on_progress_bridge: Callable[[str], Awaitable[None]] | None = None,
+    ) -> list[ToolOutcome]:
         """Runs multiple read-only tools concurrently and aggregates their outcomes."""
         ro_specs = [s for s in specs if s.side_effect_class == SideEffectClass.READ_ONLY]
         if not ro_specs:

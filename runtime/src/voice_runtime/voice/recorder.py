@@ -13,7 +13,7 @@ import logging
 import os
 import time
 from collections import deque
-from typing import Any, Dict, Optional
+from typing import Any
 
 import httpx
 
@@ -23,7 +23,7 @@ log = logging.getLogger("recorder")
 _firewall = PrivacyFirewall()
 
 
-def scrub(text: Optional[str]) -> str:
+def scrub(text: str | None) -> str:
     """PII-scrub text, keeping line breaks: the firewall collapses whitespace, which flattened stored petitions."""
     if not text:
         return ""
@@ -43,20 +43,20 @@ def _scrub_obj(obj: Any) -> Any:
 
 
 class Recorder:
-    def __init__(self, call_id: str, api_url: Optional[str] = None, token: Optional[str] = None) -> None:
+    def __init__(self, call_id: str, api_url: str | None = None, token: str | None = None) -> None:
         self.call_id = call_id
         self.api_url = (api_url or os.environ.get("STUDIO_API_URL", "http://api:8000")).rstrip("/")
         self.token = token or os.environ.get("STUDIO_SERVICE_TOKEN", "")
-        self._q: deque[Dict[str, Any]] = deque(maxlen=2000)
+        self._q: deque[dict[str, Any]] = deque(maxlen=2000)
         self._wake = asyncio.Event()
-        self._task: Optional[asyncio.Task] = None
+        self._task: asyncio.Task | None = None
         self._client = httpx.AsyncClient(timeout=5.0)
         self.seq = 0
 
     def start(self) -> None:
         self._task = asyncio.create_task(self._pump())
 
-    def emit(self, event: str, data: Optional[Dict[str, Any]] = None, **fields: Any) -> None:
+    def emit(self, event: str, data: dict[str, Any] | None = None, **fields: Any) -> None:
         """`event` is the event type; payload goes in `data` (or as keywords). Payloads may contain a "kind" key."""
         self.seq += 1
         payload = {**(data or {}), **fields}

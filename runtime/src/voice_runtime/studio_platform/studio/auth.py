@@ -13,7 +13,6 @@ import hashlib
 import hmac
 import os
 from dataclasses import dataclass
-from typing import Dict, Optional
 
 from fastapi import Depends, Header, HTTPException
 
@@ -30,9 +29,9 @@ def _err(status: int, code: str, msg: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": msg})
 
 
-def load_tokens() -> Dict[str, str]:
+def load_tokens() -> dict[str, str]:
     raw = os.environ.get("STUDIO_OPERATOR_TOKENS", "").strip()
-    out: Dict[str, str] = {}
+    out: dict[str, str] = {}
     for part in filter(None, (p.strip() for p in raw.split(","))):
         role, _, h = part.partition(":")
         if role in ROLES and len(h) == 64:
@@ -44,7 +43,7 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def principal(authorization: Optional[str] = Header(default=None)) -> Principal:
+def principal(authorization: str | None = Header(default=None)) -> Principal:
     tokens = load_tokens()
     if not tokens:
         raise _err(503, "auth_not_configured", "No operator tokens configured (STUDIO_OPERATOR_TOKENS). Operator routes stay closed.")
@@ -66,7 +65,7 @@ def require(role: str):
     return dep
 
 
-def service(authorization: Optional[str] = Header(default=None)) -> None:
+def service(authorization: str | None = Header(default=None)) -> None:
     expected = os.environ.get("STUDIO_SERVICE_TOKEN", "")
     if len(expected) < 32:
         raise _err(503, "service_auth_not_configured", "STUDIO_SERVICE_TOKEN missing or shorter than 32 chars")

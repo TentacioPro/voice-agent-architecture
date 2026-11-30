@@ -11,8 +11,9 @@ import os
 import sqlite3
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agents (
@@ -80,7 +81,7 @@ def now() -> float:
 
 
 class DB:
-    def __init__(self, path: Optional[str] = None) -> None:
+    def __init__(self, path: str | None = None) -> None:
         self.path = path or os.environ.get("STUDIO_DB_PATH", "data/studio.db")
         if self.path != ":memory:":
             os.makedirs(os.path.dirname(os.path.abspath(self.path)), exist_ok=True)
@@ -103,11 +104,11 @@ class DB:
                 self._conn.execute("ROLLBACK")
                 raise
 
-    def q(self, sql: str, args: tuple = ()) -> List[Dict[str, Any]]:
+    def q(self, sql: str, args: tuple = ()) -> list[dict[str, Any]]:
         with self._lock:
             return [dict(r) for r in self._conn.execute(sql, args).fetchall()]
 
-    def one(self, sql: str, args: tuple = ()) -> Optional[Dict[str, Any]]:
+    def one(self, sql: str, args: tuple = ()) -> dict[str, Any] | None:
         rows = self.q(sql, args)
         return rows[0] if rows else None
 
@@ -115,12 +116,12 @@ class DB:
         with self._lock:
             return self._conn.execute(sql, args).rowcount
 
-    def audit(self, actor: str, role: Optional[str], action: str, target: str = "", detail: Any = None) -> None:
+    def audit(self, actor: str, role: str | None, action: str, target: str = "", detail: Any = None) -> None:
         self.x("INSERT INTO audit(actor, role, action, target, detail, at) VALUES (?,?,?,?,?,?)",
                (actor, role, action, target, json.dumps(detail or {}, ensure_ascii=False), now()))
 
 
-def j(v: Optional[str], default: Any = None) -> Any:
+def j(v: str | None, default: Any = None) -> Any:
     if v is None or v == "":
         return default
     try:

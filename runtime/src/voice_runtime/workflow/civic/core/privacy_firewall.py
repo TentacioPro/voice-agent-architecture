@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 # Matches 10-digit phone numbers (with optional +country code, dashes, or spaces)
@@ -36,13 +36,13 @@ class ConsentState:
 @dataclass
 class RedactionResult:
     redacted_text: str
-    redactions_applied: List[str] = field(default_factory=list)
-    extracted_digits_for_slot: Optional[str] = None
+    redactions_applied: list[str] = field(default_factory=list)
+    extracted_digits_for_slot: str | None = None
 
 
 class PrivacyFirewall:
-    def __init__(self, locale_cfg: Optional[Dict[str, Any]] = None) -> None:
-        self.spoken_numbers: Dict[str, str] = (locale_cfg or {}).get(
+    def __init__(self, locale_cfg: dict[str, Any] | None = None) -> None:
+        self.spoken_numbers: dict[str, str] = (locale_cfg or {}).get(
             "spoken_numbers",
             {
                 "zero": "0", "oh": "0", "one": "1", "two": "2", "three": "3",
@@ -50,7 +50,7 @@ class PrivacyFirewall:
                 "nine": "9", "double": "DOUBLE", "triple": "TRIPLE",
             },
         )
-        self._sessions: Dict[str, ConsentState] = {}
+        self._sessions: dict[str, ConsentState] = {}
 
     def get_consent(self, session_id: str) -> ConsentState:
         if session_id not in self._sessions:
@@ -74,14 +74,14 @@ class PrivacyFirewall:
     def assert_consent(self, session_id: str) -> bool:
         return self.get_consent(session_id).consent_granted
 
-    def parse_spoken_digits(self, text: str) -> Tuple[str, Optional[str]]:
+    def parse_spoken_digits(self, text: str) -> tuple[str, str | None]:
         """Detects sequences of >= 6 spoken number words (e.g. 'nine eight seven...') and redacts them."""
         tokens = text.split()
-        out_tokens: List[str] = []
+        out_tokens: list[str] = []
         i = 0
-        extracted_digits: Optional[str] = None
+        extracted_digits: str | None = None
         while i < len(tokens):
-            digits_buf: List[str] = []
+            digits_buf: list[str] = []
             j = i
             while j < len(tokens):
                 clean = re.sub(r"[^\w\u0B80-\u0BFF]", "", tokens[j]).lower()
@@ -112,9 +112,9 @@ class PrivacyFirewall:
         if not text:
             return RedactionResult(redacted_text="")
 
-        redactions: List[str] = []
+        redactions: list[str] = []
         # Protect civic whitelist tokens with temporary placeholders
-        protected: Dict[str, str] = {}
+        protected: dict[str, str] = {}
 
         def _protect(m: re.Match) -> str:
             key = f"__CIVIC_WL_{len(protected)}__"
@@ -139,7 +139,7 @@ class PrivacyFirewall:
             redactions.append("gov_id")
 
         # 4. Phone digits
-        extracted_digits: Optional[str] = None
+        extracted_digits: str | None = None
         m_phone = _PHONE_DIGITS_RE.search(working)
         if m_phone:
             extracted_digits = re.sub(r"\D", "", m_phone.group(0))[-10:]
@@ -163,9 +163,9 @@ class PrivacyFirewall:
             extracted_digits_for_slot=extracted_digits,
         )
 
-    def scrub_dict(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def scrub_dict(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Deep-scrub a dictionary before logging or OTel span export."""
-        scrubbed: Dict[str, Any] = {}
+        scrubbed: dict[str, Any] = {}
         sensitive_keys = {"contact_phone", "phone", "email", "otp", "gov_id", "caller_name"}
         for k, v in payload.items():
             if k.lower() in sensitive_keys:

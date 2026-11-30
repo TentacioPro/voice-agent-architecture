@@ -17,7 +17,8 @@ import difflib
 import logging
 import re
 import unicodedata
-from typing import Any, AsyncIterable, Callable, Dict, Optional
+from collections.abc import AsyncIterable, Callable
+from typing import Any
 
 from livekit.agents import Agent, llm
 from livekit.agents.voice import ModelSettings
@@ -41,7 +42,7 @@ def _norm(text: str) -> str:
     return _PUNCT.sub(" ", unicodedata.normalize("NFC", text or "").lower()).strip()
 
 
-def consent_answer(text: str) -> Optional[bool]:
+def consent_answer(text: str) -> bool | None:
     """True/False for a clear yes/no, None when the reply is neither (ask again)."""
     toks = _norm(text).split()
     words = set(toks)
@@ -56,7 +57,7 @@ def consent_answer(text: str) -> Optional[bool]:
 SEAL_EXACT = {"உறுதி", "urudhi", "uruthi", "urudi", "confirm", "confirmed", "கன்ஃபார்ம்", "கன்பார்ம்"}
 
 
-def seal_near_miss(text: str, exact: Optional[set] = None) -> bool:
+def seal_near_miss(text: str, exact: set | None = None) -> bool:
     """A short reply that sounds like உறுதி but isn't one. Never counted; the caller is asked again.
 
     Thresholds from what Sarvam produced for a synthetic "உறுதி" in v6 probes: உன்னோடி (0.33, starts with உ),
@@ -76,9 +77,9 @@ class CivicAgent(Agent):
         self,
         *,
         call_id: str,
-        config: Dict[str, Any],
+        config: dict[str, Any],
         engine: CivicEngine,
-        on_decision: Optional[Callable[[Dict[str, Any]], None]] = None,
+        on_decision: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         super().__init__(instructions="Deterministic civic flow; replies come from code.", llm=CodeOnlyLLM())
         self.call_id = call_id
@@ -87,19 +88,19 @@ class CivicAgent(Agent):
         self.on_decision = on_decision or (lambda d: None)
         self.consent_tries = 0
         self.ended = False
-        self.screen_confirm_revision: Optional[int] = None
-        self.last_decision: Dict[str, Any] = {}
-        self.on_card: Callable[[Dict[str, Any]], None] = lambda c: None
+        self.screen_confirm_revision: int | None = None
+        self.last_decision: dict[str, Any] = {}
+        self.on_card: Callable[[dict[str, Any]], None] = lambda c: None
         self.last_spoken: str = ""
-        self.hazard: Optional[Dict[str, Any]] = None
-        self.last_reading: Optional[Dict[str, Any]] = None
-        self.meta_counts: Dict[str, int] = {}
+        self.hazard: dict[str, Any] | None = None
+        self.last_reading: dict[str, Any] | None = None
+        self.meta_counts: dict[str, int] = {}
         self.no_progress = 0
         aliases = (engine.orch.vocab_pack.get("entity_aliases") or {}).get("categories") or []
         self.category_aliases = [a for c in aliases for a in (c.get("aliases") or [])] + [str(c.get("canonical", "")).replace("_", " ") for c in aliases]
 
     @property
-    def prompts(self) -> Dict[str, str]:
+    def prompts(self) -> dict[str, str]:
         return self.cfg.get("prompts", {})
 
     async def on_enter(self) -> None:
@@ -124,7 +125,7 @@ class CivicAgent(Agent):
     def _offered_human(self) -> bool:
         return any(w in (self.last_spoken or "") for w in ("இணைக்கவா", "மனித உதவியாளரிடம் இணை", "அதிகாரி உடன் இணை"))
 
-    def _meta(self, text: str) -> Optional[Dict[str, Any]]:
+    def _meta(self, text: str) -> dict[str, Any] | None:
         kind = rp.classify_meta(text, self.category_aliases, offered_human=self._offered_human())
         if not kind:
             return None
@@ -132,12 +133,12 @@ class CivicAgent(Agent):
         self.meta_counts[kind] = n + 1
         reply = f"{rp.meta_reply(kind, n)} {self._bridge()}"
         self.meta_counts["_bridge"] = self.meta_counts.get("_bridge", 0) + 1
-        d: Dict[str, Any] = {"kind": "meta_" + kind, "user_text": text, "tts_text": reply}
+        d: dict[str, Any] = {"kind": "meta_" + kind, "user_text": text, "tts_text": reply}
         if kind == "human":
             d["handoff_available"] = False  # no human queue exists in this build; never claim a transfer
         return d
 
-    async def _understand(self, text: str) -> Optional[Dict[str, Any]]:
+    async def _understand(self, text: str) -> dict[str, Any] | None:
         """LLM reading -> checked slot hints, only while collecting and only when the keyword NLU misses."""
         self.last_reading = None
         if not cu.enabled(self.cfg) or len(rp.norm(text).split()) < 2:
@@ -155,7 +156,7 @@ class CivicAgent(Agent):
         self.last_reading = await cu.read(text, self.cfg)
         return cu.hints_from(self.last_reading, text, known)
 
-    def _repair(self, res: Dict[str, Any], text: str, confidence: Optional[float]) -> None:
+    def _repair(self, res: dict[str, Any], text: str, confidence: float | None) -> None:
         """Replace the flow's generic fallback with wording that follows the cause, escalating per attempt."""
         if not res.get("was_fallback"):
             self.no_progress = 0
@@ -165,7 +166,7 @@ class CivicAgent(Agent):
         res["repair"] = {"cause": cause, "level": self.no_progress, "goal": res.get("active_goal")}
         res["tts_text"] = rp.repair_reply(res.get("active_goal"), self.no_progress, cause, text, res.get("tts_text") or "")
 
-    def _no_repeat(self, d: Dict[str, Any]) -> None:
+    def _no_repeat(self, d: dict[str, Any]) -> None:
         """Never speak the same reply twice in a row: escalate instead."""
         if not rp.same_reply(d.get("tts_text"), self.last_spoken):
             return
@@ -182,7 +183,7 @@ class CivicAgent(Agent):
                 d["tts_text"], d["repeat_avoided"] = alt, True
                 return
 
-    async def handle_text(self, text: str, confidence: Optional[float] = None) -> Dict[str, Any]:
+    async def handle_text(self, text: str, confidence: float | None = None) -> dict[str, Any]:
         """One caller turn -> one decision record. Shared by the voice path and the evals.
 
         `confidence` is the STT transcript confidence; None for typed text (never "couldn't hear")."""
@@ -244,7 +245,7 @@ class CivicAgent(Agent):
             self.ended = True
         return self._emit(res)
 
-    def _emit(self, d: Dict[str, Any]) -> Dict[str, Any]:
+    def _emit(self, d: dict[str, Any]) -> dict[str, Any]:
         self._no_repeat(d)
         if d.get("tts_text"):
             self.last_spoken = d["tts_text"]
@@ -260,7 +261,7 @@ class CivicAgent(Agent):
 
     # ---- screen controls (sent by the caller's page over LiveKit RPC) ----
 
-    async def screen_consent(self) -> Dict[str, Any]:
+    async def screen_consent(self) -> dict[str, Any]:
         """Tapping "ஆமா, சம்மதம்" is the same consent as saying it (the opening says what is recorded)."""
         if self.engine.consent_given(self.call_id) or self.ended:
             return {"kind": "noop", "tts_text": ""}
@@ -268,7 +269,7 @@ class CivicAgent(Agent):
         return self._emit({"kind": "consent_granted", "source": "screen", "user_text": "[screen: consent]",
                            "tts_text": self.prompts.get("after_consent", "கேக்குது, சொல்லுங்க — என்ன பிரச்சனை?")})
 
-    async def screen_confirm(self) -> Dict[str, Any]:
+    async def screen_confirm(self) -> dict[str, Any]:
         """One screen confirmation per draft revision; the other must be spoken (AGENTS.md I2)."""
         if self.ended or not self.engine.consent_given(self.call_id):
             return {"kind": "noop", "tts_text": ""}
@@ -289,7 +290,7 @@ class CivicAgent(Agent):
             res["tts_text"] = self.prompts.get("screen_confirm_then_say", "திரையில் உறுதி கிடைத்தது. இறுதி செய்ய 'உறுதி' அல்லது 'confirm' என்று ஒருமுறை சொல்லுங்க.")
         return self._emit(res)
 
-    def card(self) -> Dict[str, Any]:
+    def card(self) -> dict[str, Any]:
         """What the caller sees: collected facts, what's missing, the step, the draft or the sealed petition."""
         if not self.engine.consent_given(self.call_id):
             return {"stage": "ended" if self.ended else "consent", "facts": [], "missing": [], "can_confirm": False, "hazard": self.hazard}

@@ -11,7 +11,7 @@ from __future__ import annotations
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from voice_runtime.workflow.civic.adapters.llm import LocalTemplatePlannerLLM
 from voice_runtime.workflow.civic.adapters.nlu import LocalEntityGraphNLU
@@ -48,9 +48,9 @@ class KeytermSink:
     """
 
     def __init__(self) -> None:
-        self.active_keyterms: List[str] = []
+        self.active_keyterms: list[str] = []
 
-    def set_keyterms(self, keyterms: List[str]) -> None:
+    def set_keyterms(self, keyterms: list[str]) -> None:
         self.active_keyterms = list(keyterms)[:50]
 
 
@@ -62,44 +62,44 @@ class TurnResult:
     display_text: str
     tts_text: str
     speaking_rate: float
-    spoken_chunks: List[str]
+    spoken_chunks: list[str]
     audio_chunks_b64_count: int
     active_agent_id: str = "intake_primary"
-    sentiment: Dict[str, Any] = field(default_factory=dict)
-    tools_invoked: List[Dict[str, Any]] = field(default_factory=list)
-    working_memory: Dict[str, Any] = field(default_factory=dict)
-    safety_verdict: Optional[Dict[str, Any]] = None
-    transcript_provenance: Optional[Dict[str, Any]] = None
-    filled_slots: Dict[str, Any] = field(default_factory=dict)
-    missing_slots: List[str] = field(default_factory=list)
+    sentiment: dict[str, Any] = field(default_factory=dict)
+    tools_invoked: list[dict[str, Any]] = field(default_factory=list)
+    working_memory: dict[str, Any] = field(default_factory=dict)
+    safety_verdict: dict[str, Any] | None = None
+    transcript_provenance: dict[str, Any] | None = None
+    filled_slots: dict[str, Any] = field(default_factory=dict)
+    missing_slots: list[str] = field(default_factory=list)
     draft_revision: int = 1
     confirmation_count: int = 0
-    case_id: Optional[str] = None
-    case_status: Optional[str] = None
-    redactions_applied: List[str] = field(default_factory=list)
-    stage_timings_ms: Dict[str, float] = field(default_factory=dict)
+    case_id: str | None = None
+    case_status: str | None = None
+    redactions_applied: list[str] = field(default_factory=list)
+    stage_timings_ms: dict[str, float] = field(default_factory=dict)
     dropped_stale: bool = False
     needs_disambiguation: bool = False
     call_ended: bool = False
     # v6: the turn made no progress (NLU found nothing for the active goal); the agent picks the repair wording
     was_fallback: bool = False
-    active_goal: Optional[str] = None
+    active_goal: str | None = None
 
 
 class VoiceOrchestrator:
     def __init__(
         self,
-        workflow_cfg: Dict[str, Any],
-        locale_cfg: Dict[str, Any],
-        vocab_pack: Dict[str, Any],
-        channel_cfg: Dict[str, Any],
+        workflow_cfg: dict[str, Any],
+        locale_cfg: dict[str, Any],
+        vocab_pack: dict[str, Any],
+        channel_cfg: dict[str, Any],
         store: SQLiteCaseStore,
-        nlu: Optional[LocalEntityGraphNLU] = None,
-        llm: Optional[Any] = None,
-        metrics: Optional[Any] = None,
-        tracer: Optional[Any] = None,
-        tools_mcp: Optional[AgentToolsAndMCPManager] = None,
-        tool_engine: Optional[DynamicToolEngine] = None,
+        nlu: LocalEntityGraphNLU | None = None,
+        llm: Any | None = None,
+        metrics: Any | None = None,
+        tracer: Any | None = None,
+        tools_mcp: AgentToolsAndMCPManager | None = None,
+        tool_engine: DynamicToolEngine | None = None,
     ) -> None:
         self.workflow_cfg = workflow_cfg
         self.locale_cfg = locale_cfg
@@ -128,13 +128,13 @@ class VoiceOrchestrator:
         self.seal_phrases = {strip_punctuation(p) for p in locale_cfg.get("seal_phrases", ["உறுதி", "முறுதி", "முருதி", "உருதி", "urudhi", "uruthi", "confirm", "confirmed"])}
         self.negative = {strip_punctuation(p) for p in locale_cfg.get("negative_phrases", ["no", "cancel", "change", "இல்ல", "தப்பு", "நிறுத்துங்க"])}
 
-        self._coordinators: Dict[str, TurnCoordinator] = {}
-        self._flow_states: Dict[str, FlowSessionState] = {}
-        self._cases: Dict[str, CaseRecord] = {}
-        self._oov_diffs: List[Dict[str, Any]] = []
+        self._coordinators: dict[str, TurnCoordinator] = {}
+        self._flow_states: dict[str, FlowSessionState] = {}
+        self._cases: dict[str, CaseRecord] = {}
+        self._oov_diffs: list[dict[str, Any]] = []
 
     def _register_builtin_read_tools(self) -> None:
-        async def lookup_jurisdiction(args: Dict[str, Any]) -> Dict[str, Any]:
+        async def lookup_jurisdiction(args: dict[str, Any]) -> dict[str, Any]:
             loc = str(args.get("location_address", "")).lower()
             cat = str(args.get("category", ""))
             for j in self.vocab_pack.get("entity_aliases", {}).get("jurisdictions", []):
@@ -145,7 +145,7 @@ class VoiceOrchestrator:
                     }
             return {"jurisdiction": None, "target_agency": None}
 
-        async def check_duplicate_cases(args: Dict[str, Any]) -> Dict[str, Any]:
+        async def check_duplicate_cases(args: dict[str, Any]) -> dict[str, Any]:
             loc = str(args.get("location_address", "")).lower()
             cat = str(args.get("category", "")).lower()
             existing = self.store.list_cases(limit=100)
@@ -179,7 +179,7 @@ class VoiceOrchestrator:
             )
         return self._cases[session_id]
 
-    def get_runtime_memory_snapshot(self, session_id: str) -> Dict[str, Any]:
+    def get_runtime_memory_snapshot(self, session_id: str) -> dict[str, Any]:
         """Exposes full inspectable runtime Working Memory for the Studio Debugger."""
         tc = self.get_coordinator(session_id)
         st = self.get_flow_state(session_id)
@@ -197,7 +197,7 @@ class VoiceOrchestrator:
             "mission_state_card": self.flow.build_mission_state_card(st),
         }
 
-    def hot_reload_vocab(self, new_pack: Dict[str, Any]) -> None:
+    def hot_reload_vocab(self, new_pack: dict[str, Any]) -> None:
         self.vocab_pack = new_pack
         self.nlu.hot_reload_vocab(new_pack)
         self.normalizer.update_vocab_pack(new_pack)
@@ -214,7 +214,7 @@ class VoiceOrchestrator:
             )
         )
 
-    def withdraw_consent_and_wipe(self, session_id: str) -> Dict[str, Any]:
+    def withdraw_consent_and_wipe(self, session_id: str) -> dict[str, Any]:
         self.privacy.withdraw_consent(session_id)
         self.sentiment.reset_session(session_id)
         tc = self.get_coordinator(session_id)
@@ -238,15 +238,15 @@ class VoiceOrchestrator:
         session_id: str,
         transcript: TranscriptEvent,
         injected_text_turn: bool = False,
-        slot_hints: Optional[Dict[str, Any]] = None,
+        slot_hints: dict[str, Any] | None = None,
     ) -> TurnResult:
         t_start = time.monotonic()
         tc = self.get_coordinator(session_id)
         st = self.get_flow_state(session_id)
         case = self.get_or_create_case(session_id)
         active_agent = self.tools_mcp.get_active_agent(session_id)
-        timings: Dict[str, float] = {}
-        tools_invoked_log: List[Dict[str, Any]] = []
+        timings: dict[str, float] = {}
+        tools_invoked_log: list[dict[str, Any]] = []
 
         # 1. Consent gate
         if not self.privacy.assert_consent(session_id):
@@ -557,7 +557,7 @@ class VoiceOrchestrator:
             )
 
         # Apply extracted slots
-        slot_updates: Dict[str, Tuple[Any, float]] = {
+        slot_updates: dict[str, tuple[Any, float]] = {
             k: (v, max(transcript.conf, 0.85)) for k, v in resolution.validated_slots.items()
         }
         patch_diff = self.flow.apply_slot_patch(st, slot_updates, source="voice")
@@ -577,7 +577,7 @@ class VoiceOrchestrator:
                 if _sw.resolved and _sw.department:
                     self.flow.apply_slot_patch(st, {"target_agency": (_sw.department, 0.92)}, source="derived")
                     combined_slots["target_agency"] = _sw.department
-        ro_specs: List[ToolCallSpec] = []
+        ro_specs: list[ToolCallSpec] = []
         if "location_address" in combined_slots and ("jurisdiction" not in combined_slots or "target_agency" not in combined_slots):
             ro_specs.append(
                 ToolCallSpec(
@@ -603,7 +603,7 @@ class VoiceOrchestrator:
             tc.enter_tool_pending()
             outcomes = await self.tool_engine.execute_parallel_readonly(ro_specs, tc.is_epoch_current)
             timings["tools_ms"] = round((time.monotonic() - t_tool) * 1000.0, 2)
-            derived_updates: Dict[str, Tuple[Any, float]] = {}
+            derived_updates: dict[str, tuple[Any, float]] = {}
             for o in outcomes:
                 tools_invoked_log.append(
                     {"name": o.name, "ok": o.ok, "coalesced": o.coalesced, "latency_ms": o.latency_ms, "result": o.result}
@@ -618,7 +618,7 @@ class VoiceOrchestrator:
 
         # E2, L10, L11, L20, L21, L25, L42: Separate read-back accept vs seal vs protest/stop repair
         was_fallback = False
-        repair_override_msg: Optional[str] = None
+        repair_override_msg: str | None = None
         cleaned_utt = strip_punctuation(raw_text)
         is_seal_word = any(p == cleaned_utt or f" {p} " in f" {cleaned_utt} " for p in self.seal_phrases)
         is_readback_yes = any(p == cleaned_utt or f" {p} " in f" {cleaned_utt} " for p in self.readback_accept)
@@ -776,7 +776,7 @@ class VoiceOrchestrator:
         plan: SpokenPlan = self.normalizer.normalize(tts_source_text, is_critical_readback=step.is_critical_readback)
         effective_rate = 0.75 if step.is_critical_readback else 1.1
         tc.enter_speaking()
-        audio_chunks: List[AudioChunk] = []  # L2: transport handles single TTS synthesis
+        audio_chunks: list[AudioChunk] = []  # L2: transport handles single TTS synthesis
         timings["tts_ms"] = round((time.monotonic() - t_tts) * 1000.0, 2)
         timings["total_server_ms"] = round((time.monotonic() - t_start) * 1000.0, 2)
 

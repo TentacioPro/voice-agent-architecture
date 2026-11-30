@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any
 
 from voice_runtime.workflow.civic.core.contracts import SlotKind
 
@@ -36,16 +36,16 @@ class SlotValue:
 @dataclass
 class FlowSessionState:
     session_id: str
-    filled_slots: Dict[str, SlotValue] = field(default_factory=dict)
-    slot_attempts: Dict[str, int] = field(default_factory=dict)
+    filled_slots: dict[str, SlotValue] = field(default_factory=dict)
+    slot_attempts: dict[str, int] = field(default_factory=dict)
     draft_revision: int = 1
     confirmation_count: int = 0
-    confirmed_revision: Optional[int] = None
-    active_goal: Optional[str] = None
-    digression_return_goal: Optional[str] = None
-    recent_openers: List[str] = field(default_factory=list)
-    recent_fallbacks: List[str] = field(default_factory=list)
-    decomposed_intents: List[Dict[str, Any]] = field(default_factory=list)
+    confirmed_revision: int | None = None
+    active_goal: str | None = None
+    digression_return_goal: str | None = None
+    recent_openers: list[str] = field(default_factory=list)
+    recent_fallbacks: list[str] = field(default_factory=list)
+    decomposed_intents: list[dict[str, Any]] = field(default_factory=list)
     needs_ui_or_handoff: bool = False
     sealed: bool = False
     readback_accepted: bool = False
@@ -56,32 +56,32 @@ class FlowSessionState:
 
 
 class DeclarativeFlowEngine:
-    def __init__(self, workflow_cfg: Dict[str, Any], locale_cfg: Optional[Dict[str, Any]] = None) -> None:
+    def __init__(self, workflow_cfg: dict[str, Any], locale_cfg: dict[str, Any] | None = None) -> None:
         self.workflow_id: str = workflow_cfg.get("workflow_id", "grievance_intake_v1")
-        self.slots_cfg: Dict[str, Dict[str, Any]] = workflow_cfg.get("slots", {})
-        self.dependency_graph: Dict[str, List[str]] = workflow_cfg.get("dependency_graph", {})
-        self.tools_cfg: Dict[str, Dict[str, Any]] = workflow_cfg.get("tools", {})
+        self.slots_cfg: dict[str, dict[str, Any]] = workflow_cfg.get("slots", {})
+        self.dependency_graph: dict[str, list[str]] = workflow_cfg.get("dependency_graph", {})
+        self.tools_cfg: dict[str, dict[str, Any]] = workflow_cfg.get("tools", {})
         conf = workflow_cfg.get("confirmation_policy", {})
         self.required_confirmations: int = int(conf.get("required_confirmations", 2))
-        self.critical_readback_slots: Set[str] = set(conf.get("critical_readback_slots", []))
-        self.locale_cfg: Dict[str, Any] = locale_cfg or {}
+        self.critical_readback_slots: set[str] = set(conf.get("critical_readback_slots", []))
+        self.locale_cfg: dict[str, Any] = locale_cfg or {}
 
-    def required_slot_names(self) -> List[str]:
+    def required_slot_names(self) -> list[str]:
         return [name for name, cfg in self.slots_cfg.items() if cfg.get("required", False)]
 
-    def missing_slots(self, state: FlowSessionState) -> List[str]:
+    def missing_slots(self, state: FlowSessionState) -> list[str]:
         return [name for name in self.required_slot_names() if name not in state.filled_slots]
 
-    def slot_kind(self, slot_name: Optional[str]) -> SlotKind:
+    def slot_kind(self, slot_name: str | None) -> SlotKind:
         if not slot_name or slot_name not in self.slots_cfg:
             return SlotKind.FREE_TEXT
         raw = self.slots_cfg[slot_name].get("kind", "FREE_TEXT")
         return SlotKind(raw)
 
-    def decompose_compound_intents(self, text: str, category_aliases: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    def decompose_compound_intents(self, text: str, category_aliases: list[dict[str, Any]]) -> list[dict[str, str]]:
         lowered = (text or "").lower()
-        matched: List[Dict[str, str]] = []
-        seen: Set[str] = set()
+        matched: list[dict[str, str]] = []
+        seen: set[str] = set()
         for entry in category_aliases:
             cid = entry["id"]
             if cid in seen:
@@ -93,7 +93,7 @@ class DeclarativeFlowEngine:
                     break
         return matched if len(matched) >= 2 else []
 
-    def compute_next_goal(self, state: FlowSessionState) -> Tuple[str, SlotKind, bool]:
+    def compute_next_goal(self, state: FlowSessionState) -> tuple[str, SlotKind, bool]:
         """Selects the next gentle goal dynamically from the declarative schema."""
         missing = self.missing_slots(state)
         if missing:
@@ -114,11 +114,11 @@ class DeclarativeFlowEngine:
     def apply_slot_patch(
         self,
         state: FlowSessionState,
-        updates: Dict[str, Tuple[Any, float]],
+        updates: dict[str, tuple[Any, float]],
         source: str = "voice",
-    ) -> Dict[str, List[str]]:
-        updated_keys: List[str] = []
-        invalidated_keys: List[str] = []
+    ) -> dict[str, list[str]]:
+        updated_keys: list[str] = []
+        invalidated_keys: list[str] = []
 
         for slot_name, (val, conf) in updates.items():
             if slot_name not in self.slots_cfg or val is None or val == "":
@@ -136,7 +136,7 @@ class DeclarativeFlowEngine:
 
             if changed:
                 queue = deque(self.dependency_graph.get(slot_name, []))
-                visited: Set[str] = set()
+                visited: set[str] = set()
                 while queue:
                     dep = queue.popleft()
                     if dep in visited:
@@ -177,7 +177,7 @@ class DeclarativeFlowEngine:
         state.needs_ui_or_handoff = True
         return "warm_handoff_or_ui"
 
-    def handle_digression(self, state: FlowSessionState, user_text: str) -> Optional[str]:
+    def handle_digression(self, state: FlowSessionState, user_text: str) -> str | None:
         """Dynamic 1-level digression stack driven strictly by locale_cfg['digression_topics']."""
         lowered = (user_text or "").lower().strip()
         topics = self.locale_cfg.get("digression_topics", [])
@@ -199,10 +199,10 @@ class DeclarativeFlowEngine:
                 return f"{topic['answer']} Whenever you're ready, {bridge[0].lower() + bridge[1:] if bridge else ''}"
         return None
 
-    def allowed_tools(self, state: FlowSessionState) -> List[str]:
+    def allowed_tools(self, state: FlowSessionState) -> list[str]:
         missing = set(self.missing_slots(state))
         filled = set(state.filled_slots.keys())
-        allowed: List[str] = []
+        allowed: list[str] = []
         for tool_name, cfg in self.tools_cfg.items():
             if cfg.get("requires_all_required_slots", False) and missing:
                 continue
@@ -217,14 +217,14 @@ class DeclarativeFlowEngine:
             allowed.append(tool_name)
         return allowed
 
-    def authorize_tool_execution(self, state: FlowSessionState, tool_name: str) -> Tuple[bool, str]:
+    def authorize_tool_execution(self, state: FlowSessionState, tool_name: str) -> tuple[bool, str]:
         if tool_name not in self.tools_cfg:
             return False, f"unknown_tool:{tool_name}"
         if tool_name not in self.allowed_tools(state):
             return False, f"prerequisites_not_met_for:{tool_name}"
         return True, "authorized"
 
-    def _pick_non_repeating(self, pool: List[str], recent: List[str]) -> str:
+    def _pick_non_repeating(self, pool: list[str], recent: list[str]) -> str:
         for item in pool:
             if item not in recent[-3:]:
                 recent.append(item)
@@ -233,7 +233,7 @@ class DeclarativeFlowEngine:
         recent.append(chosen)
         return chosen
 
-    def prompt_for_goal(self, state: FlowSessionState, goal: Optional[str], is_fallback: bool = False) -> str:
+    def prompt_for_goal(self, state: FlowSessionState, goal: str | None, is_fallback: bool = False) -> str:
         """Generates a warm, varied, config-driven natural prompt or fallback (zero robotic IVR phrasing)."""
         persona = self.locale_cfg.get("conversational_persona", {})
         conf_prompts = persona.get("confirmation_prompts", {})
@@ -339,7 +339,7 @@ class DeclarativeFlowEngine:
         q_lower = base_q[0].lower() + base_q[1:] if base_q else base_q
         return tpl.format(label=label, question=base_q, question_lower=q_lower, rephrase=rephrase_q)
 
-    def build_mission_state_card(self, state: FlowSessionState) -> Dict[str, Any]:
+    def build_mission_state_card(self, state: FlowSessionState) -> dict[str, Any]:
         return {
             "workflow_id": self.workflow_id,
             "guidance_mode": "soft_compass_not_rigid_script",

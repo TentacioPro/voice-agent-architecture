@@ -11,7 +11,7 @@ Iteration 5 Fixes (E3, E5, L14, L19, L29, L44, L46):
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from voice_runtime.workflow.civic.core.contracts import AgentStep, LLMAdapter
 
@@ -31,7 +31,7 @@ def _format_grouped_phone(digits: str) -> str:
     return clean
 
 
-def _to_tamil_spoken(text: str, landmark_map: Dict[str, str], agency_map: Dict[str, str], keep: Optional[set] = None) -> str:
+def _to_tamil_spoken(text: str, landmark_map: dict[str, str], agency_map: dict[str, str], keep: set | None = None) -> str:
     """Replaces known Latin agency/landmark names with Tamil script for clean Tamil TTS (E5)."""
     out = text or ""
     for eng, ta in sorted(agency_map.items(), key=lambda kv: len(kv[0]), reverse=True):
@@ -53,19 +53,19 @@ class LocalTemplatePlannerLLM(LLMAdapter):
     async def plan_turn(
         self,
         system_prompt: str,
-        mission_state_card: Dict[str, Any],
+        mission_state_card: dict[str, Any],
         redacted_user_text: str,
-        allowed_tools: List[str],
+        allowed_tools: list[str],
         epoch: int,
     ) -> AgentStep:
         caller_lang = mission_state_card.get("caller_language", "ta")
         is_tamil = bool(mission_state_card.get("is_tamil_locale", False)) and caller_lang != "en"
-        persona: Dict[str, Any] = mission_state_card.get("locale_persona", {})
-        cat_labels_ta: Dict[str, str] = mission_state_card.get("category_labels_ta", {})
-        landmark_map: Dict[str, str] = mission_state_card.get("landmark_labels_ta", {})
-        agency_map: Dict[str, str] = mission_state_card.get("agency_labels_ta", {})
+        persona: dict[str, Any] = mission_state_card.get("locale_persona", {})
+        cat_labels_ta: dict[str, str] = mission_state_card.get("category_labels_ta", {})
+        landmark_map: dict[str, str] = mission_state_card.get("landmark_labels_ta", {})
+        agency_map: dict[str, str] = mission_state_card.get("agency_labels_ta", {})
 
-        acks: List[str] = mission_state_card.get("natural_acknowledgements") or (
+        acks: list[str] = mission_state_card.get("natural_acknowledgements") or (
             ["சரிங்க, குறித்துக்கொண்டேன்.", "புரிந்தது, நன்றி."] if is_tamil else _DEFAULT_ACKS
         )
         recent = set(mission_state_card.get("recent_openers", []))
@@ -77,7 +77,7 @@ class LocalTemplatePlannerLLM(LLMAdapter):
             "எப்படி உதவலாம்?" if is_tamil else "How can I help you today?",
         )
         was_fallback = bool(mission_state_card.get("was_fallback", False))
-        just_updated: List[str] = mission_state_card.get("just_updated_keys", [])
+        just_updated: list[str] = mission_state_card.get("just_updated_keys", [])
         filled = mission_state_card.get("filled_slots", {})
         sentiment = mission_state_card.get("caller_sentiment", "neutral")
 

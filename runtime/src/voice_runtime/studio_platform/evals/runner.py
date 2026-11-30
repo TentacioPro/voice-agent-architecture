@@ -18,7 +18,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]  # src/
 SUITES = Path(__file__).resolve().parent / "suites"
@@ -28,13 +28,13 @@ _TAMIL_CHAR_RE = re.compile(r"[஀-௿]")
 _TEN_DIGIT_RE = re.compile(r"(?<!\d)\d{10}(?!\d)|\b\d{5}\s+\d{5}\b")
 
 
-def load_suite(name: str) -> List[Dict[str, Any]]:
+def load_suite(name: str) -> list[dict[str, Any]]:
     path = SUITES / f"{name}.jsonl"
     return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
-def check_civic(exp: Dict[str, Any], res: Dict[str, Any], prev_tts: str, store: Any, session_id: str) -> List[str]:
-    fails: List[str] = []
+def check_civic(exp: dict[str, Any], res: dict[str, Any], prev_tts: str, store: Any, session_id: str) -> list[str]:
+    fails: list[str] = []
     slots = res.get("filled_slots") or {}
     tts = str(res.get("tts_text") or "")
     for k, v in exp.items():
@@ -136,7 +136,7 @@ def check_civic(exp: Dict[str, Any], res: Dict[str, Any], prev_tts: str, store: 
     return fails
 
 
-async def run_civic_case(spec: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
+async def run_civic_case(spec: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
     from voice_runtime.voice.agents.civic import CivicAgent
     from voice_runtime.workflow.civic.engine import CivicEngine
 
@@ -146,7 +146,7 @@ async def run_civic_case(spec: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str,
     engine = CivicEngine()
     sid = f"eval-{spec['id']}-{uuid.uuid4().hex[:6]}"
     agent = CivicAgent(call_id=sid, config=cfg, engine=engine)
-    fails: List[str] = []
+    fails: list[str] = []
     turns_out = []
     if not spec.get("no_auto_consent"):
         d = await agent.handle_text(cfg.get("eval_consent_reply", "aama"))
@@ -173,13 +173,13 @@ async def run_civic_case(spec: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str,
     return {"id": spec["id"], "passed": not fails, "failures": fails, "turns": turns_out}
 
 
-async def run_helpline_case(spec: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
+async def run_helpline_case(spec: dict[str, Any], cfg: dict[str, Any]) -> dict[str, Any]:
     from voice_runtime.voice.agents.helpline import HelplineKB, check_sentence
 
     kb = HelplineKB()
     kind = spec.get("kind", "retrieval")
-    fails: List[str] = []
-    out: Dict[str, Any] = {"id": spec["id"], "kind": kind}
+    fails: list[str] = []
+    out: dict[str, Any] = {"id": spec["id"], "kind": kind}
     if kind == "retrieval":
         hits = kb.search(spec["query"], k=int(cfg.get("top_k", 2)))
         ids = [h["id"] for h in hits]
@@ -219,14 +219,14 @@ async def run_helpline_case(spec: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[s
     return {**out, "passed": not fails, "failures": fails}
 
 
-async def _run_helpline_llm(text: str, cfg: Dict[str, Any]):
+async def _run_helpline_llm(text: str, cfg: dict[str, Any]):
     """Drive the real agent through LiveKit's AgentSession in text mode (no audio)."""
     from livekit.agents import AgentSession
 
     from voice_runtime.voice.agents.helpline import HelplineAgent
     from voice_runtime.voice.factory import build_llm
 
-    decisions: List[Dict[str, Any]] = []
+    decisions: list[dict[str, Any]] = []
     llm_impl = build_llm(cfg)
     agent = HelplineAgent(call_id="eval", config={**cfg, "greeting": ""}, on_decision=decisions.append, llm_impl=llm_impl)
     agent.on_enter = _noop  # type: ignore[method-assign]
@@ -244,11 +244,11 @@ async def _noop() -> None:
 RUNNERS = {"civic_flow": run_civic_case, "rag_llm": run_helpline_case}
 
 
-async def run_suite(cfg: Dict[str, Any], suite: str, repeat: int = 1) -> Dict[str, Any]:
+async def run_suite(cfg: dict[str, Any], suite: str, repeat: int = 1) -> dict[str, Any]:
     arch = cfg["architecture"]
     cases = load_suite(suite)
     t0 = time.time()
-    per_case: Dict[str, Dict[str, Any]] = {}
+    per_case: dict[str, dict[str, Any]] = {}
     for r in range(repeat):
         for spec in cases:
             res = await RUNNERS[arch](spec, cfg)
@@ -270,7 +270,7 @@ async def run_suite(cfg: Dict[str, Any], suite: str, repeat: int = 1) -> Dict[st
     }
 
 
-def default_config(agent: str) -> Dict[str, Any]:
+def default_config(agent: str) -> dict[str, Any]:
     from voice_runtime.studio_platform.studio.seed import SEED_AGENTS
 
     for a in SEED_AGENTS:
@@ -279,7 +279,7 @@ def default_config(agent: str) -> Dict[str, Any]:
     raise SystemExit(f"unknown agent {agent}")
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent", required=True, help="seed agent id prefix: civic | helpline")
     ap.add_argument("--suite", required=True)
