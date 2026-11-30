@@ -27,12 +27,14 @@ from voice_runtime.workflow.civic.vocab.lgd_build import (
     SOURCE_URL,
     build,
     read_raw_dir,
+    research_district_mismatches,
 )
 from voice_runtime.workflow.civic.vocab.pack import changes_markdown, load_pack, provenance_by_reference, write_pack
 
 RUNTIME = Path(__file__).resolve().parents[2]
 PACKS = ASSETS / "data" / "vocab" / "lgd_tn"
-# Research-body joins a reviewer confirmed by hand: {department: {lgd_code, reviewer, reviewed_on, note}}.
+# Research-body joins a reviewer decided by hand: pairs {department: {lgd_code, reviewer, reviewed_on, ...}}
+# and not_a_local_body {department: {reviewer, reviewed_on, note}}.
 REVIEWED = PACKS / "reviewed_joins.json"
 
 TRANSFORMS = [
@@ -56,7 +58,10 @@ TRANSFORMS = [
     "provenance kept once in the manifest's provenance map and cited by ID; empty fields left out",
     "entries.jsonl gzipped (no name, zero mtime) with both sha256 values and the uncompressed size",
     "research bodies with no exact join listed in join_review.json with their nearest LGD candidates, never joined",
-    "reviewed_joins.json pairs (reviewer and date) joined as method 'reviewed'",
+    "reviewed_joins.json pairs (reviewer and date) joined as method 'reviewed', with any open conflicts",
+    "reviewed_joins.json not_a_local_body rows never joined and never sent to review",
+    "research rows read with tn_research/corrections.json applied",
+    "every research row's district compared with its joined LGD body's district; mismatches reported, never fixed",
 ]
 
 
@@ -70,6 +75,15 @@ def research_bodies() -> list[dict]:
             bodies.append({"department": dept, "place_name": r["place_name"], "district": r["district"],
                            "level": r["level"]})
     return bodies
+
+
+def joins_changes(previous, manifest: dict) -> str:
+    """The joins section of CHANGES.md: counts now, and against the previous version when there is one."""
+    now = manifest["joins"]
+    before = (previous.manifest.get("joins") or {}) if previous is not None else {}
+    lines = ["", "## Joins", "", "| Count | Before | Now |", "|---|---|---|"]
+    lines += [f"| {k} | {before.get(k, '-')} | {v} |" for k, v in now.items()]
+    return "\n".join(lines) + "\n"
 
 
 def main() -> int:
@@ -87,8 +101,11 @@ def main() -> int:
     reports = read_raw_dir(raws)
     districts = json.loads((ASSETS / "data/geo/tn_38_districts.json").read_text("utf-8"))["districts"]
     labels = yaml.safe_load((ASSETS / "config/prompts/civic_prompts.yaml").read_text("utf-8"))["labels"]["districts"]
-    reviewed = json.loads(REVIEWED.read_text("utf-8"))["pairs"] if REVIEWED.exists() else {}
-    built = build(reports, args.retrieved_on, districts, research_bodies(), labels, reviewed)
+    decided = json.loads(REVIEWED.read_text("utf-8")) if REVIEWED.exists() else {}
+    built = build(reports, args.retrieved_on, districts, research_bodies(), labels, decided.get("pairs", {}),
+                  decided.get("not_a_local_body", {}))
+    rows = [r for rs in load_research().router._local_rows.values() for r in rs]
+    mismatches = research_district_mismatches(rows, built.joins["joined"], built.entries)
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=RUNTIME, capture_output=True, text=True).stdout.strip()
     dirty = bool(subprocess.run(  # builder sources that differ from the commit make the recorded commit untrue
         ["git", "status", "--porcelain", "--", "scripts/vocab", "src/voice_runtime/workflow/civic/vocab",
@@ -114,14 +131,18 @@ def main() -> int:
         "builder": {"script": "scripts/vocab/build_lgd_pack.py", "commit": commit, "dirty": dirty},
         "counts": built.counts,
         "joins": {"joined": len(built.joins["joined"]), "in_review": len(built.joins["review"]),
-                  "reviewed": sum(1 for j in built.joins["joined"].values() if j["method"] == "reviewed")},
+                  "reviewed": sum(1 for j in built.joins["joined"].values() if j["method"] == "reviewed"),
+                  "not_a_local_body": len(built.joins["not_a_local_body"]),
+                  "open_conflicts": sum(1 for j in built.joins["joined"].values() if j.get("open_conflicts")),
+                  "district_mismatch": len(mismatches)},
     }
     previous = sorted(d for d in args.out_root.iterdir() if d.is_dir() and d.name < version) if args.out_root.exists() else []
     prev_pack = load_pack(previous[-1]) if previous else None
     entries, provenance = provenance_by_reference(built.entries)
-    joins = {"joined": built.joins["joined"]}
+    joins = {"joined": built.joins["joined"], "not_a_local_body": built.joins["not_a_local_body"],
+             "district_mismatch": mismatches}
     extras = {"joins.json": joins, "join_review.json": built.joins["review"]}
-    docs = {"CHANGES.md": changes_markdown("lgd_tn", version, entries, prev_pack)}
+    docs = {"CHANGES.md": changes_markdown("lgd_tn", version, entries, prev_pack) + joins_changes(prev_pack, manifest)}
     out = write_pack(args.out_root / version, entries, manifest, extras, compress=True, provenance=provenance, docs=docs)
     print(json.dumps({"out": str(out), "kinds": built.counts["kinds"], "joins": manifest["joins"]}, indent=1))
     return 0

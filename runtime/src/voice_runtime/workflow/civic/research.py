@@ -24,6 +24,7 @@ DATA_VERSION = "2026-11-29"
 ASSETS = Path(__file__).resolve().parent / "assets"
 DATA_DIR = ASSETS / "data" / "tn_research" / DATA_VERSION
 OVERLAY = ASSETS / "data" / "tn_research" / "layer3_overlay.json"
+CORRECTIONS = ASSETS / "data" / "tn_research" / "corrections.json"
 
 AGENT_USE_ORDER = ("submit_with_mandate", "prefilled_handoff", "tell_citizen")
 LEVEL_OF_AREA = {
@@ -140,6 +141,7 @@ class RoutingResult:
     lgd_parent_code: str | None = None  # a village panchayat's union, from the local-body hierarchy
     disambiguate_by: str | None = None  # what the turn contract should ask: "district", then "panchayat"
     jurisdiction_options: tuple[LgdOption, ...] = ()
+    jurisdiction_flags: tuple[str, ...] = ()  # open reviewer findings on the joined body, e.g. kind_conflict_open
 
 
 @dataclass(frozen=True)
@@ -194,6 +196,7 @@ class Router:
     contract_only_agent_use: dict[str, str]
     districts: list[dict[str, Any]]
     overlay: dict[str, Any]
+    corrections_version: str = "none"  # the reviewed corrections applied to the rows, if any
     _gazetteer: list[tuple[list[str], Place, int]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -448,6 +451,23 @@ class ResearchData:
     router: Router
 
 
+def apply_corrections(channels: list[dict[str, Any]], corrections: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Reviewed corrections to research rows, each recorded on the row it changes with its source.
+
+    A correction must still fit: every row of its department must hold the stale `from` value, or the
+    load fails, so a re-import that already fixed the row (or changed it otherwise) is noticed.
+    """
+    out = [dict(c) for c in channels]
+    for fix in corrections:
+        rows = [r for r in out if r["department"] == fix["department"]]
+        if not rows or any(r.get(fix["field"]) != fix["from"] for r in rows):
+            raise ValueError(f"correction for {fix['department']!r} {fix['field']} no longer fits the research rows")
+        for r in rows:
+            r[fix["field"]] = fix["to"]
+            r["corrections"] = [*r.get("corrections", []), fix]
+    return out
+
+
 def _json(p: Path) -> Any:
     return json.loads(p.read_text("utf-8"))
 
@@ -455,7 +475,8 @@ def _json(p: Path) -> Any:
 @cache
 def load_research() -> ResearchData:
     ir = _json(DATA_DIR / "intent_routing.json")
-    ch = _json(DATA_DIR / "channels.json")["channels"]
+    corrections = _json(CORRECTIONS)
+    ch = apply_corrections(_json(DATA_DIR / "channels.json")["channels"], corrections["corrections"])
     by_id = {c["id"]: c for c in ch}
     router = Router(
         intents={i["intent"]: i for i in ir["intents"]},
@@ -465,6 +486,7 @@ def load_research() -> ResearchData:
         contract_only_agent_use=ir["contract_only_agent_use"],
         districts=_json(ASSETS / "data/geo/tn_38_districts.json")["districts"],
         overlay=_json(OVERLAY),
+        corrections_version=corrections["version"],
     )
     return ResearchData(ir["intents"], ch, ir["channel_contracts"], by_id, _json(DATA_DIR / "MANIFEST.json"), router)
 
@@ -477,7 +499,8 @@ class CivicPlugin:
     def __init__(self, router: Router | None = None, lgd: LgdIndex | None = None) -> None:
         self.router = router or load_research().router
         self.lgd = lgd  # a verified LGD pack, passed in explicitly; None reports no jurisdiction check (D046)
-        self.version = f"{DATA_VERSION}+overlay-{self.router.overlay.get('version', 'none')}"
+        self.version = (f"{DATA_VERSION}+overlay-{self.router.overlay.get('version', 'none')}"
+                        f"+corrections-{self.router.corrections_version}")
         if lgd is not None:
             self.version += f"+{lgd.ref}"
             self._stop = self._stopwords()
@@ -563,6 +586,15 @@ class CivicPlugin:
         if body.district is None:
             return _to_review(replace(res, jurisdiction_check="not_available"),
                               "the LGD body has no district in the coverage report (a recorded gap)")
+        conflicts = [c for c in (self.lgd.joins.get(place.local_body or "") or {}).get("open_conflicts", [])
+                     if c.get("status") == "open"]
+        kind_open = next((c for c in conflicts if c["field"] == "kind" and c["lgd"] == body.kind
+                          and c["research"] == place.area_type), None)
+        if kind_open and (not place.district or body.district == place.district):
+            # a reviewer's recorded finding: keep the research kind, flag it, and send the route to review
+            return _to_review(replace(res, jurisdiction_check="mismatch", jurisdiction_flags=("kind_conflict_open",)),
+                              f"open kind conflict: research says {kind_open['research']}, LGD says "
+                              f"{kind_open['lgd']}; the research kind stands until {kind_open['until']}")
         if (place.district and body.district != place.district) or body.kind not in LGD_COMPATIBLE.get(
                 place.area_type or "", ()):
             return _to_review(replace(res, jurisdiction_check="mismatch"),

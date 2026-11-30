@@ -1,4 +1,178 @@
 {
- "about": "Research-body to LGD joins confirmed by a reviewer. Each pair needs lgd_code, reviewer, and reviewed_on (D048).",
- "pairs": {}
+ "about": "Research-body to LGD joins decided by a reviewer (D048). A pair needs lgd_code, reviewer, and reviewed_on. open_conflicts are recorded findings that stay flagged in routing until resolved. not_a_local_body rows are never joined.",
+ "pairs": {
+  "Adirampattinam Municipality (Grade II)": {
+   "lgd_code": "252840",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Gudalur(Nilgiris) Municipality (Grade II)": {
+   "lgd_code": "252639",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Idappadi Municipality (Grade I)": {
+   "lgd_code": "252468",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Kollankodu Municipality (Grade II)": {
+   "lgd_code": "253042",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Lalkudi Municipality (Grade II)": {
+   "lgd_code": "252747",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Madhuranthagam Municipality (Grade II)": {
+   "lgd_code": "252347",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Manamathurai Municipality (Grade II)": {
+   "lgd_code": "252868",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Namakkal City Municipal Corporation": {
+   "lgd_code": "252518",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity only",
+   "open_conflicts": [
+    {
+     "field": "kind",
+     "research": "corporation",
+     "lgd": "municipality",
+     "status": "open",
+     "until": "the owner confirms the kind from a government order",
+     "routing": "keeps the research kind, flagged kind_conflict_open; the route goes to review"
+    }
+   ]
+  },
+  "Nandhivaram Gunduvancheri Municipality (Grade II)": {
+   "lgd_code": "252329",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Pernampattu Municipality (Grade II)": {
+   "lgd_code": "252350",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Puliyangudi Municipality (Grade II)": {
+   "lgd_code": "252990",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Punjai Puliampatti Municipality (Grade II)": {
+   "lgd_code": "252531",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Ranipettai Municipality (Selection Grade)": {
+   "lgd_code": "252364",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Sankarankoil Municipality (Grade I)": {
+   "lgd_code": "252992",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Sirkali Municipality (Grade II)": {
+   "lgd_code": "252791",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity",
+   "research_correction": "district",
+   "note": "The research row's district (Nagapattinam) is stale; LGD's ULB coverage report places Sirkali in Mayiladuthurai. Corrected in tn_research/corrections.json with LGD as the source."
+  },
+  "Solingar Municipality (Grade II)": {
+   "lgd_code": "252360",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Theni-Allinagaram Municipality (Selection Grade)": {
+   "lgd_code": "252905",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Thirukovillur Municipality (Grade II)": {
+   "lgd_code": "252446",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Thiruninravur Municipality (Grade II)": {
+   "lgd_code": "252275",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Tiruvannamalai City Municipal Corporation": {
+   "lgd_code": "252434",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity only",
+   "open_conflicts": [
+    {
+     "field": "kind",
+     "research": "corporation",
+     "lgd": "municipality",
+     "status": "open",
+     "until": "the owner confirms the kind from a government order",
+     "routing": "keeps the research kind, flagged kind_conflict_open; the route goes to review"
+    }
+   ]
+  },
+  "Udumalaipettai Municipality (Selection Grade)": {
+   "lgd_code": "252683",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Ulunthuropettai Municipality (Grade II)": {
+   "lgd_code": "252453",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Vellakovil Municipality (Grade II)": {
+   "lgd_code": "252587",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  },
+  "Vickramasingapuram Municipality (Grade II)": {
+   "lgd_code": "253015",
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "confirms": "identity"
+  }
+ },
+ "not_a_local_body": {
+  "Regional Director of Municipal Administration (escalation)": {
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30",
+   "note": "A regional escalation office for municipalities, not a local body. Never joined to LGD."
+  }
+ }
 }

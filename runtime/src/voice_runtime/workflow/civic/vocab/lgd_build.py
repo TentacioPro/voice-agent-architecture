@@ -246,7 +246,8 @@ class Built:
 
 def build(reports: Mapping[str, Report], retrieved_on: str, districts: list[dict[str, Any]],
           research_bodies: list[dict[str, Any]], district_labels_ta: Mapping[str, str],
-          reviewed: Mapping[str, Mapping[str, Any]] | None = None) -> Built:
+          reviewed: Mapping[str, Mapping[str, Any]] | None = None,
+          not_local_bodies: Mapping[str, Mapping[str, Any]] | None = None) -> Built:
     """Entries for districts, sub-districts, blocks, PRI and urban local bodies, and villages."""
 
     def prov(*names: str) -> list[dict[str, Any]]:
@@ -427,7 +428,7 @@ def build(reports: Mapping[str, Report], retrieved_on: str, districts: list[dict
             "provenance": prov("villages", "gp_mapping", *[n for n in coverage if n == "ulb_coverage"])}
 
     crosscheck = block_crosscheck(reports, village_gps, pri_parent) if "block_villages" in reports else {}
-    joins = join_research(entries.values(), research_bodies, reviewed or {})
+    joins = join_research(entries.values(), research_bodies, reviewed or {}, not_local_bodies)
     counts = {
         "kinds": dict(sorted(Counter(e["kind"] for e in entries.values()).items())),
         "reports": {n: {"rows": len(r.rows), "dropped": dict(r.dropped)} for n, r in sorted(reports.items())},
@@ -490,7 +491,8 @@ RESEARCH_KIND = {"gcc": "corporation", "corporation": "corporation", "municipali
 
 
 def join_research(entries: Iterable[Mapping[str, Any]], bodies: list[dict[str, Any]],
-                  reviewed: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
+                  reviewed: Mapping[str, Mapping[str, Any]] | None = None,
+                  not_local_bodies: Mapping[str, Mapping[str, Any]] | None = None) -> dict[str, Any]:
     """Research local bodies (department, place_name, district, level) -> one LGD urban local body each.
 
     The LGD side's district comes from the coverage report. A join needs the same district, a matching
@@ -511,16 +513,25 @@ def join_research(entries: Iterable[Mapping[str, Any]], bodies: list[dict[str, A
     def en_name(e: Mapping[str, Any]) -> str:
         return next((n["text"] for n in e["names"]["official"] if n["lang"] == "en"), "")
 
-    joined: dict[str, dict[str, str]] = {}
+    not_local = dict(not_local_bodies or {})
+    for dept, mark in not_local.items():
+        if dept in (reviewed or {}):
+            raise ValueError(f"{dept!r} is marked not a local body and also has a reviewed join")
+        if not mark.get("reviewer") or not mark.get("reviewed_on"):
+            raise ValueError(f"not-a-local-body mark for {dept!r} needs a reviewer and reviewed_on")
+    joined: dict[str, dict[str, Any]] = {}
     review: dict[str, dict[str, Any]] = {}
     for b in bodies:
         dept = b["department"]
+        if dept in not_local:  # never joined, never sent to review
+            continue
         pair = (reviewed or {}).get(dept)
         if pair:
             if pair.get("lgd_code") not in by_code or not pair.get("reviewer") or not pair.get("reviewed_on"):
                 raise ValueError(f"reviewed join for {dept!r} needs a known lgd_code, reviewer, and reviewed_on")
             joined[dept] = {"lgd_code": pair["lgd_code"], "id": by_code[pair["lgd_code"]]["id"], "method": "reviewed",
-                            "reviewer": pair["reviewer"], "reviewed_on": pair["reviewed_on"]}
+                            "reviewer": pair["reviewer"], "reviewed_on": pair["reviewed_on"],
+                            **{k: pair[k] for k in ("confirms", "open_conflicts", "research_correction") if k in pair}}
             continue
         want = RESEARCH_KIND.get(b["level"])
         place = phonetic_key(b["place_name"] or "")
@@ -540,4 +551,22 @@ def join_research(entries: Iterable[Mapping[str, Any]], bodies: list[dict[str, A
                          "similarity": round(SequenceMatcher(None, target, phonetic_key(en_name(e))).ratio(), 2)}
                         for e in near],
         }
-    return {"joined": dict(sorted(joined.items())), "review": dict(sorted(review.items()))}
+    return {"joined": dict(sorted(joined.items())), "review": dict(sorted(review.items())),
+            "not_a_local_body": {k: dict(v) for k, v in sorted(not_local.items())}}
+
+
+def research_district_mismatches(rows: Iterable[Mapping[str, Any]], joined: Mapping[str, Mapping[str, Any]],
+                                 entries: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Research rows whose district differs from their joined LGD body's district, by row ID.
+
+    A report only: nothing here changes a research row. A fix is a reviewed correction (D039, D048).
+    """
+    district = {e["lgd_code"]: e["parent"].get("district") for e in entries if e["id"].startswith("lgd:ulb:")}
+    out: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        j = joined.get(r["department"])
+        if j is None or r["district"] == district.get(j["lgd_code"]):
+            continue
+        out[r["id"]] = {"department": r["department"], "research_district": r["district"],
+                        "lgd_code": j["lgd_code"], "lgd_district": district.get(j["lgd_code"])}
+    return dict(sorted(out.items()))
