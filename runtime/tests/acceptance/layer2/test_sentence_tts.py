@@ -4,8 +4,8 @@ import asyncio
 
 from voice_runtime.voice.turn.providers import CallerTurn
 
-from .fakes import FakeWorder, wait_for
 from .conftest import fill
+from .fakes import FakeWorder, wait_for
 
 
 def test_fragments_reach_tts_as_one_sentence(make):
