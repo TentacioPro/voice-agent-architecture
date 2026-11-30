@@ -633,6 +633,13 @@ class GrievanceSession:
     def _asks(self, intent: str) -> list[dict[str, Any]]:
         return list(GENERAL_ASKS) if intent == GENERAL_REVIEW else self.plugin.asks(intent)
 
+    def _confirm_goal(self) -> Goal:
+        """Half-confirmed: ask only for what is still missing, never the whole read-back again."""
+        led = self._ledger.get(self.revision)
+        if led is None or not (led.spoken or led.screen):
+            return goal("confirm")
+        return Goal("confirm", None, "template", "confirm.again" if led.spoken else "confirm.after_screen")
+
     def _next_goal(self) -> Goal:
         if self.legacy is None and self._hold:
             return goal("emergency_hold")
@@ -645,7 +652,7 @@ class GrievanceSession:
         if self.legacy is not None:
             g, _, _ = self.legacy.flow.compute_next_goal(self.flow_state)
             if g == "confirm_draft":
-                return goal("confirm")
+                return self._confirm_goal()
             return goal("closing") if g == "seal_draft" else goal("ask_field", g)
         intent = self._fields.get("issue")
         if intent is None:
@@ -667,7 +674,7 @@ class GrievanceSession:
         for a in asks:
             if required(a) and not self._filled(a["slot"]):
                 return goal("ask_field", a["slot"])
-        return goal("confirm")
+        return self._confirm_goal()
 
     def _routing(self) -> RoutingResult:
         intent = self._fields.get("issue")

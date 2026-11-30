@@ -16,6 +16,9 @@ templates:
     ask_field.generic: '{field} சொல்ல முடியுமா?'
     disambiguate.location: எந்த ஊர் அல்லது நகரம் என்று சொல்ல முடியுமா?
     confirm.readback: '{local_body} பகுதியில் {issue} பற்றிய புகார். சரியா? சரி என்றால் உறுதி என்று சொல்லுங்க.'
+    confirm.after_screen: திரையில் உறுதி கிடைத்தது. இப்போ உறுதி என்று ஒரு முறை சொல்லுங்க.
+    confirm.again: கேட்டேன். இன்னொரு முறை உறுதி என்று சொல்லுங்க, இல்ல திரையில் உறுதி பொத்தானை அழுத்துங்க.
+    closing.goodbye: நன்றி, வணக்கம்!
     closing.receipt: உங்கள் வரைவு உள் மதிப்பாய்வுக்காகச் சேமிக்கப்பட்டது. உங்கள் வரைவு எண் {reference}. இதைச் செயலியில் பார்க்கலாம். அரசிடம் புகார் அளிப்பது தனிப் படி.
   en:
     consent.ask: Hello! This is an independent grievance-drafting service. May I note your details to prepare your grievance? Please say yes or no.
@@ -27,6 +30,9 @@ templates:
     ask_field.generic: Could you tell me the {field}?
     disambiguate.location: Which town or city is that in?
     confirm.readback: A complaint about {issue} in {local_body}. Is that right? If so, please say confirm.
+    confirm.after_screen: Got your tap on the screen. Now please say confirm once.
+    confirm.again: Heard you. Say confirm once more, or tap confirm on the screen.
+    closing.goodbye: Thank you, goodbye!
     closing.receipt: Your draft is saved for internal review. Your draft reference is {reference}. You can check it in the app. Filing with the government is a separate step.
 
 labels:

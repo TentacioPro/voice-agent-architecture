@@ -31,7 +31,7 @@ from voice_runtime.voice.turn.playback import Generation, PlaybackGate
 from voice_runtime.voice.turn.providers import AudioChunk, CallerTurn, Reader, Synth, Worder
 from voice_runtime.voice.turn.trace import TurnTrace
 from voice_runtime.workflow.civic.research import find_phrase, tokens
-from voice_runtime.workflow.civic.session import NotReady, Snapshot, StaleRevision
+from voice_runtime.workflow.civic.session import Goal, NotReady, Snapshot, StaleRevision
 from voice_runtime.workflow.protocol import SessionProtocol
 
 ReadingPolicy = Literal["when_unfilled", "always"]
@@ -104,6 +104,7 @@ class TurnRunner:
         self._started: set[int] = set()
         self._routine = self._fallbacks = self._blocks = 0
         self._completed = False
+        self._receipt_read = False
         self._call_id = f"{pin.call_id}#call"
         self.trace.emit("call_pinned", self._call_id, 0, level=pin.definition.level, language=pin.definition.language,
                         filing_claims=filing_guard.version, acknowledgements=self.acknowledgements.version,
@@ -297,7 +298,11 @@ class TurnRunner:
     async def _template_reply(self, tid: str, snap: Snapshot, epoch: int, basis: float | None, *,
                               contract: TurnContract | None = None, mix: str = "") -> TurnOutcome:
         goal = snap.next_goal
-        text = self.session.fallback_prompt(goal)
+        if goal.kind == "closing" and self._receipt_read:  # thanks after the receipt: a goodbye, not the receipt again
+            text = self.session.fallback_prompt(Goal("closing", None, "template", "closing.goodbye"))
+        else:
+            text = self.session.fallback_prompt(goal)
+        self._receipt_read = self._receipt_read or goal.kind == "closing"
         gen = self.gate.open(tid, snap.revision)
         ack = asyncio.ensure_future(self._ack_after(gen, basis, epoch)) if basis is not None else None
         try:

@@ -65,6 +65,9 @@ LiveKit's turn detector doesn't support Tamil, so we trained our own on Smart Tu
 | v2 | 0.98 AUC on 180 IndicVoices clips, and 106 ms p95 on 2 CPU threads. The audit found leaking speakers, a fade that gives the label away, and non-commercial noise. FLEURS gives 0.73 AUC, and 64% of three-pause turns get cut. | It makes no decisions. Today the agent uses speech-to-text endpointing. |
 | v2.1 | Speaker-disjoint splits, no fade, right-aligned input, commercial-safe noise | It may decide only after ≤10% false interruptions and ≤10% missed turns on our own Tamil and Tanglish test set, and then only to extend a wait |
 
+- **Weights, ONNX exports and audit reports:** [huggingface.co/abizhek/tamil-turn-detector-ckpt](https://huggingface.co/abizhek/tamil-turn-detector-ckpt)
+- **Training notebooks on Kaggle:** [v1, fine-tune-turn-detector](https://www.kaggle.com/code/geek02/fine-tune-turn-detector/notebook) · [v2, tamil-turn-detector-v2](https://www.kaggle.com/code/geek02/tamil-turn-detector-v2/)
+
 ---
 
 ## From research to a running build (25–30 Nov 2026)
