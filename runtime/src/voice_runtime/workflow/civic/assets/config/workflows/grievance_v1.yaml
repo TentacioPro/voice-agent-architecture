@@ -1,0 +1,152 @@
+workflow_id: grievance_intake_v2_issue_first
+version: 2.1.0
+description: 'Issue & location first (H4/I3/D5): slow Tamil read-back comes right after issue and place; caller_name and contact_phone requiredness is null unless a channel contract explicitly requires them.'
+confirmation_policy:
+  required_confirmations: 2
+  bind_to_draft_revision: true
+  critical_readback_slots:
+  - location_address
+  - category
+  - contact_phone
+slots:
+  category:
+    kind: SHORT_CHOICE
+    required: true
+    prompt: என்ன பிரச்சனை பற்றி புகார் கொடுக்கணும்? தெரு விளக்கு, தண்ணீர், சாலை, இல்ல குப்பை?
+    rephrase_prompt: சுருக்கமா சொல்லுங்க—தண்ணீர், தெரு விளக்கு, சாலை பள்ளம், சாக்கடை, இல்ல குப்பை?
+    allowed_values:
+    - water_supply
+    - street_lighting
+    - road_damage
+    - drainage_sewage
+    - waste_management
+    - public_safety_non_emergency
+    min_confidence: 0.65
+    depends_on: []
+    pii: false
+  location_address:
+    kind: ADDRESS
+    required: true
+    prompt: இந்த பிரச்சனை எந்த இடத்தில் இருக்கு? தெரு பெயர், முக்கிய இடம், இல்ல வார்டு சொல்லுங்க.
+    rephrase_prompt: பக்கத்தில் உள்ள முக்கிய இடம், பகுதி பெயர், இல்ல வார்டு எண் சொல்ல முடியுமா?
+    min_confidence: 0.65
+    depends_on: []
+    pii: false
+  issue_description:
+    kind: FREE_TEXT
+    required: true
+    prompt: பிரச்சனை எவ்வளவு நாளா இருக்கு, என்ன நடக்குதுன்னு சுருக்கமா சொல்லுங்க.
+    rephrase_prompt: அங்க என்ன சரி செய்யணும்னு ஒரு வரியில சொல்லுங்க.
+    min_confidence: 0.55
+    depends_on: []
+    pii: false
+  jurisdiction:
+    kind: SHORT_CHOICE
+    required: true
+    derived: true
+    prompt: இது எந்த மாவட்டம் அல்லது மாநகராட்சி மண்டலம் கீழ வருது?
+    min_confidence: 0.7
+    depends_on:
+    - location_address
+  target_agency:
+    kind: SHORT_CHOICE
+    required: true
+    derived: true
+    depends_on:
+    - jurisdiction
+    - category
+  ward:
+    kind: SHORT_CHOICE
+    required: false
+    derived: true
+    depends_on:
+    - location_address
+    prompt: வார்டு எண் தெரியுமா?
+  zone:
+    kind: SHORT_CHOICE
+    required: false
+    derived: true
+    depends_on:
+    - location_address
+  district:
+    kind: SHORT_CHOICE
+    required: false
+    derived: true
+    depends_on:
+    - location_address
+  duration:
+    kind: SHORT_CHOICE
+    required: false
+    depends_on: []
+  fallback_channel:
+    kind: SHORT_CHOICE
+    required: false
+    derived: true
+    depends_on:
+    - location_address
+  caller_name:
+    kind: FREE_TEXT
+    required: null
+    ask_at_end: true
+    prompt: கடைசியா, புகார் பதிவுக்கு உங்க பெயர் சொல்லலாமா?
+    rephrase_prompt: உங்க பெயரை சொல்லுங்க, இல்ல திரையில் தட்டச்சு பண்ணுங்க.
+    min_confidence: 0.6
+    depends_on: []
+    pii: true
+  contact_phone:
+    kind: DIGITS
+    required: null
+    ask_at_end: true
+    prompt: புகார் நிலை தகவலுக்கு உங்க 10 இலக்க மொபைல் எண் சொல்லலாமா?
+    rephrase_prompt: உங்க 10 இலக்க போன் நம்பரை மெதுவா சொல்லுங்க, இல்ல திரையில் போடுங்க.
+    min_confidence: 0.75
+    depends_on: []
+    pii: true
+    validator: phone_10_digit
+dependency_graph:
+  location_address:
+  - jurisdiction
+  - ward
+  - zone
+  - district
+  - target_agency
+  - draft_revision
+  - confirmation_count
+  jurisdiction:
+  - target_agency
+  - draft_revision
+  - confirmation_count
+  category:
+  - target_agency
+  - draft_revision
+  - confirmation_count
+  issue_description:
+  - draft_revision
+  - confirmation_count
+  caller_name:
+  - draft_revision
+  - confirmation_count
+  contact_phone:
+  - draft_revision
+  - confirmation_count
+tools:
+  lookup_jurisdiction:
+    side_effect_class: read_only
+    execution_policy: NON_BLOCKING
+    response_schedule: WHEN_IDLE
+    allowed_when_missing:
+    - jurisdiction
+    - target_agency
+  check_duplicate_cases:
+    side_effect_class: read_only
+    execution_policy: NON_BLOCKING
+    response_schedule: SILENT
+    allowed_when_filled:
+    - location_address
+    - category
+  seal_grievance_draft:
+    side_effect_class: mutation
+    execution_policy: BLOCKING
+    response_schedule: WHEN_IDLE
+    requires_all_required_slots: true
+    requires_confirmations: 2

@@ -1,0 +1,24 @@
+channel_id: "cm_cell_email"
+version: "1.0.0"
+delivery_mode: "email_sandbox"  # email_sandbox | authorized_smtp
+recipient_email: "sandbox-cmcell@nammakural.local"
+supports_official_receipt: true
+requires_citizen_mandate: true
+sla_hours: 72
+
+required_fields:
+  - category
+  - location_address
+  - jurisdiction
+  - target_agency
+  - issue_description
+  - caller_name
+  - contact_phone
+
+attachments:
+  max_count: 3
+  max_size_bytes: 5242880
+  allowed_mime_types:
+    - "image/jpeg"
+    - "image/png"
+    - "application/pdf"

@@ -29,8 +29,8 @@ from aiohttp import web
 from livekit import api
 from playwright.async_api import async_playwright, expect
 
-from voice_runtime.media_probe import run_probe
-from voice_runtime.web import WEB_DIST, Settings, create_app
+from voice_runtime.media.console import WEB_DIST, Settings, create_app
+from voice_runtime.media.probe import run_probe
 
 HARNESS = Path(__file__).with_name("fixtures") / "react_call_harness.js"
 ARTIFACTS = Path(__file__).resolve().parents[1] / "artifacts" / "impairment"

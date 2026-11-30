@@ -10,8 +10,8 @@ import pytest
 from aiohttp import web
 from playwright.async_api import async_playwright, expect
 
-from voice_runtime.web import WEB_DIST, Settings, create_app
-from voice_runtime.worker import WebTrace
+from voice_runtime.media.console import WEB_DIST, Settings, create_app
+from voice_runtime.voice.worker import WebTrace
 
 
 @pytest.mark.layer1

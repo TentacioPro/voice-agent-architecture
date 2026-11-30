@@ -8,4 +8,4 @@ RUN uv sync --locked --no-dev --no-install-project
 COPY src/ ./src/
 RUN useradd --create-home --uid 10001 voiceworker
 USER voiceworker
-ENTRYPOINT ["/app/.venv/bin/python", "/app/src/voice_runtime/worker.py", "start"]
+ENTRYPOINT ["/app/.venv/bin/python", "/app/src/voice_runtime/voice/worker.py", "start"]

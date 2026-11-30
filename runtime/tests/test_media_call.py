@@ -12,7 +12,7 @@ from livekit import api, rtc
 from livekit.agents import Agent, AgentSession, StopResponse, stt
 from livekit.plugins import silero
 
-from voice_runtime.media_probe import FRAME_SAMPLES, RATE, find_tone, run_probe, send, tone
+from voice_runtime.media.probe import FRAME_SAMPLES, RATE, find_tone, run_probe, send, tone
 
 URL = os.getenv("VOICE_LAB_URL")
 pytestmark = [pytest.mark.media, pytest.mark.skipif(not URL, reason="VOICE_LAB_URL is unset")]

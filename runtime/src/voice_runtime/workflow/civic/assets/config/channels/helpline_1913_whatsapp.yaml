@@ -1,0 +1,22 @@
+channel_id: "helpline_1913_whatsapp"
+version: "1.0.0"
+delivery_mode: "whatsapp_sandbox"  # whatsapp_sandbox | whatsapp_business_api
+recipient_whatsapp: "+91-sandbox-1913"
+supports_official_receipt: true
+requires_citizen_mandate: true
+sla_hours: 48
+
+required_fields:
+  - category
+  - location_address
+  - jurisdiction
+  - target_agency
+  - issue_description
+
+attachments:
+  max_count: 3
+  max_size_bytes: 5242880
+  allowed_mime_types:
+    - "image/jpeg"
+    - "image/png"
+    - "application/pdf"

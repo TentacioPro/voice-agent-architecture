@@ -1,0 +1,244 @@
+pack_id: tamil_civic_core_v1
+version: 1.0.0
+locale: tamil_tanglish_in
+hard_denylist:
+- 'yes'
+- 'no'
+- not
+- never
+- confirm
+- cancel
+- illa
+- illai
+- vendam
+- vendaam
+- niruthu
+- sari
+- seri
+- aama
+- uruthi
+- இல்லை
+- வேண்டாம்
+- உறுதி
+- சரி
+- ஆமா
+agglutinative_suffixes:
+- yila
+- ila
+- la
+- ukku
+- kku
+- oda
+- lerndhu
+- இல்
+- க்கு
+- லிருந்து
+- ல
+asr_keyterms:
+  location_address:
+  - Adyar
+  - Anna Nagar
+  - T Nagar
+  - Velachery
+  - Tambaram
+  - Ambattur
+  - Mylapore
+  - Kodambakkam
+  - Ward 12
+  - Ward 170
+  category:
+  - thanni varala
+  - pipe leak
+  - CMWSSB
+  - Metrowater
+  - TANGEDCO
+  - TNEB
+  - current illa
+  - street light
+  - kuppai
+  - drainage
+  - saakkadai
+  - pothole
+  - pallam
+  - patta
+  - ration
+phonetic_repairs:
+- wrong: pot whole
+  right: pothole
+  slot_scope: category
+  confidence_floor: 0.6
+- wrong: street lite
+  right: street light
+  slot_scope: category
+  confidence_floor: 0.6
+- wrong: metro daughter
+  right: Metrowater
+  slot_scope: category
+  confidence_floor: 0.6
+- wrong: tan ged co
+  right: TANGEDCO
+  slot_scope: category
+  confidence_floor: 0.6
+- wrong: sock a day
+  right: saakkadai
+  slot_scope: category
+  confidence_floor: 0.6
+- wrong: well a cherry
+  right: Velachery
+  slot_scope: location_address
+  confidence_floor: 0.65
+- wrong: add yar
+  right: Adyar
+  slot_scope: location_address
+  confidence_floor: 0.65
+entity_aliases:
+  jurisdictions:
+  - id: GCC_ZONE_13_ADYAR
+    canonical: Greater Chennai Corporation - Zone 13 (Adyar)
+    aliases:
+    - adyar
+    - velachery
+    - thiruvanmiyur
+    - ward 170
+    - ward 173
+    - அடையாறு
+    - வேளச்சேரி
+    - ward 14
+    agency_map:
+      water_supply: CMWSSB (Chennai Metrowater) - Area 13
+      street_lighting: GCC Electrical Wing / TANGEDCO South
+      road_damage: GCC Bus Route & Interior Roads - Zone 13
+      drainage_sewage: CMWSSB Sewerage - Area 13
+      waste_management: GCC Solid Waste Management - Zone 13
+      public_safety_non_emergency: GCC 1913 Civic Helpline
+  - id: GCC_ZONE_8_ANNA_NAGAR
+    canonical: Greater Chennai Corporation - Zone 8 (Anna Nagar)
+    aliases:
+    - anna nagar
+    - tower park
+    - ward 103
+    - shenoy nagar
+    - kilpauk
+    - aminjikarai
+    - அண்ணா நகர்
+    - டவர் பார்க்
+    - ward 12
+    - market square
+    agency_map:
+      water_supply: CMWSSB (Chennai Metrowater) - Area 8
+      street_lighting: GCC Electrical Wing / TANGEDCO Central
+      road_damage: GCC Roads Division - Zone 8
+      drainage_sewage: CMWSSB Sewerage - Area 8
+      waste_management: GCC Solid Waste Management - Zone 8
+      public_safety_non_emergency: GCC 1913 Civic Helpline
+  - id: GCC_ZONE_10_KODAMBAKKAM
+    canonical: Greater Chennai Corporation - Zone 10 (Kodambakkam / T. Nagar)
+    aliases:
+    - t nagar
+    - t. nagar
+    - kodambakkam
+    - vadapalani
+    - ashok nagar
+    - main road
+    - central zone
+    - தி நகர்
+    - கோடம்பாக்கம்
+    agency_map:
+      water_supply: CMWSSB (Chennai Metrowater) - Area 10
+      street_lighting: GCC Electrical Wing / TANGEDCO Central
+      road_damage: GCC Roads Division - Zone 10
+      drainage_sewage: CMWSSB Sewerage - Area 10
+      waste_management: GCC Solid Waste Management - Zone 10
+      public_safety_non_emergency: GCC 1913 Civic Helpline
+  categories:
+  - id: water_supply
+    canonical: water_supply
+    aliases:
+    - thanni
+    - thanneer
+    - kudineer
+    - metrowater
+    - cmwssb
+    - pipe
+    - kuzhaai
+    - தண்ணீர்
+    - தண்ணி
+    - குடிநீர்
+    - குழாய்
+    - தண்ணி வரல
+    - water pipe
+    - தண்ணி பைப்
+    - வாட்டர் பைப்
+  - id: street_lighting
+    canonical: street_lighting
+    aliases:
+    - theru vilakku
+    - street light
+    - streetlight
+    - streetlight eriyala
+    - tneb
+    - tangedco
+    - current
+    - minsaram
+    - lamp
+    - தெரு விளக்கு
+    - தெருவிளக்கு
+    - தெருவிலக்கு
+    - விளக்கு எரியல
+    - விளக்கு எரியல்
+    - ஸ்ட்ரீட்லைட்
+    - மின்சாரம்
+    - ஸ்ட்ரீட் லைட்
+    - theruvilakku
+    - லைட் எரியல
+    - light eriyala
+    - கரண்ட் வரல
+    - கரண்ட் வரலை
+  - id: road_damage
+    canonical: road_damage
+    aliases:
+    - pothole
+    - pallam
+    - saalai
+    - tar road
+    - பள்ளம்
+    - போதோல்
+    - குழி
+    - road damaged
+    - ரோடு உடைஞ்சு
+    - road broken
+    - ரோடு உடைஞ்சிருக்கு
+  - id: drainage_sewage
+    canonical: drainage_sewage
+    aliases:
+    - saakkadai
+    - kazhivuneer
+    - drainage
+    - sewage
+    - manhole
+    - சாக்கடை
+    - கழிவுநீர்
+    - sakadai
+    - சாக்கடை தண்ணி
+    - drainage overflow
+  - id: waste_management
+    canonical: waste_management
+    aliases:
+    - kuppai
+    - garbage
+    - waste
+    - bin
+    - குப்பை
+    - trash
+  - id: public_safety_non_emergency
+    canonical: public_safety_non_emergency
+    aliases:
+    - maram
+    - tree fallen
+    - stray
+    - signage
+    - மரம்
+tts_pronunciations:
+  CMWSSB: Metro Water
+  TANGEDCO: T N E B
+  GCC: Greater Chennai Corporation

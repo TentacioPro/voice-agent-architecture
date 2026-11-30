@@ -1,0 +1,36 @@
+channel_id: "generic_civic_portal_v1"
+version: "1.0.0"
+delivery_mode: "handoff_package"  # authorized_api | handoff_package | hitl_queue
+portal_url: "https://civic-portal.example.org/grievances/new"
+webhook_url: ""  # Set to an authorized endpoint when delivery_mode == authorized_api
+supports_official_receipt: false
+server_side_rate_limit: "unknown"
+captcha_required: true
+
+required_fields:
+  - caller_name
+  - contact_phone
+  - location_address
+  - jurisdiction
+  - category
+  - target_agency
+  - issue_description
+
+field_constraints:
+  caller_name:
+    max_length: 120
+  contact_phone:
+    pattern: "^\\d{10}$"
+  location_address:
+    max_length: 250
+  issue_description:
+    min_length: 10
+    max_length: 2000
+
+attachments:
+  max_count: 3
+  max_size_bytes: 5242880  # 5 MB
+  allowed_mime_types:
+    - "image/jpeg"
+    - "image/png"
+    - "application/pdf"

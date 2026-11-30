@@ -1,0 +1,41 @@
+channel_id: "gcc_pgrs"
+version: "2.1.0"
+delivery_mode: "handoff_package"
+portal_url: "https://gccservices.in/pgr/registercomplaints"
+source: "data/civic/tn_public_catalog.json"
+reviewed_at: "2026-11-28"
+supports_official_receipt: false
+server_side_rate_limit: "unknown"
+captcha_required: true
+sla_hours: 48
+
+# D5: Unknown requiredness from tn_public_catalog.json stays null (do not ask by voice; citizen enters on handoff)
+required_fields:
+  - category
+  - location_address
+  - jurisdiction
+  - target_agency
+  - issue_description
+
+optional_or_unknown_fields:
+  caller_name: null
+  contact_phone: null
+
+field_constraints:
+  caller_name:
+    max_length: 120
+  contact_phone:
+    pattern: "^\\d{10}$"
+  location_address:
+    max_length: 250
+  issue_description:
+    min_length: 8
+    max_length: 2000
+
+attachments:
+  max_count: 3
+  max_size_bytes: 1000000
+  allowed_mime_types:
+    - "image/jpeg"
+    - "image/png"
+    - "application/pdf"

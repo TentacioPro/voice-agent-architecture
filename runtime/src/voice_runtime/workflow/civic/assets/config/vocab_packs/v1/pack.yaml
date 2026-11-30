@@ -1,0 +1,123 @@
+pack_id: "civic_core_v1"
+version: "1.0.0"
+locale: "default_en"
+
+# Hard denylist: phonetic repair MUST NEVER silently rewrite these tokens
+hard_denylist:
+  - "yes"
+  - "no"
+  - "not"
+  - "never"
+  - "confirm"
+  - "cancel"
+  - "consent"
+  - "agree"
+  - "disagree"
+  - "stop"
+  - "withdraw"
+  - "delete"
+
+# Layer 1: State-scoped ASR keyterms (capped per state)
+asr_keyterms:
+  location_address:
+    - "Ward 12"
+    - "Ward 14"
+    - "North Zone"
+    - "South Zone"
+    - "Central Zone"
+    - "Main Road"
+    - "Cross Street"
+    - "Bus Stand"
+    - "Market Square"
+  category:
+    - "water supply"
+    - "pipe leak"
+    - "street light"
+    - "pothole"
+    - "drainage"
+    - "sewage overflow"
+    - "garbage collection"
+
+# Layer 2: Conservative versioned phonetic repair pairs (slot-scoped)
+phonetic_repairs:
+  - wrong: "pot whole"
+    right: "pothole"
+    slot_scope: "category"
+    confidence_floor: 0.60
+  - wrong: "street lite"
+    right: "street light"
+    slot_scope: "category"
+    confidence_floor: 0.60
+  - wrong: "sewer age"
+    right: "sewage"
+    slot_scope: "category"
+    confidence_floor: 0.60
+  - wrong: "word 12"
+    right: "Ward 12"
+    slot_scope: "location_address"
+    confidence_floor: 0.65
+  - wrong: "word 14"
+    right: "Ward 14"
+    slot_scope: "location_address"
+    confidence_floor: 0.65
+
+# Layer 3: Canonical entity alias graph (dual-script & colloquialisms)
+entity_aliases:
+  jurisdictions:
+    - id: "ZONE_NORTH"
+      canonical: "North Municipal Zone"
+      aliases: ["north zone", "ward 12", "ward 13", "market square", "north", "vadakku"]
+      agency_map:
+        water_supply: "North Water Works Dept"
+        street_lighting: "North Electrical Maintenance"
+        road_damage: "North Public Works Roads"
+        drainage_sewage: "North Sanitation & Drainage"
+        waste_management: "North Solid Waste Division"
+        public_safety_non_emergency: "Municipal Civic Desk"
+    - id: "ZONE_SOUTH"
+      canonical: "South Municipal Zone"
+      aliases: ["south zone", "ward 14", "ward 15", "bus stand", "south", "therku"]
+      agency_map:
+        water_supply: "South Water Works Dept"
+        street_lighting: "South Electrical Maintenance"
+        road_damage: "South Public Works Roads"
+        drainage_sewage: "South Sanitation & Drainage"
+        waste_management: "South Solid Waste Division"
+        public_safety_non_emergency: "Municipal Civic Desk"
+    - id: "ZONE_CENTRAL"
+      canonical: "Central Municipal Zone"
+      aliases: ["central zone", "ward 1", "ward 2", "main road", "cross street", "central"]
+      agency_map:
+        water_supply: "Central Water Board"
+        street_lighting: "Central Streetlight Cell"
+        road_damage: "Central Highways & Roads"
+        drainage_sewage: "Central Drainage Authority"
+        waste_management: "Central Sanitation Corps"
+        public_safety_non_emergency: "Central Civic Control"
+  categories:
+    - id: "water_supply"
+      canonical: "water_supply"
+      aliases: ["water", "water supply", "no water", "pipe leak", "leaking pipe", "drinking water", "thanni", "paani"]
+    - id: "street_lighting"
+      canonical: "street_lighting"
+      aliases: ["street light", "street lighting", "lamp post", "dark road", "bulb out", "light not working"]
+    - id: "road_damage"
+      canonical: "road_damage"
+      aliases: ["pothole", "road damage", "broken road", "damaged road", "asphalt", "bad road"]
+    - id: "drainage_sewage"
+      canonical: "drainage_sewage"
+      aliases: ["drainage", "sewage", "sewage overflow", "blocked drain", "manhole", "storm drain"]
+    - id: "waste_management"
+      canonical: "waste_management"
+      aliases: ["garbage", "trash", "waste", "dump", "garbage collection", "bin overflow"]
+    - id: "public_safety_non_emergency"
+      canonical: "public_safety_non_emergency"
+      aliases: ["fallen branch", "stray", "signage", "traffic sign", "broken railing"]
+
+# Layer 4: TTS pronunciation overrides
+tts_pronunciations:
+  "Ward 12": "Ward twelve"
+  "Ward 14": "Ward fourteen"
+  "ZONE_NORTH": "North Municipal Zone"
+  "ZONE_SOUTH": "South Municipal Zone"
+  "ZONE_CENTRAL": "Central Municipal Zone"

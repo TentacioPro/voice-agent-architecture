@@ -51,8 +51,8 @@ Use a dedicated LiveKit test room and two short-lived room tokens, each with pub
 Run these commands from `runtime` in separate terminals. Use the `probe-responder` token in the responder terminal and the `probe-caller` token in the caller terminal.
 
 ```powershell
-uv run --locked python src/voice_runtime/media_probe.py responder --remote-identity probe-caller
-uv run --locked python src/voice_runtime/media_probe.py caller --remote-identity probe-responder
+uv run --locked python src/voice_runtime/media/probe.py responder --remote-identity probe-caller
+uv run --locked python src/voice_runtime/media/probe.py caller --remote-identity probe-responder
 ```
 
 The responder waits for decoded 500 Hz audio before sending a 900 Hz reply. The caller checks for that reply in decoded audio. Save both sets of JSON events. A passing run has a `received` event at each side and a zero exit code in both terminals. `--timeout` sets the deadline for connecting and completing the exchange. Run the caller from the network you want to qualify and capture route or codec evidence separately.
@@ -71,7 +71,7 @@ Each pair sends the same 500 Hz tone from the browser and waits for the responde
 
 ## Media-path impairment
 
-`./scripts/run-lab.ps1 -Gate impair` runs paired clean and link-drop calls from the React **Call** button against the deterministic responder in `media_probe.py`. The responder hears the 500 Hz caller marker and replies with 900 Hz. Here it completes two exchanges, and follows a replaced remote track if one appears.
+`./scripts/run-lab.ps1 -Gate impair` runs paired clean and link-drop calls from the React **Call** button against the deterministic responder in `media/probe.py`. The responder hears the 500 Hz caller marker and replies with 900 Hz. Here it completes two exchanges, and follows a replaced remote track if one appears.
 
 The gate adds `compose.impair.yaml` on top of the lab. LiveKit moves from the shared UDP port to a per-connection range (50000–50039), so each peer connection binds its own ports. A fault sidecar, `infra/impair`, shares LiveKit's network namespace and runs `fault drop <ports>`, `fault shape <ports> <profile>`, `fault clear`, `fault ports`, and `fault show`. Signaling on 7880 is never touched.
 
@@ -95,7 +95,7 @@ Each shaped case runs one clean exchange, applies the profile, and then runs fiv
 
 ## Hosted worker
 
-The worker takes explicit LiveKit, Deepgram, OpenAI, and Cartesia settings listed in `.env.example`. Supply settings via the process environment or container secret injection. Run `uv run --locked python src/voice_runtime/worker.py start` or build the Dockerfile and run it with the same environment. The worker uses named dispatch, prewarms Silero VAD, pins model configuration at startup, and disables session recording.
+The worker takes explicit LiveKit, Deepgram, OpenAI, and Cartesia settings listed in `.env.example`. Supply settings via the process environment or container secret injection. Run `uv run --locked python src/voice_runtime/voice/worker.py start` or build the Dockerfile and run it with the same environment. The worker uses named dispatch, prewarms Silero VAD, pins model configuration at startup, and disables session recording.
 
 Use [Layer 1](../01-media-and-audio-front-end.md) and [Layer 2](../02-call-runtime-and-voice-engines.md) for the release gates. The app release depends on authenticated room access, hosted-provider call results, and a measured latency and interruption baseline. Carrier qualification applies to the phone release. The speech-native challenger and workflows with write access require their own admission tests.
 
@@ -106,7 +106,7 @@ The console is an audio-only HTTPS web client backed by the Python room-token an
 Build from `runtime/web` with `npm ci` and `npm run build`. From `runtime`, inject `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `VOICE_WEB_CALLER_CODE`, and `VOICE_WEB_OPERATOR_CODE`, then run:
 
 ```powershell
-uv run --locked python src/voice_runtime/web.py
+uv run --locked python src/voice_runtime/media/console.py
 ```
 
 Open `http://127.0.0.1:8080`. In `manual` mode, open a second browser window, select **Agent**, and enter the call ID and operator code. Join audio on a separate device or use headphones when both sides are in the same room. Use the local lab's existing media stack or a test LiveKit Cloud project. For device access across the network, use an HTTPS reverse proxy, set `VOICE_WEB_PUBLIC_ORIGIN` to its origin, and bind the server on the proxy's private interface. Use distinct random access codes. The staging access codes and in-memory call registry are scoped to this console. Production deployment still needs the application's identity provider and a shared trace store.

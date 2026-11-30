@@ -1,0 +1,159 @@
+locale_id: "default_en"
+language_code: "en"
+timezone: "UTC"
+version: "1.1.0"
+
+# Dynamic per-slot endpointing hangover budgets (milliseconds)
+endpointing_ms:
+  YES_NO: 200
+  SHORT_CHOICE: 420
+  FREE_TEXT: 700
+  DIGITS: 1000
+  ADDRESS: 1050
+  max_low_conf_extension_ms: 1500
+
+# Context-aware backchannels (matched after stripping ASR punctuation)
+backchannels:
+  - "uh huh"
+  - "mm hmm"
+  - "hmm"
+  - "okay"
+  - "ok"
+  - "yeah"
+  - "yes"
+  - "right"
+  - "got it"
+  - "sure"
+  - "seri"
+  - "haan"
+
+affirmative_phrases:
+  - "yes"
+  - "yeah"
+  - "yep"
+  - "correct"
+  - "confirm"
+  - "confirmed"
+  - "that is right"
+  - "thats right"
+  - "looks good"
+  - "go ahead"
+  - "ok"
+  - "okay"
+  - "seri"
+  - "haan"
+
+negative_phrases:
+  - "no"
+  - "nope"
+  - "wrong"
+  - "incorrect"
+  - "change"
+  - "cancel"
+  - "stop"
+  - "wait"
+  - "dont"
+  - "do not"
+  - "illa"
+  - "nahi"
+
+stop_cues:
+  - "stop"
+  - "wait"
+  - "hold on"
+  - "pause"
+  - "cancel that"
+  - "never mind"
+  - "quiet"
+  - "shut up"
+  - "listen"
+  - "niruthu"
+  - "ruko"
+
+listening_cues:
+  - "Mm-hmm."
+  - "I'm listening."
+  - "Go on."
+
+spoken_numbers:
+  zero: "0"
+  oh: "0"
+  one: "1"
+  two: "2"
+  three: "3"
+  four: "4"
+  five: "5"
+  six: "6"
+  seven: "7"
+  eight: "8"
+  nine: "9"
+  double: "DOUBLE"
+  triple: "TRIPLE"
+
+# Dynamic, non-robotic conversational persona & fallback pools (100% hot-reloadable from UI)
+conversational_persona:
+  consent_prompt: "Hi there—before we get started, is it okay if I note down your details to prepare this grievance for you?"
+  unsupported_jurisdiction_prompt: "It sounds like that spot might be just outside our municipal boundary. Is there a nearby ward or landmark inside the city limits I should check instead?"
+  frustration_empathy_bridges:
+    - "I hear how frustrating this has been—if you'd rather speak with a human supervisor right away, just say the word, or we can wrap this up together in a moment."
+    - "I'm really sorry you're dealing with this. I can bring a human colleague onto the line anytime, or we can finish getting this logged right now."
+  urgent_empathy_bridges:
+    - "That sounds urgent, let's get this noted down quickly for you."
+    - "I understand this needs quick attention—let's make sure the right team gets it right away."
+  natural_acknowledgements:
+    - "Got it, thanks."
+    - "Thanks for letting me know."
+    - "Alright, I've noted that down."
+    - "Makes sense, thank you."
+    - "Sure thing, I have that."
+  # Varied, human-sounding fallback phrasings by attempt tier (never robotic IVR errors)
+  natural_fallbacks:
+    attempt_1:
+      - "Sorry, I missed a bit of that—{question}"
+      - "I want to make sure I get that right for you. {question}"
+      - "Just so I don't mix anything up, {question_lower}"
+    attempt_2:
+      - "No worries at all—let's try it another way. {rephrase}"
+      - "The audio might be a little tricky there. {rephrase}"
+      - "Let's keep it simple: {rephrase}"
+    attempt_3_plus:
+      - "It seems the line is making that tough to catch—feel free to type {label} right on your screen, or tell me if you'd like me to bring in a human teammate."
+      - "I don't want to keep making you repeat yourself. You can drop {label} into the form on screen whenever you're ready, or I can connect you to a person."
+  confirmation_prompts:
+    first: "So I've put together a {category} report for {location}, heading to {agency}. Does everything sound right so far?"
+    second: "Everything is set for {agency} on revision {revision}—just give me one last go-ahead and I'll lock it in for you."
+    sealed: "All set—I've locked in your grievance draft and queued it for {agency}."
+
+# Configurable digression FAQ knowledge (no hardcoded if/else in Python)
+digression_topics:
+  - keywords: ["privacy", "safe", "who sees", "data", "private"]
+    answer: "Your phone number and personal details stay masked in our logs and only go to the civic team handling your report."
+  - keywords: ["cost", "free", "charge", "fee", "pay"]
+    answer: "There's no fee at all—this grievance service is completely free."
+  - keywords: ["how long", "sla", "when", "time", "days"]
+    answer: "Most municipal teams acknowledge new reports within 24 to 48 hours once filed."
+
+emergency_rules:
+  - code: "P0_FIRE_EXPLOSION"
+    priority: "P0"
+    keywords: ["fire", "burning", "explosion", "gas leak", "cylinder blast"]
+    emergency_number: "112 / 101 (Local Fire & Emergency)"
+    spoken_response: "This sounds like an immediate life-safety emergency. Please hang up and call emergency services at 112 or your local fire brigade right now, and move to a safe area."
+  - code: "P0_MEDICAL_INJURY"
+    priority: "P0"
+    keywords: ["unconscious", "not breathing", "heart attack", "severe bleeding", "electrocuted", "live wire fallen"]
+    emergency_number: "112 / 108 (Emergency Medical)"
+    spoken_response: "This is a medical or electrical emergency. Please call emergency services at 112 or 108 immediately and keep everyone clear of the hazard."
+  - code: "P1_CRIME_VIOLENCE"
+    priority: "P1"
+    keywords: ["assault", "robbery", "weapon", "being attacked", "violent threat"]
+    emergency_number: "112 / 100 (Police Emergency)"
+    spoken_response: "If you or someone nearby is in immediate danger, please call police emergency services at 112 or 100 right away."
+
+acronyms:
+  OTP: "O T P"
+  GPS: "G P S"
+  ID: "I D"
+  SLA: "S L A"
+  Ward: "Ward"
+  PIN: "P I N"

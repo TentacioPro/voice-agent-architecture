@@ -1,0 +1,326 @@
+locale_id: tamil_tanglish_in
+language_code: ta-IN
+timezone: Asia/Kolkata
+version: 2.1.0
+endpointing_ms:
+  YES_NO: 600
+  SHORT_CHOICE: 650
+  FREE_TEXT: 950
+  DIGITS: 1150
+  ADDRESS: 1000
+  max_low_conf_extension_ms: 1500
+backchannels:
+- seri
+- sari
+- aama
+- aamam
+- mm
+- hmm
+- okay
+- ok
+- சரி
+- சரிங்க
+- ஆமா
+- ஆமாங்க
+- ஆமாம்
+- ம்ம்
+affirmative_phrases:
+- aama
+- aamam
+- seri
+- sari
+- uruthi
+- urudhi
+- confirm
+- confirmed
+- go ahead
+- ok
+- okay
+- 'yes'
+- correct
+- pannunga
+- ஆமா
+- ஆமாம்
+- சரி
+- உறுதி
+- பண்ணுங்க
+negative_phrases:
+- illa
+- illai
+- vendam
+- vendaam
+- thappu
+- maathunga
+- 'no'
+- wrong
+- cancel
+- இல்ல
+- இல்லை
+- வேண்டாம்
+- வேணாம்
+- தப்பு
+- மாத்துங்க
+stop_cues:
+- niruthu
+- niruthunga
+- porunga
+- wait
+- stop
+- நிறுத்து
+- நிறுத்துங்க
+- பொறுங்க
+listening_cues:
+- சரி, சொல்லுங்க.
+- ம்ம், கேட்கிறேன்.
+spoken_numbers:
+  zero: '0'
+  oh: '0'
+  poojyam: '0'
+  பூஜ்ஜியம்: '0'
+  பூஜ்யம்: '0'
+  சைபர்: '0'
+  ஜீரோ: '0'
+  one: '1'
+  onnu: '1'
+  ondru: '1'
+  ஒன்று: '1'
+  ஒண்ணு: '1'
+  ஒன்னு: '1'
+  two: '2'
+  rendu: '2'
+  irandu: '2'
+  இரண்டு: '2'
+  ரெண்டு: '2'
+  three: '3'
+  moonu: '3'
+  moondru: '3'
+  மூன்று: '3'
+  மூணு: '3'
+  four: '4'
+  naalu: '4'
+  naangu: '4'
+  நான்கு: '4'
+  நாலு: '4'
+  five: '5'
+  anju: '5'
+  ainthu: '5'
+  ஐந்து: '5'
+  அஞ்சு: '5'
+  six: '6'
+  aaru: '6'
+  ஆறு: '6'
+  seven: '7'
+  ezhu: '7'
+  yelu: '7'
+  ஏழு: '7'
+  eight: '8'
+  ettu: '8'
+  எட்டு: '8'
+  nine: '9'
+  onbathu: '9'
+  ombothu: '9'
+  ஒன்பது: '9'
+  ஒம்போது: '9'
+  double: DOUBLE
+  triple: TRIPLE
+conversational_persona:
+  consent_prompt: வணக்கம்! உங்கள் புகாரை பதிவு செய்ய உங்கள் விவரங்களை குறித்துக்கொள்ளலாமா?
+  unsupported_jurisdiction_prompt: இந்த இடம் நமது தமிழ்நாடு நகராட்சி எல்லைக்கு வெளியே
+    இருப்பது போல தோன்றுகிறது. அருகில் உள்ள வார்டு அல்லது பகுதி பெயர் சொல்ல முடியுமா?
+  # v6: no human handoff exists in this build, so no bridge offers one (owner's first call, 29 Nov)
+  frustration_empathy_bridges:
+  - உங்கள் சிரமம் புரிகிறது—சீக்கிரமா முடிச்சிடலாம்.
+  - தாமதத்திற்கு வருந்துகிறேன்—சுருக்கமா முடிக்கலாம்.
+  urgent_empathy_bridges:
+  - இது அவசரமான விஷயம்—உடனே குறித்துக்கொள்கிறேன்.
+  natural_acknowledgements:
+  - சரி, குறித்துக்கொண்டேன்.
+  - புரிந்தது, நன்றி.
+  - சரிங்க, எடுத்துக்கொண்டேன்.
+  - நன்றி, தொடரலாம்.
+  # v6: the civic agent picks repair wording by cause (runtime/agents/civic_repair.py); these stay
+  # cause-neutral: they never claim the audio was unclear and never offer a human
+  natural_fallbacks:
+    attempt_1:
+    - புரியல—{question}
+    - சரியாக குறிக்க, {question}
+    attempt_2:
+    - பரவாயில்லை, வேற மாதிரி சொல்லுங்க. {rephrase}
+    attempt_3_plus:
+    - திரையில் {label} தட்டச்சு செய்யலாம், இல்ல இங்கேயே சொல்லுங்க.
+  confirmation_prompts:
+    first: '{location} பகுதியில் {category} புகார்{duration_part}. சரியா?'
+    ask_seal: நன்றி. புகாரை உறுதி செய்ய 'உறுதி' என்று இரண்டு முறை சொல்லுங்க.
+    second: முதல் உறுதி கிடைத்தது. பதிப்பு {revision} இறுதி செய்ய இன்னும் ஒருமுறை
+      'உறுதி' சொல்லுங்க.
+    sealed_handoff: முடிந்தது! உங்கள் புகார் வரைவு தயார் — நீங்க போர்டல் வழியாக அல்லது
+      1913-ல் சமர்ப்பிக்கலாம்.
+    sealed_dispatched: முடிந்தது! உங்கள் புகார் வரைவு உறுதி செய்யப்பட்டு அனுப்பப்பட்டது.
+  category_ack_template: '{category_ta} பிரச்சனையாக குறித்துக்கொண்டேன்.'
+  location_ack_template: இடம் குறித்துக்கொண்டேன்.
+  phone_readback_template: உங்கள் தொலைபேசி எண் {grouped_phone} — சரியா?
+  digression_bridge: 'தொடரலாம் — '
+  goodbye_ta: நன்றி, வணக்கம்!
+  greeting_ta: கேக்குது, சொல்லுங்க — என்ன பிரச்சனை?
+  other_script_ta: சரியாக கேட்கவில்லை, தமிழ் அல்லது ஆங்கிலத்தில் மறுபடியும் சொல்லுங்க.
+  repair_ask_ta: மன்னிக்கவும், எது தவறாக உள்ளது — இடம் அல்லது பிரச்சனையா?
+  repair_ask_place_ta: மன்னிக்கவும், சரியான இடம் எங்கே என்று சொல்லுங்க?
+  repair_handoff_ta: சரிங்க, திரையில் தட்டச்சு செய்யலாம், இல்ல மாற்ற வேண்டியதை இங்கேயே சொல்லுங்க.
+  human_unavailable_ta: இது சோதனை சேவை, இப்போது மனித உதவியாளர் யாரும் இல்லை. நீங்க இங்கேயே சொல்லலாம், இல்ல திரையில் தட்டச்சு செய்யலாம்.
+digression_topics:
+- keywords:
+  - privacy
+  - safe
+  - பாதுகாப்பு
+  - யார் பார்ப்பாங்க
+  answer: உங்கள் தொலைபேசி எண் பாதுகாப்பாக மறைக்கப்பட்டு சம்பந்தப்பட்ட துறைக்கு மட்டுமே
+    அனுப்பப்படும்.
+- keywords:
+  - cost
+  - free
+  - கட்டணம்
+  - பணம்
+  answer: இந்த புகார் சேவை முற்றிலும் இலவசம், எந்தக் கட்டணமும் இல்லை.
+- keywords:
+  - how long
+  - எவ்வளவு நாள்
+  - எப்போது
+  answer: பொதுவாக 24 முதல் 48 மணி நேரத்தில் நகராட்சி துறை ஒப்புதல் அனுப்பும்.
+emergency_rules:
+- code: P0_LPG_GAS_LEAK
+  priority: P0
+  keywords:
+  - கேஸ் கசிவு
+  - gas leak
+  - lpg leak
+  - cylinder leak
+  - சிலிண்டர் கசிவு
+  emergency_number: 1906 (LPG Emergency) / 101 / 112
+  spoken_response: அவசர கேஸ் கசிவு! உடனே 1906 அழைக்கவும், சுவிட்ச் போட வேண்டாம். இது
+    எந்த இடத்தில் உள்ளது?
+- code: P0_FIRE_EXPLOSION
+  priority: P0
+  keywords:
+  - தீ
+  - தீ விபத்து
+  - தீ பிடிச்சிருக்கு
+  - தீப்பிடி
+  - தீ பிடி
+  - thee pidich
+  - வெடிப்பு
+  - fire
+  emergency_number: 101 / 112 (TN Fire & Rescue)
+  spoken_response: அவசர தீ விபத்து! உடனே 101 அழைத்து பாதுகாப்பாக செல்லவும். இது எந்த
+    இடத்தில் உள்ளது?
+- code: P0_MEDICAL_AMBULANCE
+  priority: P0
+  keywords:
+  - ஆம்புலன்ஸ்
+  - ambulance
+  - heart attack
+  - unconscious
+  - மயக்கம்
+  - நெஞ்சு வலி
+  emergency_number: 108 (Ambulance) / 112
+  spoken_response: மருத்துவ அவசரம்! உடனே 108 அழைக்கவும். இது எந்த இடத்தில் உள்ளது?
+- code: P0_ELECTRICAL_HAZARD
+  priority: P0
+  keywords:
+  - கரண்ட் கம்பி
+  - current wire
+  - ஷாக் அடிக்குது
+  - மின் கம்பி
+  - மின்கம்பி
+  - live wire
+  - wire spark
+  - transformer wire
+  - transformer spark
+  - current shock
+  - electrocuted
+  emergency_number: 1912 (TANGEDCO 24x7) / 108 / 112
+  spoken_response: அவசரம்! உடனே 1912 அழைக்கவும், அருகில் செல்ல வேண்டாம். இது எந்த
+    இடத்தில் உள்ளது?
+- code: P1_CRIME_VIOLENCE
+  priority: P1
+  keywords:
+  - தாக்குதல்
+  - கொள்ளை
+  - assault
+  - robbery
+  emergency_number: 100 / 112 (TN Police)
+  spoken_response: உடனடி பாதுகாப்பு ஆபத்து இருந்தால் 100 அல்லது 112 காவல் அவசர எண்ணை
+    அழைக்கவும்.
+acronyms:
+  GCC: ஜி சி சி
+  CMWSSB: மெட்ரோ வாட்டர்
+  TANGEDCO: மின்சார வாரியம்
+  TNEB: டி என் இ பி
+  OTP: ஓ டி பி
+category_labels_ta:
+  street_lighting: தெருவிளக்கு
+  water_supply: குடிநீர்
+  road_damage: சாலை பள்ளம்
+  drainage_sewage: சாக்கடை
+  waste_management: குப்பை
+  public_safety_non_emergency: பாதுகாப்பு
+readback_accept_phrases:
+- aama
+- aamam
+- aamanga
+- seri
+- sari
+- seringa
+- ok
+- okay
+- 'yes'
+- correct
+- ஆமா
+- ஆமாம்
+- ஆமாங்க
+- சரி
+- சரிங்க
+- சரின்னு சொல்லுவோம்ல
+- கரெக்ட்
+seal_phrases:
+- உறுதி
+- கன்ஃபார்ம்
+- கன்பார்ம்
+- முறுதி
+- முருதி
+- உருதி
+- urudhi
+- uruthi
+- confirm
+- confirmed
+agency_labels_ta:
+  Greater Chennai Corporation Electrical Wing / TNEB Central: சென்னை மாநகராட்சி மின்சாரப்
+    பிரிவு
+  Greater Chennai Corporation Electrical Wing: சென்னை மாநகராட்சி மின்சாரப் பிரிவு
+  GCC Solid Waste Management - Zone 13: சென்னை மாநகராட்சி தூய்மைப் பிரிவு
+  Greater Chennai Corporation Bus Route & Interior Roads - Zone 13: சென்னை மாநகராட்சி
+    சாலைப் பிரிவு
+  Metro Water Sewerage - Area 13: சென்னை குடிநீர் மற்றும் வடிகால் வாரியம்
+  Corporation Electrical Wing: மாநகராட்சி மின்சாரப் பிரிவு
+  Corporation Solid Waste Management: மாநகராட்சி தூய்மைப் பிரிவு
+  Corporation Water Supply: மாநகராட்சி குடிநீர் பிரிவு
+  Corporation Water & Drainage: மாநகராட்சி வடிகால் பிரிவு
+  Corporation Roads & Bus Routes Wing: மாநகராட்சி சாலைப் பிரிவு
+  Greater Chennai Corporation: சென்னை மாநகராட்சி
+  CM Cell 1100: முதல்வரின் முகவரி
+landmark_labels_ta:
+  Tower Park: டவர் பார்க்
+  Anna Nagar: அண்ணா நகர்
+  Anna Arch: அண்ணா ஆர்ச்
+  Vijayanagar: விஜயநகர்
+  Velachery: வேளச்சேரி
+  Phoenix: பீனிக்ஸ் மால்
+  Adyar: அடையாறு
+  Madurai: மதுரை
+  Periyar: பெரியார்
+  Coimbatore: கோவை
+  Gandhipuram: காந்திபுரம்
+  Tirunelveli: திருநெல்வேலி
+  Palayamkottai: பாளையங்கோட்டை
+  bus stand: பேருந்து நிலையம்
+  signal: சிக்னல்
+  back side: பின்புறம்

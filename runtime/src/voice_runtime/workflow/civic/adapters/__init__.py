@@ -1,0 +1,1 @@
+# Pluggable hexagonal adapters

@@ -25,15 +25,15 @@ Each rule has one authoritative home. Use this map; the layer files hold the ful
 
 | Owner | Owns | Current home |
 |---|---|---|
-| Layer 1 | Transport, track lifecycle, reconnect, playback queues, the console's media client and watchdog | `runtime/src/voice_runtime/media_probe.py`, `runtime/web/src/call-client.js`, `runtime/web/src/use-call.js`, `runtime/infra/`, compose files |
-| Layer 2 | Turns, provider calls, playback gate, deadlines, filing guard, pinning the agent version at call start | `runtime/src/voice_runtime/worker.py` |
-| Layer 3 | Typed draft state, routing, retrieval, uploads, emergency detection, tool authorization, action ledger | not built yet |
-| Layer 4 | Studio, roles, access tokens, traces, retention, alerts, canary and rollback | `runtime/src/voice_runtime/web.py` (access codes, trace export) |
+| Layer 1 | Transport, track lifecycle, reconnect, playback queues, the console's media client and watchdog | `runtime/src/voice_runtime/media/` (probe, console server), `runtime/web/src/call-client.js`, `runtime/web/src/use-call.js`, `runtime/infra/`, compose files |
+| Layer 2 | Turns, provider calls, playback gate, deadlines, filing guard, pinning the agent version at call start | `runtime/src/voice_runtime/voice/` (cascade worker, studio worker, factory, recorder, agents) |
+| Layer 3 | Typed draft state, routing, retrieval, uploads, emergency detection, tool authorization, action ledger | `runtime/src/voice_runtime/workflow/` (ported civic core, petition draft, safety guard, privacy firewall, post-call outbox) |
+| Layer 4 | Studio, roles, access tokens, traces, retention, alerts, canary and rollback | `runtime/src/voice_runtime/studio_platform/` (Studio API, evals runner, console trace filter), `runtime/studio/` (Studio UI) |
 | Harness | Lab gates, fixtures, impairment | `runtime/tests/`, `runtime/tests/fixtures/`, `runtime/scripts/` |
 
 Folder rules:
 
-- New runtime code lives in `runtime/src/voice_runtime/`. When a layer gains its second module, give it a subpackage named for the layer's job (for example `media/`, `voice/`, `workflow/`, `platform/`) and move its first module in the same change.
+- New runtime code lives in `runtime/src/voice_runtime/`. When a layer gains its second module, give it a subpackage named for the layer's job (for example `media/`, `voice/`, `workflow/`, `studio_platform/`) and move its first module in the same change.
 - Tests sit in `runtime/tests/` with the layer's pytest marker from `pyproject.toml`. Shared fixture assets go in `runtime/tests/fixtures/`.
 - Lab containers and configs go in `runtime/infra/`, one folder per sidecar.
 - Generated output (`runtime/artifacts/`, `dist/`, caches) and `.env` files stay untracked. Confirm with `git ls-files --others --exclude-standard` and `git check-ignore -v <path>`.

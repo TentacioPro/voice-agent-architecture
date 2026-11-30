@@ -6,3 +6,4 @@ artifacts
 node_modules
 test-diagnostics.log
 **/__pycache__
+data

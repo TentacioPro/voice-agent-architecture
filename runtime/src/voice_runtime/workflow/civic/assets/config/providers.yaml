@@ -1,0 +1,54 @@
+# Open-Voice-Drafter / NammaKural-v2 Provider Configuration (Tamil-First per H3)
+runtime:
+  tier: auto  # auto | tier0_cpu | tier1_local | tier2_cloud
+  max_concurrent_sessions: 25
+  kill_switch: false
+  drain_mode: false
+  overflow_message: "Ellaa voice agents-um ippo busy-aa irukkanga. Konjam neram kazhichu try pannunga."
+
+adapters:
+  transport:
+    provider: local_ws_pcm  # local_ws_pcm | webrtc_sfu | plivo_stream
+    turn_hmac_ttl_sec: 300
+    ice_restart_enabled: true
+  dsp:
+    provider: polyphase_cpu
+    target_sample_rate_hz: 16000
+    comfort_noise_enabled: false
+    comfort_noise_dbfs: -55.0
+  vad:
+    provider: heuristic_rms_vad
+    speech_threshold: 0.45
+    pause_hold_window_ms: 300
+    listening_cue_after_ms: 5500
+  asr:
+    provider: local_cpu_asr  # local_cpu_asr | sarvam_saaras_v4 | deepgram_nova3
+    min_confidence: 0.55
+    max_keyterms_per_state: 40
+  nlu:
+    provider: local_entity_graph
+    disambiguation_margin: 0.12
+  llm:
+    provider: local_template_planner  # local_template_planner | gemma4_e2b | sarvam_llm | openai_compatible
+    base_url: ""
+    model: "local-fast"
+    reasoning_effort: "none"
+    max_spoken_sentences: 2
+    timeout_ms: 4000
+  tts:
+    provider: local_cpu_synth  # local_cpu_synth | sarvam_bulbul_v4_flash | deepgram_aura | edge_tts
+    first_chunk_words: 4
+    critical_readback_rate: 0.75
+  store:
+    provider: sqlite
+    sqlite_path: "data/open_voice_drafter.db"
+    postgres_dsn: ""
+  telemetry:
+    prometheus_enabled: true
+    otlp_endpoint: ""
+    otlp_flush_timeout_ms: 5000
+
+active_workflow: "config/workflows/grievance_v1.yaml"
+active_locale: "config/locales/tamil_tanglish.yaml"
+active_channel: "config/channels/gcc_pgrs.yaml"
+active_vocab_pack: "config/vocab_packs/v1/tamil_civic_pack.yaml"

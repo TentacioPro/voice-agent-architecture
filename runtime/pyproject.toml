@@ -2,7 +2,22 @@
 name = "voice-agent-runtime"
 version = "0.1.0"
 requires-python = ">=3.11,<3.14"
-dependencies = ["livekit-agents[cartesia,deepgram,openai,silero]==1.9.0"]
+dependencies = [
+    "fastapi==0.163.1",
+    "httpx==0.28.1",
+    "livekit-agents[cartesia,deepgram,openai,silero]==1.9.0",
+    "livekit-plugins-sarvam==1.9.0",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.4",
+    "uvicorn[standard]==0.54.0",
+]
+
+[build-system]
+requires = ["uv_build==0.13.8"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "voice_runtime"
 
 [dependency-groups]
 dev = [
@@ -30,3 +45,14 @@ extend-exclude = [".uv-cache", "artifacts", "web"]
 [tool.ruff.lint]
 # Correctness, bug-prone patterns, import order, and modern syntax. Line length is left to review.
 select = ["E4", "E7", "E9", "F", "B", "I", "UP"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "voice_runtime.studio_platform.studio.auth.require"]
+
+[tool.ruff.lint.per-file-ignores]
+# Ported from nammakural-studio 58a8f0f. Clear these in a later cleanup.
+"src/voice_runtime/voice/agents/**" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
+"src/voice_runtime/voice/{factory,recorder,studio_worker}.py" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
+"src/voice_runtime/workflow/**" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
+"src/voice_runtime/studio_platform/{studio,evals}/**" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
+"scripts/studio/**" = ["UP006", "UP035", "UP045", "UP042", "E741", "B033", "B007", "UP041", "UP012"]
