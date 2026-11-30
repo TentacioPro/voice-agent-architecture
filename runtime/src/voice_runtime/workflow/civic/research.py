@@ -13,7 +13,10 @@ import unicodedata
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .vocab.lgd import LgdIndex
 
 DATA_VERSION = "2026-11-29"
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -445,8 +448,9 @@ class CivicPlugin:
 
     name = "civic_grievance_tn"
 
-    def __init__(self, router: Router | None = None) -> None:
+    def __init__(self, router: Router | None = None, lgd: LgdIndex | None = None) -> None:
         self.router = router or load_research().router
+        self.lgd = lgd  # a verified LGD pack, passed in explicitly; None reports no jurisdiction check (D046)
         self.version = f"{DATA_VERSION}+overlay-{self.router.overlay.get('version', 'none')}"
 
     def read(self, text: str) -> Reading:

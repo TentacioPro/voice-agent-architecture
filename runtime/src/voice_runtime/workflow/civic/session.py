@@ -129,7 +129,8 @@ class PlaceCandidate:
     area_type: str | None
     score: float
     source: str
-    lgd_code: str | None = None  # the research data has no LGD codes
+    lgd_code: str | None = None  # None unless a verified LGD pack is passed in (D048)
+    lgd_name: str | None = None  # the LGD official name, never a recognition alias
 
 
 @dataclass(frozen=True)
