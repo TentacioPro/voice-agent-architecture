@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-04-governance
-version: 5
-content_sha256: af59d4af3eb26a1209291099a20317da237226925f234efdf9ffae5fb04d9b3f
+version: 6
+content_sha256: 8107402a3987e53b6cda3f27be6fb67afffa47f736f4d0fc0c057cfeff95a47c
 type: layer
 title: Layer 4 — Security, observability and release
 description: Identity, data handling, traces, operator studio, the agent platform, and release gates.
@@ -67,7 +67,7 @@ The product is an agent platform. [D023](DECISIONS.md#d023--build-a-versioned-ag
 - **Operations view.** Show call health, the two pinned versions, and the reason an alert fired, with short in-app steps for replay, incident review, and rollback.
 - **Publish check.** Every publish validates approved voices, models, interruption presets, languages, tool permissions, and prompt size, and runs that agent's deterministic fixtures. A hosted latency and quality run is required when a change can affect timing or behavior, including knowledge and connector changes. Record evidence against the runtime release and agent version pair.
 - **Platform acceptance.** Create two distinct agents from configuration with different prompts, voices, and workflow permissions, and run them on the same worker deployment. Publish a change to one agent, then verify that its new calls pick it up and both agents' active calls keep their pinned settings. Also test agent rollback, rejection of unapproved tools or voices, cross-agent access denial, and rejection of a deliberately slow configuration.
-- **Ported Studio, open items.** The prototype's Studio API is in `runtime/src/voice_runtime/studio_platform/` and its UI in `runtime/studio/`. Publishing is blocked, because the publish check requires eval suites that were not ported. `scripts/studio/init_env.py` writes `runtime/.env`, the file the console and worker settings use, and replaces it with `--force`. The Studio caller token allows data publishing from any source, while the console's allows only the microphone. Importing the API creates its SQLite database at a path relative to the working directory. One tool detail string still names `runtime/knowledge/helplines.json`. Studio and the console mint LiveKit tokens separately. Unverified: the API's routes beyond five static and config routes, the evals runner, and the Studio UI in a browser ([E016](TEST-EVIDENCE.md#e016--studio-code-port-verification)).
+- **Ported Studio, open items.** The Studio API is in `runtime/src/voice_runtime/studio_platform/` and its UI in `runtime/studio/`. Roles, editors, pins, the eval gate, rollback, retention, the reviewer queue, and public rate limits are built and checked ([D054](DECISIONS.md#d054--layer-4-studio-implementation-choices), [E029](TEST-EVIDENCE.md#e029--layer-4-studio-checks)). `scripts/studio/init_env.py` writes only `.env.studio`, and caller tokens allow only the microphone and data. Open: `studio/cases.py` stays in Layer 4 for now; one tool detail string still names `runtime/knowledge/helplines.json`; Studio and the console mint LiveKit tokens separately; the reviewer queue reads the whole draft store per load. Unverified: live and hosted calls through Studio.
 
 ## Roles and publishing
 

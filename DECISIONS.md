@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 24
-content_sha256: 5fd9ce937267e1a0919de861657471e3745e415c701c57580a3ca6f0436c8355
+version: 25
+content_sha256: 4b9781f9e1fccc80e8f2ce702dd8fbd09101e8eb35815f4240ae2b38b48dde28
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -466,3 +466,22 @@ Layer 2 moves the live call path onto the Layer 3 state API through `TurnRunner`
 - **Lab-only clips.** The lab release ships placeholder emergency clips (short beeps, not speech) marked `lab-only`. A production or staging release refuses any clip not marked `reviewed`. Real clips are rendered from the approved `emergency.hold` template only with approval for Sarvam and after a Tamil review. Staging refuses them as well as production (approved).
 - **Speculative understanding (approved).** A turn the deterministic reader cannot settle waits for the LLM reading after the turn commits, about 620 ms to first audio with the lab fakes ([E026](TEST-EVIDENCE.md#e026--layer-2-phase-b-turn-runner-and-merged-worker)). Proposal: when VAD reports a pause and the STT text is stable, start the deterministic dry run and, if the goal is still open, the LLM reading on that text, bound to the current revision and a hash of the text. If the caller resumes, cancel it; a result already in flight is dropped by the same epoch check that drops superseded turns. At commit, reuse the reading only when the committed text matches the hash and the revision has not moved; otherwise discard it and read again. Speculation never writes state and never speaks: the one `apply` and all wording still happen after commit. At most one reading is in flight, it runs only on goals the LLM words, and the trace records each speculation as used, discarded, or cancelled, so the cost of wasted calls is visible. With the 500 ms endpointing delay, a 250 ms reading finishes before commit, so these turns should fall to about the settled turns' 370 ms. The Tamil turn-detector work in Phase C depends on it, because a longer Tamil endpointing delay then costs little. It is built after `main` takes this cycle, checks first and red: a reading starts on the pause before commit; a resume cancels it and nothing of it lands; a changed committed text discards it; a matching text reuses it with one reader call; and the fake-provider timing for an unsettled turn drops.
 - **The lab refuses beside another LiveKit stack.** `scripts/run-lab.ps1` refuses to start while any other LiveKit container runs on the host, as well as its own `voice-layer12` stack, and names the stack and the command that stops it (`docker compose -p <project> stop`, or `docker stop <container>`). The four-room case failed only with another LiveKit server running ([E026](TEST-EVIDENCE.md#e026--layer-2-phase-b-turn-runner-and-merged-worker)), so a run beside one cannot be told apart from a regression. The rule lives in `scripts/lab-guard.ps1` ([E027](TEST-EVIDENCE.md#e027--rebase-onto-main-and-the-lab-guard)).
+
+## D054 — Layer 4 Studio implementation choices
+
+**Implementation choice** · 2026-11-30 · The owner's ten answers on approving Layer 4 Phase A, and the choices made building them.
+
+- **Release ID.** `<package version>+<40-char git sha>`, passed at build time as `VOICE_RUNTIME_RELEASE`. A checkout without it derives the ID from git and adds `.dirty` for an uncommitted tree. Staging and production refuse a dirty or unknown build; the lab accepts it.
+- **Tokens.** Each person's operator token is printed once and only its SHA-256 is written to `.env.studio`, as `subject:role+role:hash`. Provider keys such as `SARVAM_API_KEY` and LiveKit keys are never written there; services read them from the environment or a secret store. Studio uses the configured LiveKit server and mints no keys.
+- **Roles and editors.** Four roles: Creator, Publisher, Reviewer, Operations. Anyone who authored any revision since the last published one is an editor of it and may not publish it. Studio buttons show disabled with the role they need; the API enforces the rule.
+- **Caller grants.** Caller tokens publish microphone audio and data, nothing else. The only on-screen button RPC method is `nk.control`; the worker binds it to the current revision (Layer 2).
+- **Public rate limits.** A sliding window per client address. When the tracked set is full, idle callers under their limit are evicted, least recently seen first. A caller at their limit stays refused until their window ends, and when every tracked caller is at their limit, new callers are refused. `X-Forwarded-For` is trusted only from `STUDIO_TRUSTED_PROXIES`.
+- **Eval suites and the gate.** One JSONL file per suite with a header naming its rule. Five suites are required: emergency, filing claims, grounding, consent, and correction. Every deterministic case must pass, with none skipped. An LLM-sampled suite declares its pass rate and the approving Publisher in its file, and fails when that person no longer holds the role. Cases are text only; audio, recording paths, call IDs, and encoded blobs are rejected.
+- **Pins.** A revision pins its definition hash, the release, every locale file, a declared LGD pack, and Layer 2's filing-claim and emergency-clip packs, each by path, version, and SHA-256. Staging and production need the two Layer 2 packs. A candidate pack may be pinned in the lab and staging; production requires a reviewed one.
+- **Rollback.** Operations only, with a required reason recorded in the audit log. The target is the most recently published revision other than the current one, unless Operations names one. Live calls keep their pins.
+- **Retention.** The windows are data in `studio/retention.yaml`: 30 days for redacted replay and 7 for pilot audio (D030). The other classes are proposed until the privacy review. The purge removes only replay tables, and its dry run reports what it would delete.
+- **Reviewer queue.** Drafts are read from the Layer 3 draft store and redacted before they leave the API: any 4-4-4 digit group reads as Aadhaar, and secrets are removed by value and shape. Call IDs never contain a 12-digit run. Each opened draft is audited.
+- **Studio UI.** The blueprint coverage tab is removed. A reviewer queue page and a rollback reason form are added.
+- **Open.** `studio/cases.py` stays in Layer 4 for now.
+
+[D029](#d029--studio-roles-and-separated-publishing) · [D030](#d030--retention-recording-and-replay) · [E029](TEST-EVIDENCE.md#e029--layer-4-studio-checks)

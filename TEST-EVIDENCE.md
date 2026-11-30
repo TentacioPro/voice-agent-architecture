@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 25
-content_sha256: 17ba17ef9453ce2c9bbc0ccc4900501073ff82f8a54f006b4ea72f40350bbfa9
+version: 26
+content_sha256: 351e7641193baaa26a8d879d4439b6af6340d2de96e3ae2057aef516a8360511
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -407,6 +407,18 @@ Not verified: a hosted call on Sarvam through the merged worker; real emergency 
 - **Lab guard, red first.** `tests/test_lab_guard.py` (4 cases, `layer1` marker, no Docker) feeds `docker ps` rows to `scripts/lab-guard.ps1`. Against a stub that kept today's rule: `2 failed, 2 passed`. The two failures were another project's LiveKit stack and a LiveKit container outside Compose, both allowed to start. The two passes were the existing refusal of the lab's own stack and a positive control for unrelated containers. After the change: `4 passed`. Run live with `nammakural-studio` running, `./scripts/run-lab.ps1 -Gate layer2` refused before starting anything and named `nammakural-studio-livekit-1 (livekit/livekit-server:v1.9.4)` with `docker compose -p nammakural-studio stop` and the matching `start`.
 
 Not run after the rebase: the lab gates, because the guard now refuses them while `nammakural-studio` runs, and stopping it needs the user's approval. The last lab runs are in [E026](#e026--layer-2-phase-b-turn-runner-and-merged-worker), before the rebase.
+
+## E029 — Layer 4 Studio checks
+
+**2026-11-30** · Branch `claude/layer4-phase-a-planning-8ddd02`, based on `4bf90a7`. [D054](DECISIONS.md#d054--layer-4-studio-implementation-choices)
+
+- **Red first.** The approved Phase A set gave `62 failed`. With the checks for the owner's ten answers added, `85 failed, 2 passed` of 87.
+- **Green.** `uv run --locked pytest -q -m layer4 tests/acceptance/layer4` gave `2 failed, 86 passed` with the dry-run check added in the health review. The two failures are `test_version_pins.py:95`: no `filing_claims` and no `emergency_clips` pack is pinned, because Layer 2's packs are not on this branch's base.
+- **Other gates.** `uv run --locked pytest -q -m layer3` gave `264 passed, 104 deselected`. Ruff was clean.
+- **Studio UI.** In a lab browser with two local test tokens: the coverage tab is gone; a Creator-only person sees Publish disabled with "Publishing needs the Publisher role" and the reviewer queue's role notice; a person with all four roles sees the queue's empty state.
+- **Health review.** The retention dry run returned nothing; it now counts the rows due. Accepted for now: the reviewer queue reads the whole draft store on each load, and a full rate limiter scans every tracked key for each new caller.
+
+Not verified: the rollback reason form in a browser (the lab database had no published revision), any live or hosted call, the LiveKit RPC allowlist in the worker, and the Layer 2 packs' pins until the rebase onto `main`.
 
 ## Record the next run
 
