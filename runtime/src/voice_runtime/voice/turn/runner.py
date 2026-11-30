@@ -36,6 +36,7 @@ from voice_runtime.workflow.protocol import SessionProtocol
 
 ReadingPolicy = Literal["when_unfilled", "always"]
 _CLAUSE = re.compile(r"(?<=[.!?।])\s+")
+_MAX_PENDING = 160  # characters held without a sentence end before speaking anyway
 
 
 @dataclass(frozen=True)
@@ -328,6 +329,22 @@ class TurnRunner:
         stream: AsyncIterator[str] = self.worder.stream(contract)
         spoken: list[str] = []
         avoid = {_norm(a) for a in contract.avoid}
+        pending = ""  # LLM pieces are fragments: speak whole sentences, or one TTS call per fragment sounds broken
+
+        async def speak(clause: str) -> GuardResult | None:
+            guard = self.filing_guard.check(clause, contract.language)
+            if guard.ok:
+                guard = self.grounding_guard.check(clause, contract.facts, contract.language)
+            if guard.ok and _norm(clause) in avoid:
+                guard = GuardResult(False, "repeat", clause)
+            self.trace.emit("guard", contract.turn_id, contract.revision, ok=guard.ok, reason=guard.reason,
+                            filing_claims=self.filing_guard.version)
+            if not guard.ok:
+                return guard
+            await self._say(gen, clause, "tts", epoch, basis)
+            spoken.append(clause)
+            return None
+
         try:
             first = True
             while True:
@@ -342,18 +359,16 @@ class TurnRunner:
                 if first:
                     self.trace.emit("llm_first_phrase", contract.turn_id, contract.revision)
                     first = False
-                for clause in (c for c in _CLAUSE.split(piece) if c.strip()):
-                    guard = self.filing_guard.check(clause, contract.language)
-                    if guard.ok:
-                        guard = self.grounding_guard.check(clause, contract.facts, contract.language)
-                    if guard.ok and _norm(clause) in avoid:
-                        guard = GuardResult(False, "repeat", clause)
-                    self.trace.emit("guard", contract.turn_id, contract.revision, ok=guard.ok, reason=guard.reason,
-                                    filing_claims=self.filing_guard.version)
-                    if not guard.ok:
-                        return " ".join(spoken), (guard if guard.reason != "repeat" else None), guard.reason
-                    await self._say(gen, clause, "tts", epoch, basis)
-                    spoken.append(clause)
+                parts = _CLAUSE.split(pending + piece)
+                pending = parts.pop()
+                if len(pending) > _MAX_PENDING or pending.rstrip().endswith((".", "!", "?", "।")):
+                    parts.append(pending)
+                    pending = ""
+                for clause in (c.strip() for c in parts if c.strip()):
+                    if (bad := await speak(clause)) is not None:
+                        return " ".join(spoken), (bad if bad.reason != "repeat" else None), bad.reason
+            if pending.strip() and (bad := await speak(pending.strip())) is not None:
+                return " ".join(spoken), (bad if bad.reason != "repeat" else None), bad.reason
             if not spoken:
                 return "", None, "empty"
             return " ".join(spoken), None, None
