@@ -29,16 +29,25 @@ async def tone(frequency: int, count: int) -> AsyncIterator[rtc.AudioFrame]:
         yield rtc.AudioFrame(struct.pack("<160h", *samples), RATE, 1, FRAME_SAMPLES)
 
 
-async def find_tone(stream: rtc.AudioStream, frequency: int, timeout: float = 8) -> None:
+async def find_tone(stream: rtc.AudioStream, frequency: int, timeout: float = 8, quiet_frames: int = 0) -> None:
+    """Return once ``frequency`` is present for 40 ms.
+
+    With ``quiet_frames``, the tone must first be absent for that many 10 ms frames, so the tail of
+    an earlier marker still in flight cannot count as a new one.
+    """
     phase = np.arange(FRAME_SAMPLES) * (2 * np.pi * frequency / RATE)
     wave = np.exp(1j * phase)
     streak = 0
+    quiet = 0
     async with asyncio.timeout(timeout):
         async for event in stream:
             samples = np.frombuffer(event.frame.data, dtype=np.int16)
             if samples.size != FRAME_SAMPLES:
                 raise AssertionError(f"Expected {FRAME_SAMPLES} samples, got {samples.size}")
             power = abs(np.dot(samples, wave)) / FRAME_SAMPLES
+            if quiet < quiet_frames:
+                quiet = quiet + 1 if power <= 1000 else 0
+                continue
             streak = streak + 1 if power > 1000 else 0
             if streak >= 4:
                 return
@@ -102,7 +111,8 @@ async def run_probe(
             async with aclosing(rtc.AudioStream(
                 track, sample_rate=RATE, num_channels=1, frame_size_ms=10, capacity=200,
             )) as stream:
-                found = asyncio.create_task(find_tone(stream, frequency, timeout))
+                # After the first exchange, require 200 ms of quiet so a marker tail is not a new marker.
+                found = asyncio.create_task(find_tone(stream, frequency, timeout, quiet_frames=20 if exchange > 1 else 0))
                 changed = asyncio.create_task(track_changed.wait())
                 try:
                     done, _ = await asyncio.wait({found, changed}, return_when=asyncio.FIRST_COMPLETED)

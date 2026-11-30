@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 7
-content_sha256: 21330fde937d8b568493871915be56e09441f855bfab5fdcfbafd009241f5fd2
+version: 9
+content_sha256: 772b3e4f75eb53a79f5f7caf71c5c70a563b587685242de2d30b3b6ddaf6cc45
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -37,6 +37,9 @@ sections:
   d029--studio-roles-and-separated-publishing: Four roles, publisher separation, and rollback as the only emergency lever.
   d030--retention-recording-and-replay: Recording default, pilot audio, replay window, and per-class retention.
   d031--canary-alerting-and-security-baseline: Single-axis canary, paging conditions, and launch security requirements.
+  d032--review-codebase-health-after-each-layer-stage: The codebase-health skill and the pinned Python and console linters.
+  d033--run-one-lab-at-a-time: The lab refuses to start while another session's stack is running.
+  d034--pinned-shaping-profiles-and-in-order-replies: Fixed netem profiles on the caller's media and a hard in-order reply check.
 ---
 
 # Decision log
@@ -230,3 +233,21 @@ Raw call recording is off by default. Replay uses redacted traces and transcript
 **User direction** · 2026-11-30
 
 Canary one axis at a time with an approved pilot cohort, freezing the other axis for that cohort. Page on confirmed missed emergency responses, unauthorized data exposure, and false filing confirmations, with an offline classifier and reviewer flags to find missed emergencies. Launch requires per-agent secrets, encrypted storage in India, verified zero-retention provider terms, tamper-evident audit logs, closed launch-blocking findings from the penetration test and privacy impact assessment, and a rehearsed DPDP breach runbook. [Canary and rollback](04-security-observability-and-release.md#canary-and-rollback) · [Security baseline](04-security-observability-and-release.md#security-baseline)
+
+## D032 — Review codebase health after each layer stage
+
+**User direction** · 2026-11-30
+
+Run the project's `codebase-health` skill after finishing a stage of a layer or a whole layer, and before an authorized commit. It checks layer ownership, folder structure, lint, readability, reuse, runtime cost against the agreed budgets, debuggability, and the matching deterministic gate, and it reports findings with file and line references. Lint must exit clean: ruff 0.17.5 for Python and ESLint 9.39.5 with the React hooks rules for the console, both pinned to releases at least two weeks old. PowerShell, shell, YAML, and the Playwright harness are reviewed by reading until they get a linter. [Skill](.claude/skills/codebase-health/SKILL.md) · [Lint commands](runtime/README.md#lab-setup) · [E013](TEST-EVIDENCE.md#e013--lint-gate-and-console-hooks-fix)
+
+## D033 — Run one lab at a time
+
+**Implementation choice** · 2026-11-30
+
+The lab uses one Compose project, `voice-layer12`, with fixed ports, so only one session can run it. `run-lab.ps1` now refuses to start while any `voice-layer12` container is running, and checks before its cleanup block, which runs `docker compose down` even after a failed start. Without the check, a second session's failed start tore down the first session's stack. Per-session project names would not help while the ports are fixed. The check narrows the race but is not a lock. [E014](TEST-EVIDENCE.md#e014--lab-in-use-refusal)
+
+## D034 — Pinned shaping profiles and in-order replies
+
+**Implementation choice** · 2026-11-30
+
+The impair gate shapes only the caller's media, with three pinned `netem` profiles applied in both directions. `bandwidth` is a 64 kbit/s cap with a 50-packet queue. `jitter` is 60 ms delay with 40 ms normal jitter. `burst-loss` is the Gilbert-Elliott model at 1.7% and 33%. Each reply must be decoded after the responder heard its marker and started replying. Any other order fails the case, because it means the caller heard audio from an earlier exchange. The bandwidth case stays an expected, non-strict failure until a supported minimum link bandwidth is chosen. That threshold is a product choice that remains open. [E015](TEST-EVIDENCE.md#e015--shaped-caller-media-bandwidth-jitter-and-burst-loss)

@@ -141,6 +141,8 @@ registerProcessor('marker-watch', MarkerWatch);
 
     window.callHarness = {
         now: () => context?.currentTime ?? null,
+        // Host wall-clock ms for an audio-clock time, to line up with the responder's log.
+        wallAt: time => Date.now() - (context.currentTime - time) * 1000,
         replies: () => replies.slice(),
         statuses: () => statuses.slice(),
         iceStates: () => iceStates.slice(),

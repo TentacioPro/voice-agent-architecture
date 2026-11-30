@@ -9,6 +9,9 @@ Cases:
 - ``link-drop``: an 8 s media outage during the first reply. The watchdog shows "Reconnecting audio",
   the call recovers, no stale reply audio plays, and the second exchange succeeds.
 - ``link-lost``: the outage never lifts. The watchdog ends the call with a clear retry state.
+- ``bandwidth``, ``jitter``, ``burst-loss``: one clean exchange, then five more under a pinned netem
+  profile on the caller's media in both directions (see ``infra/impair/fault.sh``). Every exchange must
+  decode in both directions, and the watchdog must not report a stall.
 """
 
 import asyncio
@@ -38,6 +41,9 @@ OUTAGE_S = 8
 # Mirrors mediaWatchdog in web/src/call-client.js: stall after 2.5 s, end the call after 20 s.
 STALL_MS, GIVE_UP_MS = 2500, 20000
 LOST_MESSAGE = "The connection was lost. Check your network and call again."
+SHAPES = ("bandwidth", "jitter", "burst-loss")
+SHAPED_EXCHANGES = 5
+SHAPED_REPLY_MS = 1000
 
 pytestmark = [
     pytest.mark.layer1,
@@ -202,6 +208,73 @@ async def check_recovered_call(page, lab_url: str, call_id: str, since: float, e
     evidence["pathsAfter"] = await page.evaluate("() => window.callHarness.paths()")
 
 
+def split_legs(evidence: dict) -> None:
+    """Split each shaped round trip into caller-to-agent and agent-to-caller legs.
+
+    The browser and the responder share the host's wall clock. Each leg includes marker detection and
+    receiver buffering at its end, as the round trip does.
+    """
+    shaped = evidence.get("shaped")
+    if not shaped:
+        return
+    heard = {r["exchange"]: r for r in evidence["responder"] if r["event"] == "received"}
+    started = {r["exchange"]: r for r in evidence["responder"] if r["event"] == "reply_started"}
+
+    def wall(event):
+        return datetime.fromisoformat(event["time"]).timestamp() * 1000
+
+    legs = []
+    for index, marker in enumerate(shaped["walls"]):
+        exchange = index + 2  # Exchange 1 ran before shaping.
+        leg = {"exchange": exchange}
+        if exchange in heard:
+            leg["callerToAgentMs"] = round(wall(heard[exchange]) - marker["markerWall"])
+        if exchange in started and "replyWall" in marker:
+            leg["agentToCallerMs"] = round(marker["replyWall"] - wall(started[exchange]))
+        legs.append(leg)
+    shaped["legs"] = legs
+
+
+def inbound_delta(before: list[dict], after: list[dict]) -> dict:
+    """Change in the caller's inbound audio counters for the one remote stream."""
+    if len(before) != 1 or len(after) != 1:
+        return {"before": before, "after": after}
+    return {key: round(after[0][key] - before[0][key], 3) for key in after[0] if key in before[0] and key != "ssrc"}
+
+
+async def shaped_exchanges(page, caller_ports: list[int], first_reply: dict, case: str, evidence: dict) -> None:
+    """Run marker exchanges under a netem profile on the caller's media, in both directions."""
+    await wait_for(page, "start => window.callHarness.replies().find(r => r.state === 'off' && r.time > start)",
+                   first_reply["time"], timeout=10)
+    before = await page.evaluate("() => window.callHarness.inbound()")
+    await fault("shape", ",".join(map(str, caller_ports)), case)
+    shaped_from = await now(page)
+    await asyncio.sleep(2.0)  # Let the jitter buffer and congestion control settle on the new path.
+    rtts, walls = [], []
+    evidence["shaped"] = {"profile": case, "markerRttMs": rtts, "walls": walls}
+    for _ in range(SHAPED_EXCHANGES):
+        start = await page.evaluate("() => window.callHarness.sendMarker(0.9)")
+        walls.append({"markerWall": await page.evaluate("t => window.callHarness.wallAt(t)", start)})
+        reply = await reply_after(page, start, timeout=10)
+        walls[-1]["replyWall"] = await page.evaluate("t => window.callHarness.wallAt(t)", reply["time"])
+        rtts.append(round((reply["time"] - start) * 1000))
+        await wait_for(page, "start => window.callHarness.replies().find(r => r.state === 'off' && r.time > start)",
+                       reply["time"], timeout=10)
+        await asyncio.sleep(0.5)
+    after = await page.evaluate("() => window.callHarness.inbound()")
+    statuses = await page.evaluate("() => window.callHarness.statuses()")
+    stalls = [s for s in statuses if s["status"] != "Connected" and (s["time"] or 0) >= shaped_from]
+    ordered = sorted(rtts)
+    evidence["shaped"].update({
+        "p50Ms": ordered[len(ordered) // 2],
+        "maxMs": ordered[-1],
+        "inbound": inbound_delta(before, after),
+        "netem": await fault("show"),
+    })
+    await fault("clear")
+    assert not stalls, f"The watchdog or SDK reported a stall under {case}: {stalls}"
+
+
 async def capture_failure(page, evidence: dict) -> None:
     with contextlib.suppress(Exception):
         evidence["failure"] = {
@@ -215,7 +288,16 @@ async def capture_failure(page, evidence: dict) -> None:
         }
 
 
-@pytest.mark.parametrize("case", ["clean", "link-drop", "link-lost"])
+BANDWIDTH_GAP = (
+    "At 64 kbit/s the agent's Opus+RED audio holds a ~1.2 s standing queue, and queue drops can fragment "
+    "replies so the caller decodes them out of order. Open finding; see artifacts/impairment/*-bandwidth.json."
+)
+
+
+@pytest.mark.parametrize("case", [
+    "clean", "link-drop", "link-lost", "jitter", "burst-loss",
+    pytest.param("bandwidth", marks=pytest.mark.xfail(strict=False, reason=BANDWIDTH_GAP)),
+])
 def test_react_call_media_link_faults(case):
     lab_url = os.environ["VOICE_LAB_URL"]
     settings = Settings(lab_url, KEY, SECRET, "local-caller-code", "local-operator-code")
@@ -235,7 +317,9 @@ def test_react_call_media_link_faults(case):
                 # Two exchanges keep the responder in the room, as a real agent stays on the call. The
                 # watchdog only arms while a remote audio track is subscribed.
                 lab_url, token, "responder", f"caller-{call_id}", 90,
-                exchanges=2, reply_frames=REPLY_MS // 10,
+                # Shaped cases keep one spare exchange so the responder is still in the room at the end.
+                exchanges=2 + SHAPED_EXCHANGES if case in SHAPES else 2,
+                reply_frames=(SHAPED_REPLY_MS if case in SHAPES else REPLY_MS) // 10,
             ))
             try:
                 await wait_for(page, "() => window.callHarness.audioElements() > 0")
@@ -252,6 +336,12 @@ def test_react_call_media_link_faults(case):
                         first, timeout=10,
                     )
                     await check_recovered_call(page, lab_url, call_id, await now(page), evidence)
+                elif case in SHAPES:
+                    await shaped_exchanges(page, caller_ports, first_reply, case, evidence)
+                    elements = await page.evaluate("() => window.callHarness.audioElements()")
+                    tracks = await room_tracks(lab_url, f"web-{call_id}")
+                    evidence["tracks"] = {"browserAudioElements": elements, "server": tracks}
+                    assert elements == 1 and tracks == {f"caller-{call_id}": 1, f"agent-{call_id}": 1}, evidence["tracks"]
                 else:
                     await asyncio.sleep(0.3)  # The fault lands about 300 ms into the 3 s reply.
                     fault_start, fault_active = await cut_media(page, caller_ports, evidence)
@@ -263,7 +353,7 @@ def test_react_call_media_link_faults(case):
                         evidence["fault"]["callEndedAfterMs"] = round((await now(page) - fault_active) * 1000)
                         await expect(page.get_by_role("alert")).to_have_text(LOST_MESSAGE)
                         await expect(page.get_by_role("button", name="Call", exact=True)).to_be_visible()
-                if case != "link-lost":
+                if case not in {"link-lost", *SHAPES}:
                     await asyncio.wait_for(responder, 20)
             except BaseException:
                 await capture_failure(page, evidence)
@@ -309,14 +399,24 @@ def test_react_call_media_link_faults(case):
             with contextlib.suppress(Exception):
                 await fault("clear")
             evidence["responder"] = [json.loads(line) for line in responder_log.getvalue().splitlines() if line.startswith("{")]
+            with contextlib.suppress(Exception):
+                split_legs(evidence)
             ARTIFACTS.mkdir(parents=True, exist_ok=True)
             (ARTIFACTS / f"{evidence['date'].replace(':', '')}-{case}.json").write_text(json.dumps(evidence, indent=2))
-            print(json.dumps({k: evidence.get(k) for k in ("case", "callId", "exchange1", "fault", "exchange2", "tracks")}))
+            print(json.dumps({k: evidence.get(k) for k in ("case", "callId", "exchange1", "fault", "exchange2", "tracks")}
+                              | {"shaped": {k: v for k, v in evidence.get("shaped", {}).items() if k not in {"netem", "walls", "inbound"}}}))
             await runner.cleanup()
 
     asyncio.run(run())
     names = [event["name"] for event in evidence["trace"]["events"]]
-    if case == "clean":
+    if case in SHAPES:
+        # Each reply must be decoded after the responder heard that exchange's marker and started
+        # replying. A negative leg means the caller paired a marker with an earlier, delayed reply.
+        legs = evidence["shaped"]["legs"]
+        assert len(legs) == SHAPED_EXCHANGES and all(
+            leg.get("callerToAgentMs", -1) > 0 and leg.get("agentToCallerMs", -1) > 0 for leg in legs
+        ), f"Replies decoded out of order under {case}: {legs}"
+    if case == "clean" or case in SHAPES:
         assert not {"room_reconnecting", "media_stalled", "media_lost"} & set(names), names
     elif case == "link-drop":
         assert {"media_stalled", "media_restored"} <= set(names) and "media_lost" not in names, names

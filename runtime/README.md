@@ -1,7 +1,7 @@
 ---
 id: voice-agent.runtime.runbook
-version: 7
-content_sha256: 2818d9f9a9db20ee625542fa37fd67ff8bd085c2b20855f797247b9eb4ac149e
+version: 9
+content_sha256: c482c67de64d80f67c53c5ee5a3a54455d7daf7f2fc50a18f6e4498a1a3c258f
 type: runbook
 title: Standalone voice runtime
 description: Commands and prerequisites for the local media lab and hosted cascade worker.
@@ -27,7 +27,7 @@ npm ci --ignore-scripts
 ./scripts/run-lab.ps1
 ```
 
-The default Windows gate runs Layer 1 only. Use `./scripts/run-lab.ps1 -Gate media` for the joint media suite.
+The default Windows gate runs Layer 1 only. Use `./scripts/run-lab.ps1 -Gate media` for the joint media suite. The lab uses fixed ports, so one session runs it at a time. The script refuses to start while a `voice-layer12` stack is running. If no other run is active, clear a stale stack with `docker compose -p voice-layer12 down`.
 
 Lint before committing. Both commands must exit clean.
 
@@ -73,7 +73,7 @@ Each pair sends the same 500 Hz tone from the browser and waits for the responde
 
 `./scripts/run-lab.ps1 -Gate impair` runs paired clean and link-drop calls from the React **Call** button against the deterministic responder in `media_probe.py`. The responder hears the 500 Hz caller marker and replies with 900 Hz. Here it completes two exchanges, and follows a replaced remote track if one appears.
 
-The gate adds `compose.impair.yaml` on top of the lab. LiveKit moves from the shared UDP port to a per-connection range (50000–50039), so each peer connection binds its own ports. A fault sidecar, `infra/impair`, shares LiveKit's network namespace and runs `fault drop <ports>`, `fault clear`, `fault ports`, and `fault show`. Signaling on 7880 is never touched.
+The gate adds `compose.impair.yaml` on top of the lab. LiveKit moves from the shared UDP port to a per-connection range (50000–50039), so each peer connection binds its own ports. A fault sidecar, `infra/impair`, shares LiveKit's network namespace and runs `fault drop <ports>`, `fault shape <ports> <profile>`, `fault clear`, `fault ports`, and `fault show`. Signaling on 7880 is never touched.
 
 - **Caller ports.** Docker Desktop rewrites the server's source port, so the browser sees a peer-reflexive port that never appears in the container. The test reads the bound ports on the server side. It takes a baseline before **Call**, waits for a connected media path, then attributes the new ports to the caller before the responder joins.
 - **The drop.** The fault drops the caller's ports in both directions, plus new UDP flows in either direction and ICE/TCP. Without the egress rule, a server-initiated ICE restart on a fresh port bypasses the outage.
@@ -81,7 +81,17 @@ The gate adds `compose.impair.yaml` on top of the lab. LiveKit moves from the sh
 
 Each case writes `artifacts/impairment/<time>-<case>.json`. The file holds the call ID, selected ICE path, marker round trips, ICE and UI state timelines, inbound RTP counters, and the exported call trace. On a failure it also holds the exception, fault rule counters, and bound ports.
 
-A third case, `link-lost`, never lifts the fault and expects the console's watchdog to end the call with the lost-connection message and the **Call** button available. The link-drop case asserts that **Reconnecting audio** appears within 5 s and that **Connected** returns after the lift. Bandwidth caps, jitter, burst loss, and forced TURN/TLS are not covered yet.
+A third case, `link-lost`, never lifts the fault and expects the console's watchdog to end the call with the lost-connection message and the **Call** button available. The link-drop case asserts that **Reconnecting audio** appears within 5 s and that **Connected** returns after the lift.
+
+Three shaped cases apply a pinned `netem` profile to the caller's media in both directions. Server-to-caller traffic is filtered by source port on `eth0`. Caller-to-server traffic is redirected through an `ifb` device by destination port. The responder's ports are untouched.
+
+| Case | `netem` settings | Models |
+|---|---|---|
+| `bandwidth` | `rate 64kbit limit 50` | A weak 2G/EDGE-class link |
+| `jitter` | `delay 60ms 40ms distribution normal` | A congested mobile link. Packets can be reordered. |
+| `burst-loss` | `loss gemodel 1.7% 33%` | About 4.9% average loss, in bursts averaging 3 packets |
+
+Each shaped case runs one clean exchange, applies the profile, and then runs five more with a 1 s reply. Every exchange must decode in both directions. The watchdog and the SDK must not report a stall, and one track per direction must remain. The evidence file records each round trip, splits it into caller-to-agent and agent-to-caller legs, and keeps the inbound loss and concealment deltas and the `netem` counters. The legs come from wall-clock timestamps the browser and responder share on the test host, and each leg includes marker detection at its receiver. From the second exchange on, the responder needs 200 ms of quiet before it counts a marker, so a marker tail still in flight is not counted as a new one. Forced TURN/TLS is not covered yet.
 
 ## Hosted worker
 

@@ -1,12 +1,12 @@
 ---
 id: voice-agent.state
-version: 11
-content_sha256: 79750b42ac5e16f356595dff2adecbdf855071368e0861df9203d04aafdc78bf
+version: 13
+content_sha256: 6fa57197fac945826514dc2ce96adac61cc3f934773223f34fb23af4c1e461d3
 type: checkpoint
 title: Current state
 description: Active scope and the first open gate for the next session.
 active_scope: Layer 1 acceptance for the Tamil Nadu civic grievance app launch
-checkpoint: All four layers are planned for the civic grievance agent platform. React calls survive a caller-only link drop in the lab. Bandwidth, jitter, burst loss, TURN/TLS, devices, the 10 s retry state, and the hosted agent are open.
+checkpoint: All four layers are planned for the civic grievance agent platform. React calls survive link drop, jitter, and burst loss in the lab. A 64 kbit/s cap and burst loss show open delay findings. TURN/TLS, devices, the 10 s retry state, and the hosted agent are open.
 read_first: where-to-resume
 sections:
   where-to-resume: Latest result, staging gates, blockers, and next action.
@@ -27,7 +27,11 @@ Planning for all four layers closed on 2026-11-30. The launch product is a versi
 
 The paired clean and link-drop run through the React Call flow and deterministic responder now passes in the local impair gate. An 8 s caller-only media outage recovers in 320–450 ms after the link returns. The old reply stays silent, one track per direction remains, and the next exchange works. The SDK alone left the caller on **Connected** over 17–45+ s of dead air, so the console now has a media watchdog. It shows **Reconnecting audio** within 3.4 s and ends a lost call with a retry message after about 20 s. See [E011](TEST-EVIDENCE.md#e011--react-call-link-drop-before-the-watchdog), [E012](TEST-EVIDENCE.md#e012--react-call-media-watchdog), and [D017](DECISIONS.md#d017--watch-for-dead-air-in-the-app).
 
-The first open gate is to expand the impair gate with bandwidth caps, jitter, and burst loss, and to shorten the watchdog's lost-call threshold so **Retry** or **End call** appears by 10 s, then run the same cases over direct WebRTC and forced TURN/TLS. The lab has no TURN server yet, so this needs one or a staging route. Keep the unexplained stale-reply burst from E011 under watch with inbound retransmission evidence. Then repeat the device and acoustic cases on physical iOS Safari and Android Chrome behind staging HTTPS, and confirm the watchdog thresholds on mobile links. Rerun the same faults with the hosted ASR, LLM, and TTS cascade to separate transport silence from provider or playback silence. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk) · [Readiness matrix](01-media-and-audio-front-end.md#app-calling-production-readiness)
+The impair gate now also shapes the caller's media with pinned bandwidth, jitter, and burst-loss profiles. Jitter and burst loss keep two-way audio in order with no stall. Two delay findings are open. At 64 kbit/s, the agent-to-caller leg holds a standing queue of about 1.2 s, and one run's queue drops broke replies apart. Under repeated burst loss, caller audio reached the Python responder about 0.9 s late on later exchanges. See [E015](TEST-EVIDENCE.md#e015--shaped-caller-media-bandwidth-jitter-and-burst-loss) and [D034](DECISIONS.md#d034--pinned-shaping-profiles-and-in-order-replies).
+
+The first open gate is to shorten the watchdog's lost-call threshold so **Retry** or **End call** appears by 10 s, then run the same cases over direct WebRTC and forced TURN/TLS. Alongside it, choose a supported minimum link bandwidth, and test whether dropping RED or capping the Opus bitrate removes the 64 kbit/s queue. Collect receiver jitter-buffer statistics from the Python RTC SDK to confirm or rule out the burst-loss delay, which would add directly to agent turn latency. The lab has no TURN server yet, so this needs one or a staging route. Keep the unexplained stale-reply burst from E011 under watch with inbound retransmission evidence. Then repeat the device and acoustic cases on physical iOS Safari and Android Chrome behind staging HTTPS, and confirm the watchdog thresholds on mobile links. Rerun the same faults with the hosted ASR, LLM, and TTS cascade to separate transport silence from provider or playback silence. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk) · [Readiness matrix](01-media-and-audio-front-end.md#app-calling-production-readiness)
+
+Repository tooling: run the `codebase-health` skill after each layer stage and before a commit. Ruff and ESLint must exit clean, and the lab runs for one session at a time. See [D032](DECISIONS.md#d032--review-codebase-health-after-each-layer-stage), [D033](DECISIONS.md#d033--run-one-lab-at-a-time), [E013](TEST-EVIDENCE.md#e013--lint-gate-and-console-hooks-fix), and [E014](TEST-EVIDENCE.md#e014--lab-in-use-refusal). The console's Vite 7.3.6 dev-server advisory is open, with 7.3.8 as the fix.
 
 The notebook checkpoint now includes the portable project-notebook skill. Resume from this file's YAML header and keep using the voice-agent notebook's existing version checker. See [D012](DECISIONS.md#d012--use-the-installed-skill-with-the-existing-notebook) and [E005](TEST-EVIDENCE.md#e005--notebook-tooling-verification).
 
@@ -37,7 +41,7 @@ The notebook checkpoint now includes the portable project-notebook skill. Resume
 | Cloud media smoke test | Passed through the India realtime endpoint from a single test host. Both SDK receivers decoded their expected markers. See [E007](TEST-EVIDENCE.md#e007--india-livekit-cloud-smoke-test). |
 | Cloud SIP loopback | Passed through the India SIP endpoint with an authenticated test trunk. Verified two-way RTP, DTMF, and far-leg hang-up. See [E008](TEST-EVIDENCE.md#e008--india-livekit-cloud-sip-loopback). |
 | India browser direct and TURN/TLS | Passed on one Windows host with no failures across 20 pairs. Marker round-trip p95 was 310 ms direct and 350 ms relayed. See [E009](TEST-EVIDENCE.md#e009--india-browser-direct-and-turntls-comparison). |
-| Network and device acceptance | Started. The local impair gate passes a caller-only link drop and a lost link from the React Call button, with the dead-air watchdog. See [E012](TEST-EVIDENCE.md#e012--react-call-media-watchdog). Bandwidth caps, jitter, burst loss, forced TURN/TLS, Wi-Fi-to-mobile handoff, full rejoin, and physical microphone and speakerphone behavior are pending. |
+| Network and device acceptance | Started. The local impair gate passes a caller-only link drop, a lost link, jitter, and burst loss from the React Call button, with the dead-air watchdog. A 64 kbit/s cap is an expected failure while its standing queue is open. See [E012](TEST-EVIDENCE.md#e012--react-call-media-watchdog) and [E015](TEST-EVIDENCE.md#e015--shaped-caller-media-bandwidth-jitter-and-burst-loss). Forced TURN/TLS, Wi-Fi-to-mobile handoff, full rejoin, and physical microphone and speakerphone behavior are pending. |
 | Phone release acceptance | Provider/PSTN call testing is paused. Carrier qualification belongs to the later phone release. See [D015](DECISIONS.md#d015--pause-provider-call-testing). |
 | Capacity and operations | Pending. The provisional load gate is 50 sustained calls for 30 minutes and a 100-call burst, with 100 and 200 connected participants budgeted. See [D018](DECISIONS.md#d018--layer-1-launch-exit-criteria). Test queue bounds, production room access, durable traces, alerts, draining, and rollback. |
 | End-to-end app call | Manual browser audio, controls, trace export, and hang-up passed. Hosted turn-taking, interruption, ASR/LLM/TTS failure handling, the civic grievance workflow, and the 500 ms and 900 ms p95 caller-side gates are open. See [E010](TEST-EVIDENCE.md#e010--react-call-console-and-manual-audio). |
@@ -51,6 +55,7 @@ Launch planning settled the workflow ([D025](DECISIONS.md#d025--tamil-nadu-civic
 Still open:
 
 - A traffic forecast to replace the provisional 50-call capacity.
+- The minimum supported link bandwidth. The impair gate's 64 kbit/s case fails delay budgets with the current audio settings ([E015](TEST-EVIDENCE.md#e015--shaped-caller-media-bandwidth-jitter-and-burst-loss)).
 - The qualified ASR, LLM, and TTS routes. Deepgram, OpenAI, and Cartesia remain candidates.
 - The embedding choice, local or Mumbai-hosted.
 - Privacy review outcomes for the notice, the eligibility check, provider handling, the 30-day replay window, and the 7-day pilot audio limit.

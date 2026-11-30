@@ -1,7 +1,7 @@
 ---
 id: voice-agent.discussion
-version: 5
-content_sha256: 1bf500345835f033ffae108d509ecac12dc21cf3bf499e23743f100469c343c2
+version: 6
+content_sha256: b8f12d933040cef5eba1fae1ded6757db924fee10bbcae249859d134e81f107a
 type: discussion-notes
 title: Discussion notes
 description: Subject index of brainstormed designs, use cases, and examples.
@@ -39,6 +39,9 @@ This is a topic index of the conversation. Use the layer documents for detailed 
 
 - Signaling can stay up while media dies. The LiveKit client then waits for ICE to fail before reconnecting, which can leave a caller on dead air under a **Connected** label for half a minute. The console now watches inbound transport bytes and says so within a few seconds. An open question is whether the stall threshold false-triggers on weak mobile links, and whether the app should also hasten SDK recovery. [D017](DECISIONS.md#d017--watch-for-dead-air-in-the-app)
 - One lab outage replayed a short burst of a reply that had finished before the link returned. If retransmitted packets can play after a gap, the Layer 2 playback gate must also be able to discard stale agent audio after reconnect, not only on barge-in. [E011](TEST-EVIDENCE.md#e011--react-call-link-drop-before-the-watchdog)
+
+- On a 64 kbit/s link, the agent's speech audio with RED nearly fills the link and nothing adapts its bitrate, so a standing queue adds about a second to every reply. Options to test include dropping RED or lowering the Opus bitrate when the client measures a weak link, and refusing or warning below a supported minimum. [E015](TEST-EVIDENCE.md#e015--shaped-caller-media-bandwidth-jitter-and-burst-loss)
+- Under repeated burst loss, caller audio reached the Python RTC receiver about 0.9 s late, while the browser's receive leg stayed fast. If the agent's own receiver buffers this way, the agent hears the caller late, and turn latency grows without any visible network problem. Confirm it with receiver statistics before tuning anything. [E015](TEST-EVIDENCE.md#e015--shaped-caller-media-bandwidth-jitter-and-burst-loss)
 
 ## Recognition, vocabulary and normalization
 

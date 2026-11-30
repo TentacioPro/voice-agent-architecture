@@ -1,7 +1,7 @@
 ---
 id: voice-agent.notebook
-version: 11
-content_sha256: e73a81f3504c5cd3657788d48d607ea6b9cdb872c2e0b98948a43d11c7a7b57d
+version: 12
+content_sha256: 19c3fa267684b10fcb853ef38c4e34561db10f97cee153a274ce017e6af529fe
 type: index
 title: Voice agent project notebook
 description: Entry point for resuming and updating the fixed project notebook.
@@ -32,6 +32,7 @@ Start with [Current state](STATE.md). The active work is **Layer 1 acceptance fo
 | [Layer 2 — Call runtime and voice engines](02-call-runtime-and-voice-engines.md) | Turn-taking, both voice engines, controlled speech, and the call test design. |
 | [Layer 3 — Shared context, workflow and actions](03-shared-context-workflow-and-actions.md) | Typed context, memory, validation, tools, and durable actions. |
 | [Layer 4 — Security, observability and release](04-security-observability-and-release.md) | Identity, privacy, tracing, operator studio, evals, and release management. |
+| [Codebase health skill](.claude/skills/codebase-health/SKILL.md) | The review to run after each layer stage or before a commit: ownership, structure, lint, budgets, and verification. |
 
 ## Read only the context you need
 
