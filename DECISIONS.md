@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 26
-content_sha256: ad3b648a2f99dce681e0e2d9cb02f82d67460cabffe3e04ba037d0f4b671c24f
+version: 27
+content_sha256: e28b2b6d2d90e176a651c3e89253198eaa1234ba0e8483726f439e11b7e6f9b8
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -63,7 +63,7 @@ sections:
 
 # Decision log
 
-[Notebook home](README.md) · [Current state](STATE.md) · [Discussion notes](DISCUSSION.md)
+[Notebook home](NOTEBOOK.md) · [Current state](STATE.md) · [Discussion notes](DISCUSSION.md)
 
 Append new entries with a date. Keep prior entries when a later decision changes direction and cite the entry being revised.
 
@@ -121,25 +121,25 @@ The standalone worker uses Deepgram STT, an OpenAI hosted text LLM, Cartesia TTS
 
 **User direction** · 2026-11-30
 
-“Update md file system” means reconcile the existing notebook with the current conversation and update the files that own the new information. Keep the same files across sessions. Follow the [update workflow](README.md#update-md-file-system).
+“Update md file system” means reconcile the existing notebook with the current conversation and update the files that own the new information. Keep the same files across sessions. Follow the [update workflow](NOTEBOOK.md#update-md-file-system).
 
 ## D010 — Read YAML headers before document bodies
 
 **User direction** · 2026-11-30
 
-Keep an OKF-style YAML header in each existing Markdown file. Start with the headers and use the section anchors to retrieve the context needed for the current request. Preserve the fixed notebook from D009. [Selective reading workflow](README.md#read-only-the-context-you-need)
+Keep an OKF-style YAML header in each existing Markdown file. Start with the headers and use the section anchors to retrieve the context needed for the current request. Preserve the fixed notebook from D009. [Selective reading workflow](NOTEBOOK.md#read-only-the-context-you-need)
 
 ## D011 — Give every document a stable ID and revision
 
 **User direction** · 2026-11-30
 
-Give existing and future notebook Markdown files stable IDs and versions. Use a SHA-256 fingerprint to detect edits and a repeatable check to keep revisions consistent. [Document versioning workflow](README.md#document-identity-and-versioning)
+Give existing and future notebook Markdown files stable IDs and versions. Use a SHA-256 fingerprint to detect edits and a repeatable check to keep revisions consistent. [Document versioning workflow](NOTEBOOK.md#document-identity-and-versioning)
 
 ## D012 — Use the installed skill with the existing notebook
 
 **Implementation choice** · 2026-11-30
 
-The portable `$project-notebook` skill was created and installed for greenfield setup and scoped brownfield backfill. In this project it follows the fixed notebook layout, header-first retrieval, and local version checker. The [voice-agent workflow](README.md#update-md-file-system) remains the entry point for saving state.
+The portable `$project-notebook` skill was created and installed for greenfield setup and scoped brownfield backfill. In this project it follows the fixed notebook layout, header-first retrieval, and local version checker. The [voice-agent workflow](NOTEBOOK.md#update-md-file-system) remains the entry point for saving state.
 
 ## D013 — India first with US expansion
 

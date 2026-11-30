@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-01-media
-version: 11
-content_sha256: 5fdb056723371b660f2ad35c46e6859907325655b1145d329eac0fdfbd4fd901
+version: 12
+content_sha256: c60b416792e6cc23f4eb5dbc753881817776c6980ff2d5ce46a331fef9ae6518
 type: layer
 title: Layer 1 — Media and audio front end
 description: Browser and SIP transport, audio frames, track lifecycle, and media acceptance.
@@ -20,7 +20,7 @@ sections:
 
 # Layer 1 — Media and audio front end
 
-[Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 2](02-call-runtime-and-voice-engines.md)
+[Notebook home](NOTEBOOK.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 2](02-call-runtime-and-voice-engines.md)
 
 **Status** — Ready for controlled staging. Layer 1 production acceptance is open, and its plan is closed: the [launch exit criteria](#launch-exit-criteria) set the targets the open gates must meet. The React manual call, local media regressions, single-host India direct and TURN/TLS checks, and the local caller-only link-drop gate passed. The first release uses browser and mobile WebRTC. Carrier acceptance belongs to the later phone release.
 

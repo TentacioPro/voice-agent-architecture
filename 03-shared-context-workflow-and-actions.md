@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-03-context
-version: 14
-content_sha256: 0fff9e1d18f818bc3132a0c901f901729a1b1f1232bb2b2e747d52fed9e9bf34
+version: 15
+content_sha256: e2970ccfe0f355a9ac7b4be72b5c3f60bda4f9d0c6f087063e74dd8fbc8e56ff
 type: layer
 title: Layer 3 — Shared context, workflow and actions
 description: Typed speech evidence, conversation memory, workflow policy, durable actions, and the civic grievance launch workflow.
@@ -22,7 +22,7 @@ sections:
 
 # Layer 3 — Shared context, workflow and actions
 
-[Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 2](02-call-runtime-and-voice-engines.md) · [Layer 4](04-security-observability-and-release.md)
+[Notebook home](NOTEBOOK.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 2](02-call-runtime-and-voice-engines.md) · [Layer 4](04-security-observability-and-release.md)
 
 **Status:** Built, with its deterministic checks green on branch `layer3-workflow`, 2026-11-30. The [Layer 3 state API](#layer-3-state-api) owns consent, typed fields, the draft revision, confirmations, routing from the imported research data, the emergency verdict, and Aadhaar redaction. Drafts sit in SQLite behind a store interface, and the ported orchestrator delegates to the API. Still open: uploads and document extraction, retrieval, location conflicts from photo GPS, the durable tool ledger, Postgres, and the post-call outbox's dependency on Layer 4. [D041](DECISIONS.md#d041--the-layer-3-state-api-and-the-rules-it-owns) · [E020](TEST-EVIDENCE.md#e020--layer-3-checks-green)
 

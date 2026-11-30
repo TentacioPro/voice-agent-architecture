@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 27
-content_sha256: 56b5e376b6e7cea060ec183d875ab374ac7eba48d98289d457baecd106e48bfb
+version: 28
+content_sha256: 55ae3fe52bc85dd6c4308b49796069bf0f0dc60b4f04bc20f6006227386177f1
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -39,7 +39,7 @@ sections:
 
 # Test evidence
 
-[Notebook home](README.md) · [Current state](STATE.md) · [Runtime commands](runtime/README.md)
+[Notebook home](NOTEBOOK.md) · [Current state](STATE.md) · [Runtime commands](runtime/README.md)
 
 Each entry records the command or procedure, environment, observed output, and limits. An old run supports the build and path it exercised. Append fresh results after relevant changes.
 

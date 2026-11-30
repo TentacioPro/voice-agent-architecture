@@ -1,7 +1,7 @@
 ---
 id: voice-agent.state
-version: 28
-content_sha256: 7ad728c94d8918d048740a89e1133f5e8fd91cf58b4a0518ca5448f577b6140e
+version: 29
+content_sha256: 30c2577993920b05a6add793d99d1d5c4b4a7b4de9b7e06dcf2278aa24224f0b
 type: checkpoint
 title: Current state
 description: Active scope and the first open gate for the next session.
@@ -18,7 +18,7 @@ sections:
 
 # Current state
 
-[Notebook home](README.md) · [Decisions](DECISIONS.md) · [Test evidence](TEST-EVIDENCE.md)
+[Notebook home](NOTEBOOK.md) · [Decisions](DECISIONS.md) · [Test evidence](TEST-EVIDENCE.md)
 
 **Last updated** — 2026-11-30. **Active scope** — The Layer 3 cycle for the civic grievance workflow, alongside the open Layer 1 gates.
 
@@ -92,4 +92,4 @@ Levels are defined in [D040](DECISIONS.md#d040--layer-order-cycle-and-completion
 - Use real audio and receiver-side assertions. State which path ran and what remains open. The 500 ms p95 whole-agent target is distinct from any local playback sample and from media-only production budgets.
 - The product is an agent platform. Each call pins a published agent version and a runtime release, and the runtime enforces the same deadlines and safety rules for every configuration.
 - Emergency guidance never depends on retrieval, the LLM, live TTS, or a network request.
-- Keep one Markdown document per layer. For the user's update command, follow [Update md file system](README.md#update-md-file-system) and apply the session's new material to the existing notebook.
+- Keep one Markdown document per layer. For the user's update command, follow [Update md file system](NOTEBOOK.md#update-md-file-system) and apply the session's new material to the existing notebook.

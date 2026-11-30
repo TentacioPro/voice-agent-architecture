@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-02-runtime
-version: 8
-content_sha256: d41a88685c2f90270f80cf28cec5b5dbd25c4b5e0ad4ea5e76cdc25f98f2db21
+version: 9
+content_sha256: b929d2ff97ff541b274e412a782519e016492f1398249a5f8e571198e8a0dc47
 type: layer
 title: Layer 2 — Call runtime and voice engines
 description: Streaming cascade, speech-native challenger, turn-taking, and controlled playback.
@@ -24,7 +24,7 @@ sections:
 
 # Layer 2 — Call runtime and voice engines
 
-[Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 1](01-media-and-audio-front-end.md) · [Layer 3](03-shared-context-workflow-and-actions.md)
+[Notebook home](NOTEBOOK.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 1](01-media-and-audio-front-end.md) · [Layer 3](03-shared-context-workflow-and-actions.md)
 
 **Status** — Standalone hosted-cascade worker and executable local media regressions. The launch decisions below are planned, not implemented. Hosted-provider calls, controlled workflow integration, the filing guard, and pinned agent configuration still require implementation and acceptance. The speech-native challenger is post-launch.
 

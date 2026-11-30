@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-04-governance
-version: 5
-content_sha256: af59d4af3eb26a1209291099a20317da237226925f234efdf9ffae5fb04d9b3f
+version: 6
+content_sha256: 044af2798a1fe9f8564f9f98b093094247c19db0ca7a6e45a89b17c313c20ea9
 type: layer
 title: Layer 4 — Security, observability and release
 description: Identity, data handling, traces, operator studio, the agent platform, and release gates.
@@ -21,7 +21,7 @@ sections:
 
 # Layer 4 — Security, observability and release
 
-[Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 3](03-shared-context-workflow-and-actions.md)
+[Notebook home](NOTEBOOK.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 3](03-shared-context-workflow-and-actions.md)
 
 **Status** — The staging React console has role-scoped manual controls, live media diagnostics, and call trace export. The agent platform, Studio, roles, retention, alerting, canary, and security baseline were planned on 2026-11-30. Production identity, durable telemetry, alerting, Studio, and release operations remain open implementation work. The [studio port](DECISIONS.md#d035--reuse-the-nammakural-studio-code) added the prototype's Studio API and UI, unverified.
 

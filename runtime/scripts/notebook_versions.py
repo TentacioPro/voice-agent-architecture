@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SKIP_DIRECTORIES = {"artifacts", "node_modules", "__pycache__"}
 # Versioned data (for example a vocabulary pack's CHANGES.md) lives under assets/data and is not a notebook page.
 SKIP_PATH_TAILS = {("assets", "data")}
+# The repository's front page for visitors is not a notebook page; the notebook index is NOTEBOOK.md.
+SKIP_ROOT_FILES = {"README.md"}
 HEADER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 ID = re.compile(r"voice-agent(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -95,6 +97,8 @@ def run(root: Path, update: bool) -> tuple[int, int]:
         for filename in sorted(files):
             path = Path(folder, filename)
             if path.suffix.lower() != ".md" or path.is_symlink():
+                continue
+            if Path(folder) == root and filename in SKIP_ROOT_FILES:
                 continue
             try:
                 doc_id, revision, text = inspect_document(path.read_text(encoding="utf-8"), update)

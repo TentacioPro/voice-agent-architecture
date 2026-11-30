@@ -1,7 +1,7 @@
 ---
 id: voice-agent.discussion
-version: 8
-content_sha256: 8e34863a502e870efc91b16818054afd6a1429b83c77fbe75ddd8a86fc202a25
+version: 9
+content_sha256: 4cc3af268f7876be90186a622043abdeedc810737ede23b26c14d433cac29d3e
 type: discussion-notes
 title: Discussion notes
 description: Subject index of brainstormed designs, use cases, and examples.
@@ -16,7 +16,7 @@ sections:
 
 # Discussion notes
 
-[Notebook home](README.md) · [Current state](STATE.md) · [Decision log](DECISIONS.md)
+[Notebook home](NOTEBOOK.md) · [Current state](STATE.md) · [Decision log](DECISIONS.md)
 
 This is a topic index of the conversation. Use the layer documents for detailed design and the test evidence for verified results.
 
