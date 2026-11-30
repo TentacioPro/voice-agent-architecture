@@ -31,6 +31,8 @@ _TA_FOLD = str.maketrans({"ள": "ல", "ழ": "ல", "ண": "ன", "ற": "ர"
 PLACE_KINDS = frozenset({"village", "village_panchayat", "town_panchayat", "municipality", "corporation",
                          "urban_local_body"})
 BODY_KINDS = frozenset({"village_panchayat", "town_panchayat", "municipality", "corporation", "urban_local_body"})
+# Every tier of local body, for the alias guard only: unions and district panchayats are never places.
+LOCAL_BODY_KINDS = BODY_KINDS | {"panchayat_union", "district_panchayat"}
 MIN_LATIN_KEY = 4  # shorter romanized words ("la", "ku") are never place names on their own
 MAX_WORDS = 4
 
@@ -88,6 +90,7 @@ class LgdIndex:
         self.pack = pack
         self._by_id = {e["id"]: e for e in pack.entries}
         self._bodies = {e["lgd_code"]: e for e in pack.entries if e["kind"] in BODY_KINDS}
+        self._any = {e["lgd_code"]: e for e in pack.entries if e["kind"] in LOCAL_BODY_KINDS}
         self._keys: dict[str, set[str]] = defaultdict(set)
         for e in pack.entries:
             if e["kind"] not in PLACE_KINDS:
@@ -97,6 +100,20 @@ class LgdIndex:
             for r in e["names"].get("recognition", []):
                 self._keys[name_key(r["form"])].add(e["id"])
         self._keys.pop("", None)
+        # A union or district panchayat named after a town stands for that town's urban body (D049).
+        town = {(e["parent"].get("district"), name_key(n["text"])): e["lgd_code"]
+                for e in pack.entries if e["id"].startswith("lgd:ulb:") for n in e["names"]["official"]}
+        self._body_keys: dict[str, set[str]] = defaultdict(set)
+        for e in self._any.values():
+            names = [n["text"] for n in e["names"]["official"]] + [r["form"] for r in e["names"].get("recognition", [])]
+            stands_for = e["lgd_code"]
+            if e["kind"] in ("panchayat_union", "district_panchayat"):
+                en = [name_key(n) for n in official_names(e, "en")]
+                stands_for = next((town[(e["parent"].get("district"), k)] for k in en
+                                   if (e["parent"].get("district"), k) in town), stands_for)
+            for k in {name_key(n) for n in names}:
+                self._body_keys[k].add(stands_for)
+        self._body_keys.pop("", None)
         self.joins: Mapping[str, Mapping[str, Any]] = (pack.extras.get("joins.json") or {}).get("joined", {})
         self.union_mismatch: Mapping[str, Any] = (pack.manifest.get("crosscheck") or {}).get("village_union_mismatch", {})
 
@@ -118,6 +135,21 @@ class LgdIndex:
         """The LGD body joined to a research-data local body, exactly or by a reviewer; else None."""
         j = self.joins.get(research_local_body or "")
         return self.body(j["lgd_code"]) if j else None
+
+    def bodies_named(self, name: str) -> dict[str, Body]:
+        """The LGD local bodies, of any tier, whose official name or recognition alias is this whole name.
+
+        A union or district panchayat named after a town in its district is reported as that town's
+        urban body, since a caller saying the town means the urban body (D049).
+        """
+        codes = self._body_keys.get(name_key(name), set())
+        return {c: self._tier_body(c) for c in sorted(codes)}
+
+    def _tier_body(self, code: str) -> Body:
+        e = self._any.get(code) or self._bodies[code]
+        en = official_names(e, "en")
+        return Body(code, e["kind"], en[0] if en else official_names(e)[0], e["parent"].get("district"),
+                    e["parent"].get("parent_lgd"))
 
     def collisions(self) -> dict[str, list[str]]:
         """Name keys that land on two or more different places (as `mentions` counts them), with their IDs."""

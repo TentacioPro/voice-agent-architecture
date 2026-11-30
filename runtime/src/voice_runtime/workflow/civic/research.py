@@ -102,12 +102,15 @@ class Place:
     lgd_village: str | None = None  # the LGD village, for the block cross-check
     lgd_options: tuple[LgdOption, ...] = ()  # set when the name fits several places
     lgd_disambiguate_by: str | None = None  # "district", then "panchayat"
+    lgd_conflicts: tuple[LgdOption, ...] = ()  # other LGD local bodies the spoken alias names (the guard)
 
     def __post_init__(self) -> None:
-        if self.lgd_options and not isinstance(self.lgd_options[0], LgdOption):  # loaded from a stored draft
-            object.__setattr__(self, "lgd_options", tuple(LgdOption(**o) for o in self.lgd_options))
-        elif isinstance(self.lgd_options, list):
-            object.__setattr__(self, "lgd_options", tuple(self.lgd_options))
+        for name in ("lgd_options", "lgd_conflicts"):
+            value = getattr(self, name)
+            if value and not isinstance(value[0], LgdOption):  # loaded from a stored draft
+                object.__setattr__(self, name, tuple(LgdOption(**o) for o in value))
+            elif isinstance(value, list):
+                object.__setattr__(self, name, tuple(value))
 
     @property
     def level(self) -> str | None:
@@ -156,6 +159,8 @@ class Reading:
     location_precise: bool
     generic_landmark: bool
     road_class: str
+    place_phrase: str | None = None  # the words that named the place
+    place_from_alias: bool = False  # named by a district-file alias, not the local body's own name
 
 
 def _is_tamil(s: str) -> bool:
@@ -197,6 +202,7 @@ class Router:
     districts: list[dict[str, Any]]
     overlay: dict[str, Any]
     corrections_version: str = "none"  # the reviewed corrections applied to the rows, if any
+    alias_corrections: list[dict[str, Any]] = field(default_factory=list)  # district-file aliases moved to a body
     _gazetteer: list[tuple[list[str], Place, int]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -214,14 +220,24 @@ class Router:
                 continue
             area = "corporation" if rs[0]["level"] == "corporation" else "municipality"
             by_name[name] = Place(rs[0]["district"], dept, area, 0.97, f"channels.json:{rs[0]['id']}")
+        by_body = {p.local_body: p for p in by_name.values()}
         for name, p in by_name.items():
             self._gazetteer.append((tokens(name), p, 0))
+        moved = {(c["district"], c["alias"]): c for c in self.alias_corrections}
         for d in self.districts:
             primary = self._primary_local_body(d["name"])
             aliases = [a for a in d.get("aliases", []) if not a.lower().startswith("ward ")]
             city = _city_level(aliases)
             for alias in [d["name"], *aliases]:
+                fix = moved.pop((d["name"], alias), None)
+                if fix is not None:  # a reviewed correction: the alias names this body itself
+                    if primary.local_body != fix["from"] or fix["to"] not in by_body:
+                        raise ValueError(f"alias correction for {alias!r} no longer fits the district file")
+                    self._gazetteer.append((tokens(alias), by_body[fix["to"]], 0))
+                    continue
                 self._gazetteer.append((tokens(alias), primary, 1 if alias == d["name"] or alias in city else 2))
+        if moved:
+            raise ValueError(f"alias corrections name aliases the district file does not have: {sorted(moved)}")
         self._gazetteer.sort(key=lambda g: -len(g[0]))
 
     def _primary_local_body(self, district: str) -> Place:
@@ -246,8 +262,8 @@ class Router:
         place_toks = tokens(cleaned)
         mentions = self._mentions(place_toks)
         place = None
-        if mentions:
-            best = min(mentions, key=lambda m: (m.rank, m.start))
+        best = min(mentions, key=lambda m: (m.rank, m.start)) if mentions else None
+        if best is not None:
             place = self._qualify(best, place_toks)
         landmark_toks = [tokens(p) for p in self.overlay["generic_landmarks"]]
         generic_landmark = any(find_phrase(p, toks) is not None for p in landmark_toks)
@@ -264,6 +280,8 @@ class Router:
             location_precise=precise,
             generic_landmark=generic_landmark,
             road_class=self._road_class(toks),
+            place_phrase=" ".join(place_toks[best.start : best.end]) if best else None,
+            place_from_alias=best is not None and best.rank > 0,
         )
 
     @staticmethod
@@ -487,6 +505,7 @@ def load_research() -> ResearchData:
         districts=_json(ASSETS / "data/geo/tn_38_districts.json")["districts"],
         overlay=_json(OVERLAY),
         corrections_version=corrections["version"],
+        alias_corrections=corrections.get("alias_corrections", []),
     )
     return ResearchData(ir["intents"], ch, ir["channel_contracts"], by_id, _json(DATA_DIR / "MANIFEST.json"), router)
 
@@ -530,7 +549,10 @@ class CivicPlugin:
         mentions = self.lgd.mentions(text, self._stop)
         if r.place is not None:  # the research gazetteer resolved the place; LGD adds its code
             cands = tuple(dict.fromkeys(self._lgd_enrich(p, mentions) for p in r.place_candidates))
-            return replace(r, place=self._lgd_enrich(r.place, mentions), place_candidates=cands)
+            place = self._lgd_enrich(r.place, mentions)
+            if r.place_from_alias and r.place_phrase:
+                place = self._alias_guard(place, r.place_phrase)
+            return replace(r, place=place, place_candidates=cands)
         if not mentions:
             return r
         places = mentions[0]
@@ -544,6 +566,16 @@ class CivicPlugin:
         p = Place(districts.pop() if len(districts) == 1 else None, None, None, 0.5, f"{self.lgd.ref}:ambiguous",
                   lgd_name=places[0].name, lgd_options=options, lgd_disambiguate_by=by)
         return replace(r, place=p, place_candidates=(p,))
+
+    def _alias_guard(self, place: Place, phrase: str) -> Place:
+        """A district-file alias that names other LGD local bodies, and not the mapped one, is a conflict."""
+        assert self.lgd is not None
+        if place.lgd_body is None or place.area_type in ("village_panchayat", "town_panchayat"):
+            return place
+        named = self.lgd.bodies_named(phrase)
+        if not named or place.lgd_body in named:
+            return place
+        return replace(place, lgd_conflicts=tuple(LgdOption(b.lgd_code, b.name, b.district) for b in named.values()))
 
     def _lgd_place(self, m: Any) -> Place:
         assert self.lgd is not None
@@ -583,6 +615,11 @@ class CivicPlugin:
             return res
         res = replace(res, lgd_code=body.lgd_code,
                       lgd_parent_code=body.parent_lgd if body.kind == "village_panchayat" else None)
+        if place.lgd_conflicts:
+            names = ", ".join(f"{o.name} ({o.lgd_code})" for o in place.lgd_conflicts)
+            return _to_review(replace(res, jurisdiction_check="mismatch", jurisdiction_flags=("name_names_other_body",),
+                                      jurisdiction_options=place.lgd_conflicts),
+                              f"the spoken name also names {names}, not {body.name} ({body.lgd_code})")
         if body.district is None:
             return _to_review(replace(res, jurisdiction_check="not_available"),
                               "the LGD body has no district in the coverage report (a recorded gap)")

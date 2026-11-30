@@ -1,6 +1,6 @@
 {
- "about": "Reviewed corrections to the imported research rows (D039). Each names the field, the stale and corrected values, its source, and the reviewer. A correction whose 'from' no longer matches the row fails the load.",
- "version": "2026-11-30",
+ "about": "Reviewed corrections to the imported research data (D039). Row corrections name the field, the stale and corrected values, their source, and the reviewer; alias corrections move a district-file alias from the body it wrongly gave to the right one. A correction whose 'from' no longer matches the data fails the load.",
+ "version": "2026-11-30.1",
  "corrections": [
   {
    "department": "Sirkali Municipality (Grade II)",
@@ -15,6 +15,24 @@
      "urban_local_bodies",
      "ulb_ward_coverage"
     ],
+    "url": "https://lgdirectory.gov.in/downloadDirectory.do",
+    "retrieved_on": "2026-11-30"
+   },
+   "reviewer": "Abishek M",
+   "reviewed_on": "2026-11-30"
+  }
+ ],
+ "alias_corrections": [
+  {
+   "district": "Krishnagiri",
+   "alias": "ஓசூர்",
+   "from": "Krishnagiri Municipality (Grade I)",
+   "to": "Hosur City Municipal Corporation",
+   "source": {
+    "name": "LGD",
+    "pack": "lgd_tn@2026-11-30.2",
+    "lgd_code": "252399",
+    "note": "ஓசூர் is LGD's official Tamil name for Hosur (panchayat union 6511, sub-district 5890); Hosur's urban body is Hosur City Municipal Corporation, LGD 252399, joined to the research body",
     "url": "https://lgdirectory.gov.in/downloadDirectory.do",
     "retrieved_on": "2026-11-30"
    },
