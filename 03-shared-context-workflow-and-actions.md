@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-03-context
-version: 12
-content_sha256: 9f6c4199f8e73e3a3b9c0a5d24d166a3da4d1cfc774af8cae36ebb627a5044a6
+version: 14
+content_sha256: 0fff9e1d18f818bc3132a0c901f901729a1b1f1232bb2b2e747d52fed9e9bf34
 type: layer
 title: Layer 3 — Shared context, workflow and actions
 description: Typed speech evidence, conversation memory, workflow policy, durable actions, and the civic grievance launch workflow.
@@ -98,8 +98,8 @@ Under [D048](DECISIONS.md#d048--open-dataset-vocabulary-pipeline). LGD is built 
 |---|---|---|
 | LGD (Local Government Directory) | Official codes for districts, local bodies, and villages, and their names. This fills `lgd_code` and lets routing report a real jurisdiction check. | LGD copyright policy: reproduce accurately, not in a derogatory way, and acknowledge the source |
 | Wikidata | Labels and aliases for places, departments, and schemes, in Tamil and English | CC0 |
-| AI4Bharat Aksharantar | Word pairs for transliterating between Tamil script and romanized Tamil | Confirm before import |
-| Google Dakshina | Tamil romanization pairs, as a second transliteration source | Confirm before import |
+| AI4Bharat Aksharantar | Word pairs for transliterating between Tamil script and romanized Tamil | Per the dataset card: CC0 for IndicCorp, Samanantar, and existing sources, CC-BY for the AK-* sets; Wikidata pairs taken as CC0 ([D052](DECISIONS.md#d052--reviewed-joins-and-aksharantar-aliases)) |
+| Google Dakshina | Tamil romanization pairs, as a second transliteration source | CC BY-SA; its pairs inside Aksharantar are dropped ([D052](DECISIONS.md#d052--reviewed-joins-and-aksharantar-aliases)) |
 | AI4Bharat IndicVoices | Tamil speech for WER sets and spoken variants of place and issue words | Confirm before import |
 | The project's own calls | Misheard words, reviewer corrections, and failures, through the [D046](DECISIONS.md#d046--gated-improvement-loop) loop | Project data under the privacy rules; redacted |
 
@@ -113,17 +113,18 @@ OpenStreetMap-derived data is ODbL share-alike, so it stays in a separate pack a
 - **Built: the candidate LGD pack.**
   - **Pack.** `lgd_tn` 2026-11-30 lives in `workflow/civic/assets/data/vocab/lgd_tn/` with status candidate. It holds 33,079 entries, gzipped to 0.89 MB, built at `fef08d9`.
   - **Gaps and open items.** The manifest lists the gap (Gandarvakottai, no district), the union cross-check, and the open items: 1,689 villages not in the block report, 36 multi-union blocks, and 141 villages with no panchayat.
-  - **Review list.** `join_review.json` holds the 25 research bodies that wait for the owner's review.
+  - **Review list.** `join_review.json` held the 25 research bodies that waited for the owner's review. The owner's decisions are in `reviewed_joins.json`, and pack `2026-11-30.1` has 158 joins with none left in review. Namakkal and Tiruvannamalai keep an open kind conflict and go to review ([D052](DECISIONS.md#d052--reviewed-joins-and-aksharantar-aliases)).
+  - **Newer versions.** `2026-11-30.2` adds 10,225 Tamil-script recognition aliases from Aksharantar. `2026-11-30.3` adds Tamil aliases for the research gazetteer's localities in `locality_aliases.json`. Both are candidates ([D052](DECISIONS.md#d052--reviewed-joins-and-aksharantar-aliases), [D053](DECISIONS.md#d053--district-file-alias-guard-and-locality-aliases)).
   - **Use.** A session uses the pack only through `CivicPlugin(lgd=shared_index(path))`. The default session and every live agent are unchanged.
-  - **Evidence.** [E023](TEST-EVIDENCE.md#e023--lgd-downloads-reader-and-candidate-pack) · [E024](TEST-EVIDENCE.md#e024--lgd-jurisdiction-routing)
+  - **Evidence.** [E023](TEST-EVIDENCE.md#e023--lgd-downloads-reader-and-candidate-pack) · [E024](TEST-EVIDENCE.md#e024--lgd-jurisdiction-routing) · [E028](TEST-EVIDENCE.md#e028--reviewed-joins-aksharantar-the-hosur-guard-and-locality-aliases)
 - **Jurisdiction check.** With a pack, routing reports one of four results:
   - `matched`: the LGD body's district and type agree with the place.
   - `mismatch`: they disagree, or the block report disagrees with the panchayat's union.
   - `ambiguous`: one name fits several places. The result names the options and says what to ask, the district first and then the panchayat.
   - `not_available`: no pack, an unjoined body, or a recorded gap.
 
-  Only `matched` leaves the route's status unchanged ([D049](DECISIONS.md#d049--lgd-routing-implementation-choices)).
-- **Open: locality resolution.** LGD has no locality level inside a town. A neighbourhood such as Thiruvanmiyur resolves only to its urban local body, GCC (LGD 252294). Localities will come from a separate pack later, with its own sources and licences ([D048 amendment](DECISIONS.md#d048--open-dataset-vocabulary-pipeline)).
+  Only `matched` leaves the route's status unchanged ([D049](DECISIONS.md#d049--lgd-routing-implementation-choices)). A place name that names a different LGD local body than the research mapping gives is a `mismatch` (`name_names_other_body`), never `matched`. An audit of the district file found 24 such entries; only Hosur is corrected, and the rest wait for the owner ([D053](DECISIONS.md#d053--district-file-alias-guard-and-locality-aliases)).
+- **Open: locality resolution.** The research gazetteer's 27 localities now have Tamil aliases (pack `2026-11-30.3`), so பீளமேடு with கோவை reaches Coimbatore; alone it is ambiguous and asks for the district ([D053](DECISIONS.md#d053--district-file-alias-guard-and-locality-aliases)). LGD has no locality level inside a town. A neighbourhood such as Thiruvanmiyur resolves only to its urban local body, GCC (LGD 252294). Localities will come from a separate pack later, with its own sources and licences ([D048 amendment](DECISIONS.md#d048--open-dataset-vocabulary-pipeline)).
 
 ## Civic grievance launch workflow
 

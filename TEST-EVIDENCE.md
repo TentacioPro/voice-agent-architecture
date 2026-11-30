@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 25
-content_sha256: 17ba17ef9453ce2c9bbc0ccc4900501073ff82f8a54f006b4ea72f40350bbfa9
+version: 27
+content_sha256: 56b5e376b6e7cea060ec183d875ab374ac7eba48d98289d457baecd106e48bfb
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -33,6 +33,7 @@ sections:
   e025--layer-2-phase-a-checks-red: The 41 Layer 2 turn checks failing on inert stubs and on a runner that reproduces today's decisions.
   e026--layer-2-phase-b-turn-runner-and-merged-worker: The turn runner and merged worker: new checks red then green, fake-provider latency, both lab gates with and without the studio stack, and the four-room result.
   e027--rebase-onto-main-and-the-lab-guard: The Layer 2 cycle rebased onto main with its IDs renumbered, link checks, and the lab guard red then green.
+  e028--reviewed-joins-aksharantar-the-hosur-guard-and-locality-aliases: The owner's join review, the Aksharantar pack, the Hosur guard and locality aliases red then green, the alias audit, routing results, and the rebase with its manifest fix.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -407,6 +408,36 @@ Not verified: a hosted call on Sarvam through the merged worker; real emergency 
 - **Lab guard, red first.** `tests/test_lab_guard.py` (4 cases, `layer1` marker, no Docker) feeds `docker ps` rows to `scripts/lab-guard.ps1`. Against a stub that kept today's rule: `2 failed, 2 passed`. The two failures were another project's LiveKit stack and a LiveKit container outside Compose, both allowed to start. The two passes were the existing refusal of the lab's own stack and a positive control for unrelated containers. After the change: `4 passed`. Run live with `nammakural-studio` running, `./scripts/run-lab.ps1 -Gate layer2` refused before starting anything and named `nammakural-studio-livekit-1 (livekit/livekit-server:v1.9.4)` with `docker compose -p nammakural-studio stop` and the matching `start`.
 
 Not run after the rebase: the lab gates, because the guard now refuses them while `nammakural-studio` runs, and stopping it needs the user's approval. The last lab runs are in [E026](#e026--layer-2-phase-b-turn-runner-and-merged-worker), before the rebase.
+
+## E028 — Reviewed joins, Aksharantar, the Hosur guard, and locality aliases
+
+**2026-11-30** · Branch `layer3-vocab-aksharantar`, rebased onto `main` at `64ada57`. Code `0f9d9cb` and pack `2026-11-30.1` `8708b61`. Code `3a5ae11` and pack `2026-11-30.2` `a057d39`. Guard `f025bb9`. Localities `0415151` and pack `2026-11-30.3` `d50f8f2`. Manifest fix `08b098c`. Before the rebase these were `31bc8de`, `ad12cfc`, `cd3e356`, `2be5ce4`, `aa71aab`, `7668b90`, and `3674409`. [D052](DECISIONS.md#d052--reviewed-joins-and-aksharantar-aliases) · [D053](DECISIONS.md#d053--district-file-alias-guard-and-locality-aliases)
+
+**Reviewed joins and Aksharantar**
+
+- **Reviewed joins, red first.** `27 failed, 265 passed` against stubs, all on missing behaviour. After the pack was built: `292 passed`. Pack `2026-11-30.1` has 158 joins: 24 reviewed, 0 left in review, 1 `not_a_local_body`, 2 open kind conflicts, and 0 district mismatches.
+- **Extraction cap, red first.** The `--max-total-mb` checks: `6 failed`, then `17 passed`.
+- **Download.** Aksharantar `tam.zip` at revision `e418c1f` is exactly 97,129,851 bytes. Its receipt is in `runtime/.vocab-cache/aksharantar/2026-11-30/`. It expands to 558 MB and was extracted with a 600 MB cap.
+- **Aksharantar aliases, red first.** `test_aksharantar_aliases.py`: `7 failed, 2 passed`. The 2 passes were the Tamil Peelamedu forms, which already matched through LGD's own Tamil names. The contradiction check failed (`1 failed`) before the rule and passed after. A pack built before the rule failed the two Peelamedu cases: the mined `palamedu` pair made them also land on three Palamedu places. The rebuilt pack passed.
+- **Pack `2026-11-30.2`.** 10,225 Tamil-script recognition aliases on 8,032 places, from 7,074 pairs. 5,545 of those places had no Tamil-script name before. 330 Dakshina pairs and 251 contradicting pairs were dropped. Name keys that land on two or more places rose from 3,781 to 4,871. Of the new or grown ones, 140 join places with different English names, for example Attur and Athur (both ஆத்தூர்). The pack is 1.39 MB with `CHANGES.md`. Loading it at worker start takes about 1.3 s longer and holds about 15 MB more than `2026-11-30`. Matching per utterance is unchanged.
+- **Run.** `uv run --locked pytest -q -m layer3 tests/acceptance/layer3`: `308 passed`. Ruff was clean, and the codebase-health review found nothing further.
+
+**Hosur guard and locality aliases**
+
+- **Guard, red first.** `test_lgd_name_guard.py`: `4 failed`. The four were: the Hosur correction record, ஓசூர் still routing to Krishnagiri, and two aliases (a town panchayat and a panchayat union) reported `matched`. Then `312 passed`.
+- **Audit.** `uv run --locked python -I scripts/vocab/audit_district_aliases.py` on pack `2026-11-30.3` checked 173 entries and found 24 hits, listed in [D053](DECISIONS.md#d053--district-file-alias-guard-and-locality-aliases). Each hit was routed with "<name> குப்பை எடுக்கல". 17 go to review with `name_names_other_body`. The 7 masked English names route to their own body as `matched`. The same 13 hits rerun on pack `2026-11-30.2`, before the guard, were all `matched`.
+- **Localities, red first.** `test_locality_aliases.py`: `3 failed, 1 passed`, all on missing behaviour. The "no pack, no change" check passes by design. The first build made the two existing Tamil Peelamedu checks fail (`2 failed, 314 passed`), because locality aliases had joined the LGD name lookups. Once localities counted only when routing asks: `316 passed`.
+- **Routing on `2026-11-30.3`.**
+  - ஓசூர் and "hosur" give 252399 `matched`.
+  - பீளமேடு and பீலமேடு are `ambiguous` and ask for the district. The options are Peelamedu (Kallakurichi, 233617), Peelamedu (Erode, 933263), and Coimbatore (252653). "பீளமேடு கோவை" gives 252653 `matched`.
+  - Namakkal and Tiruvannamalai, in English and Tamil, give 252518 and 252434 as `mismatch` with `kind_conflict_open`, and go to review.
+
+**Rebase and manifests**
+
+- **Rebase onto `main` at `64ada57`.** The rebase was clean. Rebuilding the three packs at their rebased builder commits, from the cached LGD and Aksharantar downloads, gave files identical to the committed packs apart from the 40-character commit hashes. Before that rebuild was committed, `main` had already been fast-forwarded to the plain rebase (`d50f8f2`). That left the manifests naming builder commits on no branch, and the Layer 4 branch was built on top. So `08b098c` changes only the five manifest commit fields, to `0f9d9cb`, `3a5ae11`, and `0415151`. `git diff --stat` of the builder sources (`runtime/scripts/vocab` and `workflow/civic` outside the packs) between each old and new commit is empty.
+- **Full run after the rebase.** `uv run --locked pytest -q -m "not media and not staging and not impair"`: `387 passed, 18 deselected, 1 xfailed`. The xfail is Layer 2's `test_layer2_never_reads_seal_phrases`, which waits for the seam commit ([D050](DECISIONS.md#d050--layer-2-turn-runner-plan-and-decisions)). `ruff check` was clean.
+
+Not run: the lab gates and any live or hosted call. This cycle touches only Layer 3 routing behind an explicit pack, which nothing live passes. Aksharantar's Tamil forms were checked against routing only, not against real speech-to-text output. Not decided: the 23 audit hits beyond Hosur, and the kind of Namakkal and Tiruvannamalai.
 
 ## Record the next run
 
