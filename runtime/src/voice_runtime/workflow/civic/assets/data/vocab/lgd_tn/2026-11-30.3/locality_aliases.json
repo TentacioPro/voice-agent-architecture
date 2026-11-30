@@ -1,0 +1,460 @@
+{
+ "about": "Tamil-script aliases for the district file's localities, for matching only (D048).",
+ "localities": [
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:village:945679"
+     ],
+     "derived_from": "adyar",
+     "form": "அடையார்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam77440",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Chennai",
+   "name": "adyar"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:village:945693"
+     ],
+     "derived_from": "velachery",
+     "form": "வேளச்சேரி",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam86928",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Chennai",
+   "name": "velachery"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:pri:232644",
+      "lgd:village:945730",
+      "lgd:village:945813"
+     ],
+     "derived_from": "kodambakkam",
+     "form": "கோடம்பக்கம்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam2444168",
+       "source": "aksharantar:IndicCorp"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    },
+    {
+     "ambiguous_with": [
+      "lgd:pri:232644",
+      "lgd:village:945730",
+      "lgd:village:945813"
+     ],
+     "derived_from": "kodambakkam",
+     "form": "கோடம்பாக்கம்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam77672",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    },
+    {
+     "ambiguous_with": [
+      "lgd:pri:232644",
+      "lgd:village:945730",
+      "lgd:village:945813"
+     ],
+     "derived_from": "kodambakkam",
+     "form": "கோடாம்பாக்கம்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam1520445",
+       "source": "aksharantar:IndicCorp"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Chennai",
+   "name": "kodambakkam"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:pri:226940",
+      "lgd:village:628856",
+      "lgd:village:945700"
+     ],
+     "derived_from": "mylapore",
+     "form": "மைலாப்பூர்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam66315",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Chennai",
+   "name": "mylapore"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:village:933879"
+     ],
+     "derived_from": "ambattur",
+     "form": "அம்பத்துார்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam90605",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    },
+    {
+     "ambiguous_with": [
+      "lgd:village:933879"
+     ],
+     "derived_from": "ambattur",
+     "form": "அம்பத்தூர்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam81317",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Chennai",
+   "name": "ambattur"
+  },
+  {
+   "aliases": [
+    {
+     "derived_from": "gandhipuram",
+     "form": "காந்திபுரம்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam96111",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Coimbatore",
+   "name": "gandhipuram"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:pri:233617",
+      "lgd:village:933263"
+     ],
+     "derived_from": "peelamedu",
+     "form": "பீலமேடு",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam65151",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Coimbatore",
+   "name": "peelamedu"
+  },
+  {
+   "aliases": [
+    {
+     "derived_from": "mattuthavani",
+     "form": "மாட்டுத்தாவணி",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam82560",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Madurai",
+   "name": "mattuthavani"
+  },
+  {
+   "aliases": [
+    {
+     "derived_from": "simmakkal",
+     "form": "சிம்மக்கல்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam1241224",
+       "source": "aksharantar:IndicCorp"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Madurai",
+   "name": "simmakkal"
+  },
+  {
+   "aliases": [
+    {
+     "derived_from": "srirangam",
+     "form": "ஸ்ரீரங்கம்",
+     "pairs": [
+      {
+       "id": "tam_valid.json#tam277",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Tiruchirappalli",
+   "name": "srirangam"
+  },
+  {
+   "aliases": [
+    {
+     "derived_from": "ammapet",
+     "form": "அம்மாபேட்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam1043946",
+       "source": "aksharantar:IndicCorp"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Salem",
+   "name": "ammapet"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:pri:225040",
+      "lgd:village:635430"
+     ],
+     "derived_from": "palayamkottai",
+     "form": "பாளயம்கோட்டை",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam1146780",
+       "source": "aksharantar:IndicCorp"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    },
+    {
+     "ambiguous_with": [
+      "lgd:pri:225040",
+      "lgd:village:635430"
+     ],
+     "derived_from": "palayamkottai",
+     "form": "பாளையம்கோட்டை",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam81058",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Tirunelveli",
+   "name": "palayamkottai"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:pri:222446",
+      "lgd:ulb:252558",
+      "lgd:village:933028"
+     ],
+     "derived_from": "perundurai",
+     "form": "பெருந்துரை",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam91705",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Erode",
+   "name": "perundurai"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:village:933983"
+     ],
+     "derived_from": "katpadi",
+     "form": "கட்பாடி",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam565388",
+       "source": "aksharantar:IndicCorp"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    },
+    {
+     "ambiguous_with": [
+      "lgd:village:933983"
+     ],
+     "derived_from": "katpadi",
+     "form": "காட்பாடி",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam72906",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Vellore",
+   "name": "katpadi"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:ulb:252615",
+      "lgd:village:931950"
+     ],
+     "derived_from": "avinashi",
+     "form": "அவிநாசி",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam77463",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    },
+    {
+     "ambiguous_with": [
+      "lgd:ulb:252615",
+      "lgd:village:931950"
+     ],
+     "derived_from": "avinashi",
+     "form": "அவினாஷி",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam3066225",
+       "source": "aksharantar:IndicCorp"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Tiruppur",
+   "name": "avinashi"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:pri:231700"
+     ],
+     "derived_from": "pallavaram",
+     "form": "பல்லவரம்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam623724",
+       "source": "aksharantar:IndicCorp"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    },
+    {
+     "ambiguous_with": [
+      "lgd:pri:231700"
+     ],
+     "derived_from": "pallavaram",
+     "form": "பல்லவாரம்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam887694",
+       "source": "aksharantar:IndicCorp"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    },
+    {
+     "ambiguous_with": [
+      "lgd:pri:231700"
+     ],
+     "derived_from": "pallavaram",
+     "form": "பல்லாவரம்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam69013",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Chengalpattu",
+   "name": "pallavaram"
+  },
+  {
+   "aliases": [
+    {
+     "ambiguous_with": [
+      "lgd:ulb:252512",
+      "lgd:village:634541"
+     ],
+     "derived_from": "rasipuram",
+     "form": "ராசிபுரம்",
+     "pairs": [
+      {
+       "id": "tam_train.json#tam63059",
+       "source": "aksharantar:Samanantar"
+      }
+     ],
+     "rule": "aksharantar_words_v1"
+    }
+   ],
+   "district": "Namakkal",
+   "name": "rasipuram"
+  }
+ ],
+ "retrieved_on": "2026-11-30",
+ "rule": "aksharantar_words_v1"
+}
