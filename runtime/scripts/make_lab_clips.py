@@ -20,6 +20,8 @@ from voice_runtime.workflow.civic.session import default_locale
 ROOT = Path(__file__).resolve().parents[1] / "src" / "voice_runtime" / "voice" / "data"
 CLIPS = ROOT / "emergency_clips_lab"
 RATE = 24000
+# One version for the lab release and every clip in it, so the two cannot drift apart.
+LAB_VERSION = "0.0.0-lab"
 
 
 def beep(seconds: float = 0.3) -> bytes:
@@ -36,11 +38,11 @@ def main() -> None:
         path = CLIPS / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(beep())
-        refs.append({"guidance_id": gid, "language": lang, "file": rel, "version": "0.0.0-lab",
+        refs.append({"guidance_id": gid, "language": lang, "file": rel, "version": LAB_VERSION,
                      "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "template_id": "emergency.hold",
                      "review": "needs_tamil_review", "status": "lab-only"})
     manifest = {
-        "id": "civic-lab", "stage": "lab", "languages": list(languages), "architectures": ["civic_flow"],
+        "id": "civic-lab", "version": LAB_VERSION, "stage": "lab", "languages": list(languages), "architectures": ["civic_flow"],
         "emergency_clips": refs,
         "default_agent": {"agent_id": "civic-ta", "version": "lab", "architecture": "civic_flow", "language": "ta-IN",
                           "level": "guided", "tts": {"provider": "sarvam"}, "stt": {"provider": "sarvam"},
