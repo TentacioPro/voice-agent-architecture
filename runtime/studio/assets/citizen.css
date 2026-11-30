@@ -87,3 +87,18 @@ body.citizen{background:var(--bg)}
 .c-msg{min-height:1.2em}
 .honest{border-left:3px solid var(--stamp);padding-left:var(--s3)}
 @media (max-width:420px){.hide-narrow{display:none}}
+
+/* EN | தமிழ் switch (lang-switch.js) */
+.nk-langbar{position:fixed;top:10px;right:10px;z-index:20;display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.nk-langbar button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:var(--t-xs);font-weight:600;padding:4px 10px;border-radius:999px;cursor:pointer}
+.nk-langbar button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+html[data-uilang="en"] #app [lang="ta"]:not(.nk-keep):not(.nk-keep *),
+html[data-uilang="en"] #app .nk-sep{display:none}
+html[data-uilang="ta"] #app [lang="en"]:not(.nk-keep *),
+html[data-uilang="ta"] #app small,
+html[data-uilang="ta"] #app .en-sub,
+html[data-uilang="ta"] #app .en,
+html[data-uilang="ta"] #app .nk-sep{display:none}
+html[data-uilang="both"] #app .nk-twin{display:none}
+html[data-uilang="en"] #app .en-sub{display:none}
+@media (max-width:520px){.nk-langbar{top:auto;bottom:84px}}
