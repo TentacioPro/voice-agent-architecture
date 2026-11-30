@@ -566,6 +566,9 @@ def suites(agent_id: str, p: Principal = Depends(require("viewer"))):
     out = []
     for s in v["config"].get("eval_suites", []):
         path = PACKAGE / "studio_platform" / "evals" / "suites" / f"{s}.jsonl"
+        if not path.exists():  # the suite files arrive with Layer 4 Phase B; list the suite instead of failing
+            out.append({"suite": s, "cases": 0, "missing": True})
+            continue
         out.append({"suite": s, "cases": sum(1 for l in path.read_text(encoding="utf-8").splitlines() if l.strip())})
     return {"items": out}
 
