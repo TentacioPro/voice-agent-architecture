@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 21
-content_sha256: 973ec5863ec14c7d54084ed20e8c3d3e8d84f41ffa40b5de30c2f3b2921c1497
+version: 22
+content_sha256: 46320bff3046d121bb5f8a6b88c87a41aa9d1fc7cb67c7ddd55445c27a625a40
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -55,6 +55,7 @@ sections:
   d047--audit-corrections-to-the-layer-3-seam: Emergency wording, consent, frozen seals, and the seam's shape.
   d048--open-dataset-vocabulary-pipeline: Offline candidate packs from LGD, Wikidata, Aksharantar, Dakshina, IndicVoices, and calls; amended for names, limits, gaps, size, collisions, and review.
   d049--lgd-routing-implementation-choices: Gazetteer first, which LGD kinds are place mentions, name matching, and when a route goes to review.
+  d050--layer-2-turn-runner-plan-and-decisions: The approved Phase A turn contract and the decisions for Phase B.
 ---
 
 # Decision log
@@ -437,3 +438,18 @@ An offline builder produces candidate vocabulary packs from open datasets and th
 - **Two-step commit.** The pack's manifest records the builder commit and whether the builder sources were dirty. The code was committed first and the pack second, so the recorded commit is true (`fef08d9`, `dirty: false`).
 
 [D048](#d048--open-dataset-vocabulary-pipeline) · [E024](TEST-EVIDENCE.md#e024--lgd-jurisdiction-routing)
+
+## D050 — Layer 2 turn runner plan and decisions
+
+**User direction** · 2026-11-30 · Phase A approved.
+
+Layer 2 moves the live call path onto the Layer 3 state API through `TurnRunner` (`runtime/src/voice_runtime/voice/turn/`), which runs [D037](#d037--flow-driven-conversational-turns)'s seven steps in order. Each reply gets a playback generation bound to its turn ID and context revision. The two workers merge into one, `agents/civic.py` becomes a thin LiveKit adapter, and `agents/code_only_llm.py` goes. The 41 approved checks are in `runtime/tests/acceptance/layer2/` ([E025](TEST-EVIDENCE.md#e025--layer-2-phase-a-checks-red)).
+
+1. **State API changes, all in Layer 3.** `apply()` takes this turn's emergency verdict and re-checks only if it is missing or does not match. Layer 3 adds `is_confirmation(text)`, and Layer 2 never reads `seal_phrases`. `TurnEvidence` and consent turns take Layer 2's turn ID, so one ID spans both layers. Legacy mode is removed in the same change. These land after `layer3-vocabulary` merges to `main`, as a separate commit with `layer3` checks shown failing first. Until then Layer 2 works only in `voice/`, against stubs of the new calls.
+2. **Open: the shared session types.** Moving `Snapshot`, `Goal`, `Fact`, and the other seam types out of `workflow/civic/session.py` into `workflow/protocol.py`, for the full [D044](#d044--engine-and-definition-split) split, stays open.
+3. **Helpline.** `helpline.py` stays but is excluded from the civic release, so it cannot be reached outside the runner.
+4. **Emergency clips.** A release refuses to load if any clip is missing. Each clip carries a version and SHA-256 in the release, and its wording comes from approved templates. The clips need Tamil review.
+5. **Filing claims.** `filing_claims.yaml` carries a version, the trace records it, and checks read it from the data.
+6. **Latency.** The deterministic reader runs first; the LLM reading runs only when the goal is still unfilled. Both orders are measured with the fakes.
+7. **Conversation quality.** Checks with the fakes cover: several fields from one utterance; no re-asking of a filled field without a correction; replies in the caller's language; varied wording for a repeated goal at the guided level; and a templated, fact-free acknowledgement within the 500 ms gate when the substantive reply is slow, cancelled on barge-in. The trace records, per turn, the fallback, a guard block, template or LLM, and turns to completion, and per call the fallback and block rates. Rate ceilings are proposed for approval. A later human gate: the Tamil reviewer rates naturalness on the recorded flows against a pass mark the user sets.
+8. **Swappable providers.** The text-to-speech provider and the turn detector are per-release choices in the definition, swappable without code changes.

@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 22
-content_sha256: 4ee42e74e18a44b27e70d48bf203ded5791ced4f91ca42db60ec3998de4b7667
+version: 23
+content_sha256: 65fd8b846b549bcb49d98193f6fe1977c96d1c99667043bca3257fbfb33857f0
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -30,6 +30,7 @@ sections:
   e022--layer-3-health-review-on-main: The codebase-health review of main at 4042f59, lint, and 10 runs of the Layer 3 checks.
   e023--lgd-downloads-reader-and-candidate-pack: Safe extraction, receipts, the SpreadsheetML reader, and the candidate pack's checks, red first.
   e024--lgd-jurisdiction-routing: Jurisdiction, collision, real-pack routing, and shared-index checks, red first, then the full Layer 3 run.
+  e025--layer-2-phase-a-checks-red: The 41 Layer 2 turn checks failing on inert stubs and on a runner that reproduces today's decisions.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -367,6 +368,19 @@ Not verified: the 1,689 villages missing from the block report (urban status unc
 - **Collisions.** 31,925 name keys. 4,461 former collisions resolve as one place. 3,781 stay ambiguous: 2,869 ask for the district and 912 for the panchayat.
 
 Not verified: any hosted or live call with the pack, since nothing live uses it. Also not verified: Tamil-only mentions of towns whose official Tamil name sits only on the panchayat union or revenue village, such as Hosur and Tambaram; the turn contract asking the disambiguation question, which is Layer 2; and the 25 research bodies, which report `not_available` until reviewed.
+
+## E025 — Layer 2 Phase A checks red
+
+**2026-11-30** · Branch `claude/layer2-phase-a-plan-972d92` from `main` at `e9f5636`, set up per [runtime/README.md](runtime/README.md#new-worktree-or-clone). [D050](DECISIONS.md#d050--layer-2-turn-runner-plan-and-decisions)
+
+- **Checks.** 41 cases in `runtime/tests/acceptance/layer2/` with the `layer2` marker, run by `uv run --locked pytest -q -m layer2 tests/acceptance/layer2`. They use fake STT, LLM reader, LLM wording, and TTS with controllable delays and no network, and a real `GrievanceSession`. Deadlines come from the pinned release; locale words, places, and aliases come from the data.
+- **Against inert stubs.** The stubs construct and return neutral values, so a weak check would pass. Result: `41 failed in 11.86s`, each on an assertion about behaviour. Two harness faults were fixed first: the network blocker also blocked the Windows event loop's loopback self-pipe, and a place comparison including the gazetteer score made the two alias checks skip.
+- **Against today's decisions.** A throwaway runner reproduced `voice/agents/civic.py`: its own `consent_answer`, a screen tap sent as “உறுதி”, an LLM reading on every turn applied at whatever revision is current, the LLM wording every goal, no guards or deadline, and interrupt cancelling the reply task. Result: `37 failed, 4 passed`. The four passes are positive controls: a clear yes grants consent, screen consent is granted, a grounded official name may be spoken, and the guided level lets the LLM word a routine reply. Each fails on the stubs.
+- **Tightened.** The late-LLM-text and abandoned-reading checks passed on today's runner because task cancellation hid the race; their fakes now hand a result over at the moment the supersede lands. The contract-facts check passed on an empty fact list; it now requires exactly the snapshot's grounding facts. The superseded-reply check now injects a chunk from the old generation.
+- **Design finding.** Layer 3 reopens a sealed draft only on a reading with a differing value, so the LLM reader must run on confirm and closing turns that carry a correction verb or negation.
+- **Other runs.** `pytest -m layer3 tests/acceptance/layer3`: `176 passed`. `ruff check`: clean. `workflow/` unchanged.
+
+The logs are kept outside Git in `runtime/artifacts/layer2-phase-a/`. Not run: the lab gates, because Phase A changed no media code. `-Gate layer2` collects these checks and stays red until Phase B.
 
 ## Record the next run
 
