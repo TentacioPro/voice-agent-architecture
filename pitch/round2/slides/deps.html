@@ -1,0 +1,15 @@
+<section id="deps" class="c alt">
+<p class="eyebrow">03 · Dependencies and fallbacks</p>
+<h2>Every part has a plan B, and the last one is a person</h2>
+<table class="tbl" style="margin-top:44px">
+<tr class="head"><th style="width:17%">Part</th><th style="width:29%">Depends on</th><th style="width:28%">If it fails</th><th style="width:26%">Last resort</th></tr>
+<tr><td>Hearing</td><td>Sarvam Saaras v4 speech-to-text</td><td>Browser Tamil speech</td><td>Citizen types</td></tr>
+<tr><td>Speaking</td><td>Sarvam Bulbul v2 Tamil voice</td><td>edge-tts Tamil voice</td><td>Recorded Tamil prompts</td></tr>
+<tr><td>Deciding</td><td>Rule-based flow in code</td><td>Runs with no AI key</td><td>AI only rewords replies</td></tr>
+<tr><td>Place → ward</td><td>Landmark list and GPS</td><td>One landmark question</td><td>Say “not sure”, never guess</td></tr>
+<tr><td>Filing</td><td>Official public channels</td><td>Copy cards to paste</td><td>Call 1913 or 1100</td></tr>
+<tr><td>Memory</td><td>Redis with expiry</td><td>In-memory store</td><td>Start the call again</td></tr>
+</table>
+<div class="foot"><p>NammaKural · Round 2</p><p class="pg"></p></div>
+<aside>The key design choice: code decides what happens, not the language model. Routing, safety, consent and confirmation are deterministic, so the system still works with no AI key at all. When the ward resolver isn’t sure, it says so and asks rather than filing to a guessed ward. The biggest outside dependency is the government channels themselves; until there is a partner API, WhatsApp menus and helplines can change, which is why the citizen always gets copyable fields as a fallback.</aside>
+</section>

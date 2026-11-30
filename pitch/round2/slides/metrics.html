@@ -1,0 +1,14 @@
+<section id="metrics" class="c">
+<p class="eyebrow">04 · How we’ll know it works</p>
+<h2>Quality gates for every launch step</h2>
+<div class="grid g3" style="gap:48px 64px; margin-top:60px">
+<div class="rise" style="--i:0"><p class="num">100%</p><p class="numlabel">of live hazards caught, such as a fallen wire</p></div>
+<div class="rise" style="--i:1"><p class="num">≤ 1%</p><p class="numlabel">false hazard alarms</p></div>
+<div class="rise" style="--i:2"><p class="num">≤ 2%</p><p class="numlabel">complaints sent to a confidently wrong ward</p></div>
+<div class="rise" style="--i:3"><p class="num">≤ 15%</p><p class="numlabel">calls where the agent says “not sure” about the ward</p></div>
+<div class="rise" style="--i:4"><p class="num">≤ 1.2 s</p><p class="numlabel">median time from the citizen stopping to the agent speaking</p></div>
+<div class="rise" style="--i:5"><p class="num">≥ 90%</p><p class="numlabel">of calls end in a confirmed, ready-to-file complaint</p></div>
+</div>
+<div class="foot"><p>Targets, not yet measured at scale; checked on replayed Tamil audio before every release</p><p class="pg"></p></div>
+<aside>These thresholds are fixed in the product spec. Hazard recall is 100% because missing a live wire is the one failure we can’t accept. We would rather the agent say “not sure” and ask than send a complaint to the wrong ward. We also track how often citizens correct the read-back, which tells us where the speech and place models need work.</aside>
+</section>
