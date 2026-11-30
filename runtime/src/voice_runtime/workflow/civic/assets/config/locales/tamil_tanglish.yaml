@@ -57,7 +57,14 @@ negative_phrases:
 - வேணாம்
 - தப்பு
 - மாத்துங்க
-# Reopen a sealed draft only with one of these plus a new field value; a bare negation never does (D042).
+# A sealed draft reopens on a correction verb or a negation plus a value that differs from the sealed one;
+# a bare negation or verb, or a repeat of the sealed value, never reopens it (D042).
+reopen_negations:
+- illa
+- illai
+- 'no'
+- இல்ல
+- இல்லை
 correction_verbs:
 - thappu
 - thappa

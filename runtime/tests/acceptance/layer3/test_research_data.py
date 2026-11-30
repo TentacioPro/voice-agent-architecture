@@ -57,7 +57,6 @@ def test_manifest_pins_each_source(manifest):
         assert f["branch"] == "voice/grievance-e2e-flow-v1"
         assert (f["commit"], f["path"], f["source_sha256"]) == (commit, path, sha)
         assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", f["checked_on"])
-        assert f["imported_on"] == "2026-11-30"
         assert f["transforms"], name
         assert hashlib.sha256((DATA_DIR / name).read_bytes()).hexdigest() == f["output_sha256"], name
 

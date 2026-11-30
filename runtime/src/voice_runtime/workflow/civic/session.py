@@ -12,8 +12,9 @@ Rules owned here:
 - Nothing is recorded before consent. Go-ahead words ("சொல்லுங்க", "ok sollunga") are not consent; an
   unclear answer asks again; a refusal wipes the session and its draft (D027).
 - A seal needs two confirmations of the same revision, at most one of them from the screen, and exists
-  only once it is saved. A sealed draft is frozen until an explicit correction: a correction verb from
-  the locale data plus a new field value. That bumps the revision and returns to the confirm step (D042).
+  only once it is saved. A sealed draft is frozen until an explicit correction: a correction verb or a
+  negation from the locale data plus a value that differs from the sealed one. That bumps the revision
+  and returns to the confirm step (D042).
 - Aadhaar is redacted from text and readings before anything is stored or spoken (D027).
 - Exact speech (consent, read-back, receipt, safety) comes from templates in data, per language profile.
 
@@ -494,8 +495,10 @@ class GrievanceSession:
             return self.snapshot()
 
     def _is_correction(self, text: str) -> bool:
-        """A correction verb from the locale data; a bare negation ("illa", "no") is not one (D042)."""
-        return _has_phrase(text, list(self.locale_cfg.get("correction_verbs", [])))
+        """A correction verb or a negation from the locale data. It reopens a sealed draft only when the
+        turn also changes a value; a bare one, or a repeat of the sealed value, changes nothing (D042)."""
+        cfg = self.locale_cfg
+        return _has_phrase(text, [*cfg.get("correction_verbs", []), *cfg.get("reopen_negations", [])])
 
     def _set(self, name: str, value: Any, status: FieldStatus, source: str, candidates: tuple = ()) -> None:
         if value is None or value == "":

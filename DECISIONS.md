@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 17
-content_sha256: 0592e9efef4b3a28195edcc17dedcf294f56bf7df6018431acc54e0d485bdbed
+version: 18
+content_sha256: 826b98e0db5dbf89b11af231f193f03d0dc150fc149c8b4d02e1fd9ac3d2615a
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -342,6 +342,8 @@ This applies [D025](#d025--tamil-nadu-civic-grievance-launch-workflow), [D026](#
 - **Ignored data.** `runtime/.gitignore` ignored every `data/` folder, so the ported `workflow/civic/assets/data/` files were never tracked, and a fresh clone's resolver would have abstained. The pattern is now `/data/`. `runtime/.gitattributes` marks `tn_research/**` as `-text`, so the manifest's hashes hold on Windows clones with `core.autocrlf`.
 
 **Amendment, 2026-11-30 (user direction): a sealed draft reopens only on an explicit correction.** An explicit correction is a correction verb plus a new field value. The verbs are locale data: `correction_verbs` in each locale file. The Tamil–English profile lists “thappu”, “thappa”, “maathunga”, “maathanum”, “wrong”, “incorrect”, and their Tamil-script forms. The English profile lists “wrong”, “incorrect”, “change”, “thappu”, and “maathunga”. A negation such as “illa” or “no” is not a correction verb, even with a value: “nandri, vera onnum illa” and “illa, Peelamedu-la” leave the sealed draft, its revision, and its confirmations untouched. A correction verb that repeats the current value, or brings no value, changes nothing either. A real correction bumps the revision, clears the confirmations, and returns to the confirm step, so the new revision needs its own two confirmations. Before this, the session reopened on any word in `negative_phrases`, which includes “illa” and “no”. `negative_phrases` is unchanged because the legacy orchestrator still reads it. The Tamil–English locale moved to version `2.3.0` ([D045](#d045--vocabulary-as-versioned-data)). The user approved a one-time edit to retire the check's `2.2.0` literal. From now on, checks read data versions from the data, never as literals. The English locale stays at `1.1.0`. The checks are in `tests/acceptance/layer3/test_sealed_reopen.py` ([E020](TEST-EVIDENCE.md#e020--layer-3-checks-green)).
+
+**Second amendment, 2026-11-30 (user correction to the brief): a negation with a different value also reopens.** “illa/no alone” meant a negation with no new value. A sealed draft now reopens on either a correction verb or a negation, together with a value that differs from the sealed one. The negations are locale data: `reopen_negations`. Tamil–English lists “illa”, “illai”, “no”, “இல்ல”, and “இல்லை”; English lists “no”, “nope”, and “illa”. So “illa, Peelamedu-la”, “no, Peelamedu”, and “இல்ல, Peelamedu” reopen to confirm when the sealed location differs. A bare negation or verb still leaves the draft sealed, and so does a negation or verb that repeats the sealed value: “no, <the sealed location>” and “nandri, vera onnum illa” change nothing. The approved check `test_a_negation_with_a_new_value_never_reopens` is retired, and its replacements are in `tests/acceptance/layer3/test_sealed_reopen_negation.py`. The English locale moves to `1.2.0` for `correction_verbs` and `reopen_negations`. Tamil–English stays at `2.3.0`, because that version has not left this branch. The `imported_on == "2026-11-30"` literal in `test_research_data.py` is retired too, replaced by a check that reads the date from the manifest.
 
 ## D043 — Conversation level
 

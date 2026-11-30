@@ -5,7 +5,7 @@ their Tamil-script forms) together with a new field value. Reopening bumps the r
 confirmations, and returns to the confirm step.
 
 Bugs caught: a polite closing ("nandri, vera onnum illa") or a bare "illa"/"no" reopens a sealed
-draft; a negation with a stray value rewrites the sealed draft; a correction verb with nothing new
+draft; a correction verb with nothing new
 bumps the revision and unseals it; the correction verbs are hard-coded instead of locale data; a
 reopened draft skips the read-back and stays sealed or jumps back to field questions.
 """
@@ -51,13 +51,6 @@ def test_a_negation_alone_never_reopens(new_session, text):
     s = new_session("no-reopen")
     done = seal(s)
     assert_untouched(say(s, text), done)
-
-
-@pytest.mark.parametrize("text", ["illa, Peelamedu-la", "no, Peelamedu", "இல்ல, Peelamedu"])
-def test_a_negation_with_a_new_value_never_reopens(new_session, text):
-    s = new_session("negation-value")
-    done = seal(s)
-    assert_untouched(say(s, text, location=NEW_PLACE), done)
 
 
 @pytest.mark.parametrize("text", ["thappu", "wrong", "maathunga", "தப்பு"])

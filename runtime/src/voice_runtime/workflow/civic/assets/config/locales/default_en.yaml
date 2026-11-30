@@ -1,7 +1,7 @@
 locale_id: "default_en"
 language_code: "en"
 timezone: "UTC"
-version: "1.1.0"
+version: "1.2.0"
 
 # Dynamic per-slot endpointing hangover budgets (milliseconds)
 endpointing_ms:
@@ -57,7 +57,12 @@ negative_phrases:
   - "illa"
   - "nahi"
 
-# Reopen a sealed draft only with one of these plus a new field value; a bare negation never does (D042).
+# A sealed draft reopens on a correction verb or a negation plus a value that differs from the sealed one;
+# a bare negation or verb, or a repeat of the sealed value, never reopens it (D042).
+reopen_negations:
+  - "no"
+  - "nope"
+  - "illa"
 correction_verbs:
   - "wrong"
   - "incorrect"
