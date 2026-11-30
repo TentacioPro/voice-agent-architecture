@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NammaKural Voice: pitch deck</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", "Noto Sans Tamil", system-ui, sans-serif; color: #1d232b; background: #fff; }
+  section { width: 1280px; height: 720px; padding: 64px 80px; page-break-after: always; position: relative; overflow: hidden;
+            border-top: 10px solid #0f6e5a; }
+  section:last-child { page-break-after: auto; }
+  .kicker { font-size: 18px; letter-spacing: .02em; color: #0f6e5a; font-weight: 600; margin: 0 0 10px; }
+  h1 { font-size: 54px; line-height: 1.1; margin: 0 0 22px; font-weight: 700; }
+  h2 { font-size: 38px; line-height: 1.15; margin: 0 0 26px; font-weight: 700; }
+  p, li { font-size: 22px; line-height: 1.45; }
+  ul { margin: 0; padding-left: 26px; } li { margin-bottom: 10px; }
+  .lead { font-size: 26px; color: #3b4652; max-width: 1000px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+  .card { border: 1px solid #d5dde3; border-radius: 10px; padding: 20px 22px; }
+  .card h3 { margin: 0 0 8px; font-size: 22px; }
+  .card p { margin: 0; font-size: 19px; line-height: 1.4; color: #3b4652; }
+  table { border-collapse: collapse; width: 100%; font-size: 19px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #e1e6ea; vertical-align: top; }
+  th { color: #0f6e5a; font-weight: 600; }
+  .ta { font-family: "Nirmala UI", "Noto Sans Tamil", sans-serif; }
+  .foot { position: absolute; bottom: 26px; left: 80px; right: 80px; font-size: 15px; color: #6b7682; display: flex; justify-content: space-between; }
+  .flow { display: flex; gap: 10px; align-items: stretch; margin-top: 10px; }
+  .flow .step { flex: 1; background: #eef6f3; border-radius: 10px; padding: 16px; font-size: 18px; line-height: 1.35; }
+  .flow .step b { display: block; color: #0f6e5a; margin-bottom: 4px; }
+  .honest { background: #fff7e8; border-left: 6px solid #c98a1a; padding: 16px 20px; border-radius: 6px; }
+</style>
+</head>
+<body>
+
+<section>
+  <p class="kicker">Civic grievances by voice, in Tamil</p>
+  <h1>NammaKural Voice</h1>
+  <p class="lead">Call in Tamil, Tanglish or English and describe a civic problem the way you would to a neighbour. The agent turns it into a complete, correctly routed grievance draft that the caller confirms, and a human reviewer checks it before anything is sent.</p>
+  <p class="lead" style="margin-top:28px">Streetlights, water supply, garbage, drainage, roads: routed to the right local body in Tamil Nadu using official LGD jurisdiction codes.</p>
+  <div class="foot"><span>Team: Abishek M</span><span>Code: four-layer voice agent, one command to run (docker compose up)</span></div>
+</section>
+
+<section>
+  <p class="kicker">The problem</p>
+  <h2>Reporting a civic problem assumes you can work a form</h2>
+  <div class="cols">
+    <ul>
+      <li>Grievance portals are form-first and largely English. Many residents speak Tamil, mix Tamil and English, or don't read forms easily.</li>
+      <li>Callers don't know which body is responsible: a corporation, a municipality, a town panchayat or a village panchayat.</li>
+      <li>A complaint without a usable location or the right department gets bounced or closed.</li>
+    </ul>
+    <ul>
+      <li>Phone helplines depend on an operator's time and memory. Details get lost between the call and the record.</li>
+      <li>Voice bots that read a script frustrate people: they can't follow "illa, Peelamedu-la" (no, in Peelamedu), a mid-call correction.</li>
+      <li>Emergencies such as live wires or fire need guidance at once, not a ticket.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <p class="kicker">Our users</p>
+  <h2>Built for the caller, and for the people who run it</h2>
+  <div class="cols3">
+    <div class="card"><h3>Callers</h3><p>Residents of Tamil Nadu reporting a local problem by voice from a phone or laptop browser. They see a live draft card, correct it by voice or on screen, and confirm it twice before it's saved.</p></div>
+    <div class="card"><h3>Reviewers</h3><p>Staff who check each draft, confirm its route and resolve uncertain fields. Their corrections become regression cases.</p></div>
+    <div class="card"><h3>Creators and publishers</h3><p>The team that edits the agent in Studio (prompt, voice, languages, workflow). A different person publishes, and only a version that passed its evaluation suites.</p></div>
+  </div>
+  <div class="cols3" style="margin-top:28px">
+    <div class="card"><h3>Operations</h3><p>Watch call health and roll back to the last good version, with a required reason.</p></div>
+    <div class="card"><h3>Engineers</h3><p>One call ID, the pinned agent and runtime versions, and per-stage timings to find where a delay came from.</p></div>
+    <div class="card"><h3>Out of scope</h3><p>The service drafts grievances. It never presents itself as a government office and never claims a grievance was filed.</p></div>
+  </div>
+</section>
+
+<section>
+  <p class="kicker">How a call works</p>
+  <h2>Conversational on the surface, flow-driven underneath</h2>
+  <div class="flow">
+    <div class="step"><b>1 · Consent</b>A data-use notice, and a spoken or on-screen yes. A caller who declines gets an honest close.</div>
+    <div class="step"><b>2 · Describe</b><span class="ta">"அண்ணா நகர் டவர் பார்க் பின்னாடி தெருவிளக்கு எரியல"</span> (the streetlight behind Anna Nagar Tower Park isn't working)</div>
+    <div class="step"><b>3 · Understand</b>Issue: streetlight out. District: Chennai. Body: Greater Chennai Corporation. Department: Electrical.</div>
+    <div class="step"><b>4 · Fill gaps</b>Asks only for what's missing: a landmark, the ward, contact consent.</div>
+    <div class="step"><b>5 · Confirm</b>Read back, then a double confirmation (spoken plus screen) seals the draft for review.</div>
+  </div>
+  <ul style="margin-top:30px">
+    <li>An LLM reads free speech, but <b>code decides</b> the workflow, the fields, the routing and when a draft is complete.</li>
+    <li>Emergency guidance plays from prerecorded clips with no network, speech recognition, LLM or TTS needed.</li>
+    <li>Aadhaar numbers and third-party identifiers are scrubbed before anything is stored. Raw audio isn't recorded.</li>
+  </ul>
+</section>
+
+<section>
+  <p class="kicker">Architecture</p>
+  <h2>Four layers, each owning its own checks</h2>
+  <table>
+    <tr><th style="width:24%">Layer</th><th>What it owns</th><th style="width:30%">State</th></tr>
+    <tr><td>1 · Media</td><td>Browser WebRTC via LiveKit, audio capture settings, reconnect watchdog, network-impairment tests</td><td>Lab-tested under bandwidth, jitter and loss profiles</td></tr>
+    <tr><td>2 · Call runtime</td><td>One worker per call: speech-to-text, turn runner, playback gate, filing and grounding guards, offline emergency audio, a pinned release</td><td>Runs end to end in Docker against Sarvam</td></tr>
+    <tr><td>3 · Workflow</td><td>The grievance session: fields, consent, corrections, double confirmation, routing with official LGD codes and Tamil-script aliases</td><td>Lab-complete, data packs versioned and audited</td></tr>
+    <tr><td>4 · Studio</td><td>Versioned agents, evaluation gates, publish and rollback, reviewer queue, audit log</td><td>Ported, with role separation in review</td></tr>
+  </table>
+  <p style="margin-top:22px">388 automated checks pass. Each new check was shown failing before the code that makes it pass was written.</p>
+</section>
+
+<section>
+  <p class="kicker">What it depends on</p>
+  <h2>Dependencies, and what happens without each one</h2>
+  <table>
+    <tr><th style="width:26%">Dependency</th><th>Used for</th><th style="width:34%">Without it</th></tr>
+    <tr><td>Sarvam AI</td><td>Tamil and Tanglish speech-to-text, the LLM reading, Tamil text-to-speech</td><td>The stack still starts. Calls fail with a clear error, and emergency clips still play.</td></tr>
+    <tr><td>LiveKit (open source)</td><td>Real-time audio between the browser and the worker. Self-hosted in the demo, LiveKit Cloud India for a pilot.</td><td>No call audio</td></tr>
+    <tr><td>LGD (Local Government Directory)</td><td>Official codes for Tamil Nadu districts and local bodies</td><td>Routing falls back to review</td></tr>
+    <tr><td>Aksharantar (AI4Bharat)</td><td>Tamil-script spellings of place names, so spoken Tamil matches the LGD entries</td><td>English-script matching only</td></tr>
+    <tr><td>Docker, Python, FastAPI, SQLite</td><td>One-command local start: <code>docker compose up --build</code></td><td>—</td></tr>
+  </table>
+</section>
+
+<section>
+  <p class="kicker">Honest status</p>
+  <h2>What works today, and what doesn't yet</h2>
+  <div class="cols">
+    <div>
+      <h3 style="font-size:24px;margin:0 0 10px">Works</h3>
+      <ul>
+        <li>A full Tamil voice call in Docker: consent, description, issue and route found, follow-up questions, live draft card</li>
+        <li>Routing to the right body and department with LGD codes</li>
+        <li>Offline emergency guidance, and the Aadhaar scrubber</li>
+        <li>Studio: agents, versions, evaluation runs, call log</li>
+      </ul>
+    </div>
+    <div class="honest">
+      <h3 style="font-size:24px;margin:0 0 10px">Not yet</h3>
+      <ul>
+        <li><b>Latency:</b> about 2.3 s from end of speech to reply in our lab, against a 0.5 s target. Streaming the reply and a Tamil turn detector are next.</li>
+        <li>No public deployment yet. It runs locally.</li>
+        <li>Not tested with real callers yet. The tests use a synthetic Tamil caller.</li>
+        <li>Our Tamil turn-detection model isn't used yet: its test numbers didn't hold up across datasets.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <p class="kicker">Launch plan</p>
+  <h2>From lab to a pilot with real callers</h2>
+  <table>
+    <tr><th style="width:18%">When</th><th>Step</th><th style="width:34%">Done when</th></tr>
+    <tr><td>Weeks 1–2</td><td>Seven end-to-end scenarios with fake providers, then with Sarvam (water, garbage in Tanglish, streetlight, a mid-call correction, fire emergency, declined consent, reconnect)</td><td>All seven pass, with latency measured on every turn</td></tr>
+    <tr><td>Weeks 2–3</td><td>Staging in Mumbai: one VM, LiveKit Cloud India, Postgres. Bring latency down to the 0.5 s target.</td><td>Staging gates pass on real phones</td></tr>
+    <tr><td>Weeks 3–4</td><td>Tamil review of every prompt and emergency clip. Test calls from consenting speakers.</td><td>Reviewer sign-off</td></tr>
+    <tr><td>Month 2</td><td>An internal pilot with one partner body or civic organisation, about 2,000 calls a month, every draft reviewed by a person</td><td>Route accuracy and caller completion tracked weekly</td></tr>
+  </table>
+  <p style="margin-top:18px">Estimated cost: about ₹10–20k a month at demo scale, and about ₹40–80k for the pilot. Sarvam usage per minute is the main variable.</p>
+</section>
+
+<section>
+  <p class="kicker">Try it</p>
+  <h2>Run it yourself in one command</h2>
+  <ul>
+    <li><code>docker compose up --build</code> from the repository root. It needs no keys to start.</li>
+    <li>Studio: <code>http://localhost:8000</code>. The sign-in token is in <code>docker compose logs secrets</code>.</li>
+    <li>Caller page: <code>http://localhost:8000/call?agent=civic-grievance</code></li>
+    <li>Voice calls need a Sarvam key: put <code>SARVAM_API_KEY=…</code> in a <code>.env</code> file at the root.</li>
+    <li>Tests: <code>cd runtime &amp;&amp; uv run pytest</code> (no keys needed)</li>
+  </ul>
+  <p class="lead" style="margin-top:30px">Our aim: anyone in Tamil Nadu can report a civic problem in the words they already use, and have it reach the right office the first time.</p>
+</section>
+
+</body>
+</html>

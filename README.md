@@ -1,7 +1,7 @@
 ---
 id: voice-agent.notebook
-version: 13
-content_sha256: 22196e2eec7b3d79de2f35f4a535e69342526f3240d6418cbbc33f531345e3ad
+version: 14
+content_sha256: b2346f41123616f72360ce5a0173e828044014bba98d223e5034515657eaef02
 type: index
 title: Voice agent project notebook
 description: Entry point for resuming and updating the fixed project notebook.
@@ -15,6 +15,20 @@ sections:
 ---
 
 # Voice agent project notebook
+
+## Run the demo
+
+NammaKural Voice is a Tamil, Tanglish and English voice agent that turns a civic complaint into a confirmed, correctly routed grievance draft for human review. From the repository root:
+
+```
+docker compose up --build
+```
+
+- It needs no keys to start. Studio is at http://localhost:8000. Read its sign-in token with `docker compose logs secrets`.
+- The caller page is at http://localhost:8000/call?agent=civic-grievance. Use a browser on the same machine and allow the microphone.
+- Voice calls need Sarvam. Put `SARVAM_API_KEY=...` in a `.env` file at the root (git-ignored) and run the command again. Without the key, calls fail with a clear error.
+- The checks need no keys: `cd runtime`, then `uv sync --locked --python 3.11` and `uv run pytest`.
+- If ports 8000 or 7880 are taken, set `DEMO_HTTP_PORT`, `DEMO_LIVEKIT_PORT`, `DEMO_RTC_TCP_PORT` and `DEMO_RTC_UDP_PORT`.
 
 Start with [Current state](STATE.md). The active work is the **Layer 3 cycle for the Tamil Nadu civic grievance launch**, alongside the open Layer 1 gates. All four layers are planned, the nammakural-studio code is ported into the layer packages, and the agent design is flow-driven and conversational on Sarvam. React calls survive link drop, jitter, and burst loss in the lab. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk)
 
