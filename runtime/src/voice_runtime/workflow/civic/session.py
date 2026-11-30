@@ -86,6 +86,8 @@ class DraftSaveFailed(Exception):
 
 # Fields whose answer is the caller's own words: a bare reply to the question fills them.
 BARE_ANSWER_FIELDS = ("location_landmark", "issue_detail")
+# Yes-or-no fields: a spoken yes or no answers them.
+YES_NO_FIELDS = ("contact_consent",)
 
 
 @dataclass(frozen=True)
@@ -503,9 +505,14 @@ class GrievanceSession:
 
     def _take_bare_answer(self, asked: Goal, text: str) -> None:
         """A bare reply to a free-text question fills that field when no reading did, so the call moves on."""
-        if asked.kind == "ask_field" and asked.field in BARE_ANSWER_FIELDS and text.strip():
-            if not self._filled(asked.field):
-                self._set(asked.field, text.strip(), "valid", "answer")
+        if asked.kind != "ask_field" or not text.strip() or self._filled(asked.field or ""):
+            return
+        if asked.field in BARE_ANSWER_FIELDS:
+            self._set(asked.field, text.strip(), "valid", "answer")
+        elif asked.field in YES_NO_FIELDS:  # the same yes and no words as call consent
+            ans = consent_answer(text, self.locale_cfg["consent_words"])
+            if ans is not None:
+                self._set(asked.field, "yes" if ans else "no", "valid", "answer")
 
     def _is_correction(self, text: str) -> bool:
         """A correction verb or a negation from the locale data. It reopens a sealed draft only when the

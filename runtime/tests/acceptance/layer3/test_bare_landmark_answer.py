@@ -30,3 +30,23 @@ def test_an_issue_read_only_by_the_llm_keeps_the_callers_words_as_its_detail(tmp
         assert snap.next_goal.field != "issue_detail"
 
     asyncio.run(run())
+
+
+def test_a_spoken_yes_or_no_answers_the_contact_consent_question(tmp_path):
+    async def run():
+        s = GrievanceSession("c3", store=SQLiteDraftStore(str(tmp_path / "d.db")), agent_version="x", language="ta-IN")
+        s.answer_consent("சரி")
+        for _ in range(8):  # answer whatever is asked until contact consent comes up
+            snap = s.snapshot()
+            if snap.next_goal.field == "contact_consent":
+                break
+            answers = {"issue": "தெருவிளக்கு எரியல", "location": "அண்ணா நகர்"}
+            await s.apply(TurnEvidence("அண்ணா நகர் டவர் பார்க் பின்னாடி தெருவிளக்கு எரியல", slot_readings=answers),
+                          expected_revision=s.revision)
+            await s.apply(TurnEvidence("டவர் பார்க் கேட்"), expected_revision=s.revision)
+        assert s.snapshot().next_goal.field == "contact_consent"
+        after = await s.apply(TurnEvidence("வேண்டாம்"), expected_revision=s.revision)
+        assert after.fields["contact_consent"].value == "no"
+        assert after.next_goal.field != "contact_consent"
+
+    asyncio.run(run())
