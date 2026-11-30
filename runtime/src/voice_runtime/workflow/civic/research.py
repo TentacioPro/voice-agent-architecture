@@ -167,6 +167,16 @@ def _is_tamil(s: str) -> bool:
     return any("஀" <= ch <= "௿" for ch in s)
 
 
+def district_localities(districts: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    """(district, name) for each Latin-script sub-area in the district file: its localities."""
+    out = []
+    for d in districts:
+        aliases = [a for a in d.get("aliases", []) if not a.lower().startswith("ward ")]
+        city = _city_level(aliases)
+        out += [(d["name"], a) for a in aliases if a not in city and not _is_tamil(a)]
+    return out
+
+
 def _city_level(aliases: list[str]) -> set[str]:
     """The district file lists a district's own names first (Latin, then Tamil script), then its sub-areas.
 
@@ -546,7 +556,7 @@ class CivicPlugin:
 
     def _lgd_read(self, r: Reading, text: str) -> Reading:
         assert self.lgd is not None
-        mentions = self.lgd.mentions(text, self._stop)
+        mentions = self.lgd.mentions(text, self._stop, localities=True)
         if r.place is not None:  # the research gazetteer resolved the place; LGD adds its code
             cands = tuple(dict.fromkeys(self._lgd_enrich(p, mentions) for p in r.place_candidates))
             place = self._lgd_enrich(r.place, mentions)
@@ -557,15 +567,29 @@ class CivicPlugin:
             return r
         places = mentions[0]
         if len(places) == 1:
-            p = self._lgd_place(places[0])
+            m = places[0]
+            p = self._locality_place(m) if m.kind == "locality" else self._lgd_place(m)
             return replace(r, place=p, place_candidates=(p,))
         districts = {m.district for m in places}
         by = "district" if len(districts) > 1 else "panchayat"
-        options = tuple(LgdOption(m.bodies[0].lgd_code if len(m.bodies) == 1 else m.lgd_code,
+        options = tuple(self._locality_option(m) if m.kind == "locality" else
+                        LgdOption(m.bodies[0].lgd_code if len(m.bodies) == 1 else m.lgd_code,
                                   m.bodies[0].name if len(m.bodies) == 1 else m.name, m.district) for m in places)
         p = Place(districts.pop() if len(districts) == 1 else None, None, None, 0.5, f"{self.lgd.ref}:ambiguous",
                   lgd_name=places[0].name, lgd_options=options, lgd_disambiguate_by=by)
         return replace(r, place=p, place_candidates=(p,))
+
+    def _locality_place(self, m: Any) -> Place:
+        """A research locality named by its Tamil-script alias: the research body for its district."""
+        p = self.router._primary_local_body(m.district)
+        return self._lgd_enrich(replace(p, source=f"{self.lgd.ref if self.lgd else ''}:{m.entry_id}"), [])
+
+    def _locality_option(self, m: Any) -> LgdOption:
+        p = self.router._primary_local_body(m.district)
+        body = self.lgd.joined_body(p.local_body) if self.lgd is not None else None
+        if body is not None:
+            return LgdOption(body.lgd_code, body.name, m.district)
+        return LgdOption("", p.local_body or f"{m.district} district", m.district)
 
     def _alias_guard(self, place: Place, phrase: str) -> Place:
         """A district-file alias that names other LGD local bodies, and not the mapped one, is a conflict."""

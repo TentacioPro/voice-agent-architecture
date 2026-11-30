@@ -212,6 +212,58 @@ def add_aliases(entries: Iterable[Mapping[str, Any]], pairs: list[Pair], meta: M
     return entries, prov, report
 
 
+def locality_aliases(localities: list[tuple[str, str]], pairs: list[Pair], entries: Iterable[Mapping[str, Any]],
+                     meta: Mapping[str, str]) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    """Tamil-script aliases for research localities (district, Latin name), by the same rule as LGD places.
+
+    Each alias lists `ambiguous_with`: the LGD places and other localities its key also lands on.
+    """
+    by_word: dict[str, Counter[str]] = defaultdict(Counter)
+    attest: dict[tuple[str, str], list[Pair]] = defaultdict(list)
+    for p in pairs:
+        by_word[p.roman][p.native] += 1
+        attest[(p.roman, p.native)].append(p)
+    spellings = {w: [t for t, _ in sorted(c.items(), key=lambda kv: (-kv[1], kv[0]))[:MAX_PER_WORD]]
+                 for w, c in by_word.items()}
+    index = LgdIndex(Pack("tmp", "tmp", {}, tuple(entries)))
+    prov: dict[str, dict[str, Any]] = {}
+    out: list[dict[str, Any]] = []
+    for district, name in localities:
+        words = _words(name)
+        if not words or any(w not in spellings for w in words):
+            continue
+        seen: set[str] = set()
+        aliases = []
+        for combo in itertools.islice(itertools.product(*(spellings[w] for w in words)), MAX_PER_NAME):
+            form = " ".join(combo)
+            if name_key(form) in seen:
+                continue
+            seen.add(name_key(form))
+            used = sorted({p for w, t in zip(words, combo, strict=True) for p in attest[(w, t)]},
+                          key=lambda p: (p.file, p.uid))
+            for p in used:
+                prov.setdefault(provenance_id(p.source, meta["retrieved_on"]), _record(p.source, meta))
+            aliases.append({"form": form, "derived_from": name, "rule": RULE,
+                            "pairs": [{"id": f"{p.file}#{p.uid}", "source": f"aksharantar:{p.source}"} for p in used]})
+        out.append({"district": district, "name": name, "aliases": aliases})
+    keys: dict[str, set[str]] = defaultdict(set)
+    for loc in out:
+        for a in loc["aliases"]:
+            keys[name_key(a["form"])].add(f"locality:{loc['district']}:{loc['name']}")
+    for loc in out:
+        me = f"locality:{loc['district']}:{loc['name']}"
+        for a in loc["aliases"]:
+            k = name_key(a["form"])
+            ids = index.place_ids(k)
+            others = sorted((keys[k] - {me}) | set(ids))
+            if others:
+                a["ambiguous_with"] = others
+    doc = {"rule": RULE, "retrieved_on": meta["retrieved_on"],
+           "about": "Tamil-script aliases for the district file's localities, for matching only (D048).",
+           "localities": out}
+    return doc, prov
+
+
 def _had_tamil(entry: Mapping[str, Any], new: list[dict[str, Any]]) -> bool:
     """Whether the entry had a Tamil-script name or alias before this rule's aliases."""
     old = [n["text"] for n in entry["names"]["official"]] + [

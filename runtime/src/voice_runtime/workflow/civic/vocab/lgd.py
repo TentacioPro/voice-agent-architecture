@@ -99,7 +99,15 @@ class LgdIndex:
                 self._keys[name_key(n["text"])].add(e["id"])
             for r in e["names"].get("recognition", []):
                 self._keys[name_key(r["form"])].add(e["id"])
-        self._keys.pop("", None)
+        self._locality_keys: dict[str, set[str]] = defaultdict(set)
+        for loc in (pack.extras.get("locality_aliases.json") or {}).get("localities", []):
+            # research localities by their Tamil-script aliases: places with no LGD code of their own
+            e = {"id": f"locality:{loc['district']}:{loc['name']}", "kind": "locality", "lgd_code": "",
+                 "names": {"official": [{"text": loc["name"], "lang": "en"}]}, "parent": {"district": loc["district"]}}
+            self._by_id[e["id"]] = e
+            for a in loc["aliases"]:
+                self._locality_keys[name_key(a["form"])].add(e["id"])
+        self._locality_keys.pop("", None)
         # A union or district panchayat named after a town stands for that town's urban body (D049).
         town = {(e["parent"].get("district"), name_key(n["text"])): e["lgd_code"]
                 for e in pack.entries if e["id"].startswith("lgd:ulb:") for n in e["names"]["official"]}
@@ -151,6 +159,11 @@ class LgdIndex:
         return Body(code, e["kind"], en[0] if en else official_names(e)[0], e["parent"].get("district"),
                     e["parent"].get("parent_lgd"))
 
+    def place_ids(self, key: str) -> list[str]:
+        """The distinct places (as `mentions` counts them) that one name key lands on."""
+        ids = self._keys.get(key)
+        return [p.entry_id for p in self._places(ids, key)] if ids else []
+
     def collisions(self) -> dict[str, list[str]]:
         """Name keys that land on two or more different places (as `mentions` counts them), with their IDs."""
         out = {}
@@ -159,8 +172,12 @@ class LgdIndex:
                 out[key] = sorted(p.entry_id for p in places)
         return dict(sorted(out.items()))
 
-    def mentions(self, text: str, stop: Iterable[str] = ()) -> list[tuple[PlaceMatch, ...]]:
-        """Each place mention in the text, longest first and not overlapping, as its distinct places."""
+    def mentions(self, text: str, stop: Iterable[str] = (), localities: bool = False) -> list[tuple[PlaceMatch, ...]]:
+        """Each place mention in the text, longest first and not overlapping, as its distinct places.
+
+        With `localities`, research localities named by their Tamil-script aliases count too, as places of
+        kind `locality` with no LGD code; routing maps each to the research body for its district.
+        """
         stop_keys = {word_key(w) for w in stop}
         words = [word_key(w) for w in _WORD.findall(unicodedata.normalize("NFC", text or "").casefold())]
         found: list[tuple[PlaceMatch, ...]] = []
@@ -173,7 +190,7 @@ class LgdIndex:
                 key = " ".join(words[i : i + n])
                 if n == 1 and (key in stop_keys or (key.isascii() and len(key) < MIN_LATIN_KEY)):
                     continue
-                ids = self._keys.get(key)
+                ids = self._keys.get(key, set()) | (self._locality_keys.get(key, set()) if localities else set())
                 if ids:
                     taken |= span
                     found.append(self._places(ids, key))
