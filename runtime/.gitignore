@@ -7,3 +7,4 @@ artifacts/
 node_modules/
 test-diagnostics.log
 /data/
+.vocab-cache/

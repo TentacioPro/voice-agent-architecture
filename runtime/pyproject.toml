@@ -24,6 +24,7 @@ dev = [
     "pytest==8.4.2",
     "playwright==1.65.1",
     "ruff==0.17.5",
+    "defusedxml==0.7.1",
 ]
 
 [tool.pytest.ini_options]
