@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 26
-content_sha256: 351e7641193baaa26a8d879d4439b6af6340d2de96e3ae2057aef516a8360511
+version: 27
+content_sha256: 9f2088beb7ea1ddb710c9bdc5e1ab166a5f0baa515dcae28e0881d4d0315936d
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -410,15 +410,16 @@ Not run after the rebase: the lab gates, because the guard now refuses them whil
 
 ## E029 — Layer 4 Studio checks
 
-**2026-11-30** · Branch `claude/layer4-phase-a-planning-8ddd02`, based on `4bf90a7`. [D054](DECISIONS.md#d054--layer-4-studio-implementation-choices)
+**2026-11-30** · Branch `claude/layer4-phase-a-planning-8ddd02`, built on `4bf90a7` and rebased onto `main` at `d50f8f2`. [D054](DECISIONS.md#d054--layer-4-studio-implementation-choices)
 
 - **Red first.** The approved Phase A set gave `62 failed`. With the checks for the owner's ten answers added, `85 failed, 2 passed` of 87.
 - **Green.** `uv run --locked pytest -q -m layer4 tests/acceptance/layer4` gave `2 failed, 86 passed` with the dry-run check added in the health review. The two failures are `test_version_pins.py:95`: no `filing_claims` and no `emergency_clips` pack is pinned, because Layer 2's packs are not on this branch's base.
-- **Other gates.** `uv run --locked pytest -q -m layer3` gave `264 passed, 104 deselected`. Ruff was clean.
+- **After the rebase.** With Layer 2's packs on the base, the filing-claim pin passed and the emergency-clip pin failed: `release.lab.yaml` had no top-level `version`. `make_lab_clips.py` now writes the release's and every clip's version from one constant (`0fc0068`). Then `-m layer4` gave `88 passed`, `-m layer2 tests/acceptance/layer2` gave `67 passed, 1 xfailed` (the existing D050 marker), and `-m layer3` gave `316 passed, 178 deselected`.
+- **Other gates.** Before the rebase, `-m layer3` gave `264 passed, 104 deselected`. Ruff was clean.
 - **Studio UI.** In a lab browser with two local test tokens: the coverage tab is gone; a Creator-only person sees Publish disabled with "Publishing needs the Publisher role" and the reviewer queue's role notice; a person with all four roles sees the queue's empty state.
 - **Health review.** The retention dry run returned nothing; it now counts the rows due. Accepted for now: the reviewer queue reads the whole draft store on each load, and a full rate limiter scans every tracked key for each new caller.
 
-Not verified: the rollback reason form in a browser (the lab database had no published revision), any live or hosted call, the LiveKit RPC allowlist in the worker, and the Layer 2 packs' pins until the rebase onto `main`.
+Not verified: the rollback reason form in a browser (the lab database had no published revision), any live or hosted call, the LiveKit RPC allowlist in the worker, and production pins of reviewed Layer 2 packs, which are still candidates.
 
 ## Record the next run
 
