@@ -1,0 +1,90 @@
+# One command, no keys: `docker compose up --build`, then open http://localhost:8000 (Studio) or
+# http://localhost:8000/call?agent=civic-grievance (the caller page). The Studio sign-in token is printed by the
+# `secrets` service: `docker compose logs secrets`. Voice calls need Sarvam: put SARVAM_API_KEY=... in a `.env`
+# file next to this one (git-ignored). Without it the stack still starts and calls fail with a clear error.
+# Local only: every port binds to 127.0.0.1 and the LiveKit keys below are fixed demo values, not secrets.
+name: voice-agent-demo
+
+x-livekit-keys: &livekit-keys
+  LIVEKIT_API_KEY: demolocal
+  LIVEKIT_API_SECRET: demo-local-credentials-only-not-a-secret
+
+x-app: &app
+  build: ./runtime
+  image: voice-agent-demo:local
+  volumes:
+    - demo-secrets:/secrets:ro
+    - ./runtime/studio:/app/studio:ro
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  depends_on:
+    secrets:
+      condition: service_completed_successfully
+
+services:
+  secrets:
+    build: ./runtime
+    image: voice-agent-demo:local
+    user: "0"
+    entrypoint: ["/app/.venv/bin/python", "/app/scripts/demo/bootstrap.py"]
+    volumes:
+      - demo-secrets:/secrets
+      - ./runtime/scripts/demo:/app/scripts/demo:ro
+
+  livekit:
+    image: livekit/livekit-server:v1.13.11@sha256:25cd902de7cacbd5f1f779f6a6ac1eae20ba8f56b0935934ce6b0ab80d1e3d20
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: ${DEMO_RTC_TCP_PORT:-7881}
+          udp_port: ${DEMO_RTC_UDP_PORT:-7882}
+          use_external_ip: false
+          node_ip: 127.0.0.1
+        keys:
+          demolocal: demo-local-credentials-only-not-a-secret
+    ports:
+      - "127.0.0.1:${DEMO_LIVEKIT_PORT:-7880}:7880"
+      - "127.0.0.1:${DEMO_RTC_TCP_PORT:-7881}:${DEMO_RTC_TCP_PORT:-7881}"
+      - "127.0.0.1:${DEMO_RTC_UDP_PORT:-7882}:${DEMO_RTC_UDP_PORT:-7882}/udp"
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    entrypoint: ["sh", "-c", "set -a; . /secrets/demo.env; set +a; exec /app/.venv/bin/uvicorn voice_runtime.studio_platform.studio.app:app --host 0.0.0.0 --port 8000"]
+    environment:
+      <<: *livekit-keys
+      LIVEKIT_URL: ws://livekit:7880
+      LIVEKIT_PUBLIC_URL: ws://localhost:${DEMO_LIVEKIT_PORT:-7880}
+      STUDIO_AGENT_NAME: studio-runtime
+      STUDIO_DB_PATH: /tmp/studio.db
+      STUDIO_PUBLIC_AGENTS: civic-grievance,helpline-guide
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      PYTHONPATH: /app/src
+    ports:
+      - "127.0.0.1:${DEMO_HTTP_PORT:-8000}:8000"
+
+  worker:
+    <<: *app
+    entrypoint: ["sh", "-c", "set -a; . /secrets/demo.env; set +a; exec /app/.venv/bin/python /app/src/voice_runtime/voice/worker.py start"]
+    environment:
+      <<: *livekit-keys
+      LIVEKIT_URL: ws://livekit:7880
+      STUDIO_API_URL: http://api:8000
+      STUDIO_AGENT_NAME: studio-runtime
+      VOICE_RELEASE_MANIFEST: /app/src/voice_runtime/voice/data/release.lab.yaml
+      VOICE_EMERGENCY_CLIPS_DIR: /app/src/voice_runtime/voice/data/emergency_clips_lab
+      VOICE_DRAFT_DB: /tmp/voice-drafts.sqlite3
+      SARVAM_API_KEY: ${SARVAM_API_KEY:-}
+      PYTHONPATH: /app/src
+    depends_on:
+      secrets:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
+      livekit:
+        condition: service_started
+
+volumes:
+  demo-secrets:

@@ -84,6 +84,10 @@ class DraftSaveFailed(Exception):
     """The draft store refused a write; nothing that depends on it (the seal, the receipt) happened."""
 
 
+# Fields whose answer is the caller's own words: a bare reply to the question fills them.
+BARE_ANSWER_FIELDS = ("location_landmark",)
+
+
 @dataclass(frozen=True)
 class TurnEvidence:
     text: str
@@ -488,12 +492,20 @@ class GrievanceSession:
             self._turns += 1
             frozen = self.sealed and not self._is_correction(scrubbed.redacted_text)
             before = {k: f.value for k, f in self._fields.items()}
+            asked = self._next_goal()
             if self.legacy is None and not frozen:
                 self._read(scrubbed.redacted_text, readings)
+                self._take_bare_answer(asked, scrubbed.redacted_text)
             if {k: f.value for k, f in self._fields.items()} != before:
                 self._revision += 1
             self._save()
             return self.snapshot()
+
+    def _take_bare_answer(self, asked: Goal, text: str) -> None:
+        """A bare reply to a free-text question fills that field when no reading did, so the call moves on."""
+        if asked.kind == "ask_field" and asked.field in BARE_ANSWER_FIELDS and text.strip():
+            if not self._filled(asked.field):
+                self._set(asked.field, text.strip(), "valid", "answer")
 
     def _is_correction(self, text: str) -> bool:
         """A correction verb or a negation from the locale data. It reopens a sealed draft only when the

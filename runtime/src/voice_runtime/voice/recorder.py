@@ -84,8 +84,9 @@ class Recorder:
                 log.warning("recorder post failed (%s), %d events queued", type(e).__name__, len(self._q))
                 await asyncio.sleep(1.0)
                 return False
-            for _ in batch:
-                self._q.popleft()
+            for _ in batch:  # a concurrent flush may already have taken some of this batch
+                if self._q:
+                    self._q.popleft()
         return True
 
     async def aclose(self) -> None:

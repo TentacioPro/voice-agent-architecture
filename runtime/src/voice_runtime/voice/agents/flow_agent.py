@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any
@@ -74,11 +75,16 @@ class SessionSink:
             yield frame
 
 
+SPEAKABLE = re.compile(r"[A-Za-z஀-௿]")
+
+
 class TTSSynth:
     def __init__(self, tts: Any) -> None:
         self.tts = tts
 
     async def stream(self, text: str, language: str) -> AsyncIterator[Any]:
+        if not SPEAKABLE.search(text):  # Sarvam refuses text with no Tamil or Latin letter (a 400 that fails the turn)
+            return
         async with self.tts.synthesize(text) as audio:
             async for ev in audio:
                 yield ev.frame

@@ -7,6 +7,7 @@ release, and runs every turn through the `TurnRunner`. Run: `python src/voice_ru
 """
 
 import asyncio
+import functools
 import json
 import logging
 import os
@@ -132,77 +133,86 @@ def trace_sinks(web: WebTrace, recorder: Recorder | None) -> tuple:
     return (to_web, to_recorder)
 
 
-def build_server(release: RuntimeRelease) -> AgentServer:
+@functools.cache
+def cached_release() -> RuntimeRelease:
+    return load_release()
+
+
+def prewarm(process: JobProcess) -> None:
+    """Module-level so the job process can be started by pickling it (forkserver on Linux)."""
+    from livekit.plugins import silero
+
+    release = cached_release()
     clips_dir = Path(os.environ.get("VOICE_EMERGENCY_CLIPS_DIR", "emergency_clips"))
+    process.userdata["vad"] = silero.VAD.load()
+    needed = required_clips(default_locale(), release.languages)
+    process.userdata["emergency"] = EmergencyAudio.for_release(release, clips_dir, needed)  # refuses if incomplete
+    process.userdata["store"] = SQLiteDraftStore(os.environ.get("VOICE_DRAFT_DB", "drafts.sqlite3"))
 
-    def prewarm(process: JobProcess) -> None:
-        from livekit.plugins import silero
 
-        process.userdata["vad"] = silero.VAD.load()
-        needed = required_clips(default_locale(), release.languages)
-        process.userdata["emergency"] = EmergencyAudio.for_release(release, clips_dir, needed)  # refuses if incomplete
-        process.userdata["store"] = SQLiteDraftStore(os.environ.get("VOICE_DRAFT_DB", "drafts.sqlite3"))
+async def handle_call(ctx: JobContext) -> None:
+    """Module-level, like `prewarm`, so the job process can pickle it."""
+    release = cached_release()
+    meta = json.loads(ctx.job.metadata or "{}")
+    web = WebTrace(ctx)
+    call_id = meta.get("call_id") or web.call_id or ctx.room.name
+    definition = await resolve_definition(meta.get("call_id"), release)
+    pin = pin_call(call_id, release, lambda: definition)
+    ctx.log_context_fields = {"call_id": call_id, "voice_release": release.id, "agent_version": definition.version}
+    recorder = Recorder(call_id) if os.environ.get("STUDIO_API_URL") else None
+    if recorder:
+        recorder.start()
+    web.event("worker_connecting")
 
-    server = AgentServer(setup_fnc=prewarm)
+    session = AgentSession(vad=ctx.proc.userdata["vad"], stt=build_stt(definition), tts=build_tts(definition),
+                           turn_handling=turn_handling(definition),
+                           aec_warmup_duration=float(definition.turn.get("aec_warmup_duration", 1.0)))
+    sink = SessionSink(session)
+    gate = PlaybackGate(sink)
+    sink.gate = gate
+    state = GrievanceSession(call_id, store=ctx.proc.userdata["store"], agent_version=definition.version,
+                             language=definition.language)
+    runner = TurnRunner(
+        session=state, pin=pin, gate=gate, reader=LLMReader(definition.understanding),
+        worder=LLMWorder(build_llm(definition.llm)), synth=TTSSynth(session.tts),
+        emergency_audio=ctx.proc.userdata["emergency"], filing_guard=FilingGuard.from_data(),
+        grounding_guard=GroundingGuard.from_research(),
+        trace=TurnTrace(pin, time.monotonic, trace_sinks(web, recorder)),
+    )
 
-    @server.rtc_session(agent_name=WORKER_NAME)
-    async def handle_call(ctx: JobContext) -> None:
-        meta = json.loads(ctx.job.metadata or "{}")
-        web = WebTrace(ctx)
-        call_id = meta.get("call_id") or web.call_id or ctx.room.name
-        definition = await resolve_definition(meta.get("call_id"), release)
-        pin = pin_call(call_id, release, lambda: definition)
-        ctx.log_context_fields = {"call_id": call_id, "voice_release": release.id, "agent_version": definition.version}
-        recorder = Recorder(call_id) if os.environ.get("STUDIO_API_URL") else None
+    async def publish_card(card: dict) -> None:
+        try:
+            await ctx.room.local_participant.publish_data(json.dumps(card, ensure_ascii=False), reliable=True,
+                                                          topic="nk.card")
+        except Exception as exc:  # the page may have left; the call goes on
+            logger.debug("card publish failed: %s", type(exc).__name__)
+
+    agent = FlowAgent(runner, publish_card=lambda c: asyncio.ensure_future(publish_card(c)))
+
+    @session.on("error")
+    def on_error(event) -> None:
+        web.event("worker_error")
+        logger.warning("model_error call_id=%s release=%s recoverable=%s type=%s", call_id, release.id,
+                       event.error.recoverable, type(event.error).__name__)
+
+    async def finish() -> None:
+        await agent.aclose()
         if recorder:
-            recorder.start()
-        web.event("worker_connecting")
+            await recorder.aclose()
 
-        session = AgentSession(vad=ctx.proc.userdata["vad"], stt=build_stt(definition), tts=build_tts(definition),
-                               turn_handling=turn_handling(definition),
-                               aec_warmup_duration=float(definition.turn.get("aec_warmup_duration", 1.0)))
-        sink = SessionSink(session)
-        gate = PlaybackGate(sink)
-        sink.gate = gate
-        state = GrievanceSession(call_id, store=ctx.proc.userdata["store"], agent_version=definition.version,
-                                 language=definition.language)
-        runner = TurnRunner(
-            session=state, pin=pin, gate=gate, reader=LLMReader(definition.understanding),
-            worder=LLMWorder(build_llm(definition.llm)), synth=TTSSynth(session.tts),
-            emergency_audio=ctx.proc.userdata["emergency"], filing_guard=FilingGuard.from_data(),
-            grounding_guard=GroundingGuard.from_research(),
-            trace=TurnTrace(pin, time.monotonic, trace_sinks(web, recorder)),
-        )
+    async def control(data) -> str:
+        return await agent.control(data.payload)
 
-        async def publish_card(card: dict) -> None:
-            try:
-                await ctx.room.local_participant.publish_data(json.dumps(card, ensure_ascii=False), reliable=True,
-                                                              topic="nk.card")
-            except Exception as exc:  # the page may have left; the call goes on
-                logger.debug("card publish failed: %s", type(exc).__name__)
+    ctx.add_shutdown_callback(finish)
+    await session.start(agent=agent, room=ctx.room, record=False,
+                        room_options=room_io.RoomOptions(close_on_disconnect=True))
+    ctx.room.local_participant.register_rpc_method("nk.control", control)
+    web.event("worker_ready")
 
-        agent = FlowAgent(runner, publish_card=lambda c: asyncio.ensure_future(publish_card(c)))
 
-        @session.on("error")
-        def on_error(event) -> None:
-            web.event("worker_error")
-            logger.warning("model_error call_id=%s release=%s recoverable=%s type=%s", call_id, release.id,
-                           event.error.recoverable, type(event.error).__name__)
-
-        async def finish() -> None:
-            await agent.aclose()
-            if recorder:
-                await recorder.aclose()
-
-        async def control(data) -> str:
-            return await agent.control(data.payload)
-
-        ctx.add_shutdown_callback(finish)
-        await session.start(agent=agent, room=ctx.room, record=False,
-                            room_options=room_io.RoomOptions(close_on_disconnect=True))
-        ctx.room.local_participant.register_rpc_method("nk.control", control)
-        web.event("worker_ready")
-
+def build_server(release: RuntimeRelease) -> AgentServer:
+    server = AgentServer(setup_fnc=prewarm)
+    server.rtc_session(agent_name=WORKER_NAME)(handle_call)
     return server
 
 
