@@ -28,7 +28,7 @@ from voice_runtime.voice.turn.emergency import EmergencyAudio
 from voice_runtime.voice.turn.guards import FilingGuard, GroundingGuard, GuardResult
 from voice_runtime.voice.turn.language import detect_language, markers_version
 from voice_runtime.voice.turn.playback import Generation, PlaybackGate
-from voice_runtime.voice.turn.providers import AudioChunk, CallerTurn, Reader, Synth, Worder
+from voice_runtime.voice.turn.providers import AudioChunk, CallerTurn, LLMReading, Reader, Synth, Worder
 from voice_runtime.voice.turn.trace import TurnTrace
 from voice_runtime.workflow.civic.research import find_phrase, tokens
 from voice_runtime.workflow.civic.session import NotReady, Snapshot, StaleRevision
@@ -51,6 +51,15 @@ class TurnOutcome:
     sealed: bool = False
     field: str | None = None
     language: str = ""
+
+
+@dataclass
+class _Speculation:
+    """An LLM reading started on the caller's pause, for one text and one revision (D051)."""
+
+    text: str
+    revision: int
+    task: asyncio.Task
 
 
 class _Superseded(Exception):
@@ -103,6 +112,8 @@ class TurnRunner:
         self._started: set[int] = set()
         self._routine = self._fallbacks = self._blocks = 0
         self._completed = False
+        self._spec: _Speculation | None = None
+        self._spec_count = 0
         self._call_id = f"{pin.call_id}#call"
         self.trace.emit("call_pinned", self._call_id, 0, level=pin.definition.level, language=pin.definition.language,
                         filing_claims=filing_guard.version, acknowledgements=self.acknowledgements.version,
@@ -129,6 +140,60 @@ class TurnRunner:
         tid = self._turn_id(False)
         return await self._own(lambda epoch: self._screen(action, revision, tid, epoch), tid)
 
+    def on_pause(self, text: str) -> None:
+        """The caller paused with stable STT text: start the LLM reading speculatively (D051). It never writes state
+        or speaks; the committed turn reuses it only for the same text and revision."""
+        snap = self.session.snapshot()
+        if self._closed or snap.consent != "granted" or not text.strip():
+            return
+        goal = snap.next_goal
+        if goal.speech != "llm" or not self._needs_reading(goal, text):
+            return
+        spec = self._spec
+        if spec is not None and spec.text == _norm(text) and spec.revision == snap.revision:
+            return  # the same pause reported twice
+        self._drop_speculation("speculation_discarded", "replaced")
+        self._spec_count += 1
+        tid = f"{self.pin.call_id}#spec{self._spec_count}"
+        self._spec = _Speculation(_norm(text), snap.revision, asyncio.ensure_future(self.reader.read(text, snap, tid)))
+        self.trace.emit("speculation_started", tid, snap.revision)
+
+    def on_resume(self) -> None:
+        """The caller resumed before the turn committed: cancel the speculative reading."""
+        self._drop_speculation("speculation_cancelled", "resumed")
+
+    def _drop_speculation(self, event: str, reason: str) -> None:
+        spec, self._spec = self._spec, None
+        if spec is not None:
+            spec.task.cancel()
+            self.trace.emit(event, f"{self.pin.call_id}#spec{self._spec_count}", spec.revision, reason=reason)
+
+    async def _speculated(self, text: str, snap: Snapshot, tid: str) -> LLMReading | None:
+        """The speculative reading, if it read this text at this revision; otherwise drop it and return None."""
+        spec = self._spec
+        if spec is None:
+            return None
+        if spec.text != _norm(text) or spec.revision != snap.revision:
+            self._drop_speculation("speculation_discarded", "text" if spec.text != _norm(text) else "revision")
+            return None
+        self._spec = None
+        try:
+            reading = await spec.task
+        except asyncio.CancelledError:
+            if self._epoch_cancelled():
+                raise
+            self.trace.emit("speculation_discarded", tid, snap.revision, reason="cancelled")
+            return None
+        except Exception as exc:  # a failed speculation falls back to reading at commit
+            self.trace.emit("speculation_discarded", tid, snap.revision, reason=type(exc).__name__)
+            return None
+        self.trace.emit("speculation_used", tid, snap.revision)
+        return LLMReading(spec.revision, tid, reading.slots)
+
+    def _epoch_cancelled(self) -> bool:
+        task = asyncio.current_task()
+        return task is not None and task.cancelling() > 0
+
     def supersede(self) -> None:
         """Barge-in: cancel the current generation, the worder, the synth, and any pending reading."""
         self._epoch += 1
@@ -142,6 +207,7 @@ class TurnRunner:
         if self._closed:
             return
         self._closed = True
+        self._drop_speculation("speculation_cancelled", "hang-up")
         work = self._work
         self.supersede()
         if work is not None:
@@ -206,6 +272,7 @@ class TurnRunner:
             triggered = verdict.triggered
         self.trace.emit("safety", tid, snap.revision, triggered=triggered, rule=snap.emergency.rule_code)
         if snap.next_goal.kind == "emergency_hold":
+            self._drop_speculation("speculation_discarded", "emergency")  # no LLM call stays open during guidance
             return self._emergency(tid, snap)
 
         # 2. understanding: the deterministic reader decides whether the LLM reading is needed; one apply per turn
@@ -215,10 +282,12 @@ class TurnRunner:
             read_at = snap.revision
             self.trace.emit("understood", tid, snap.revision, settled=not self._needs_reading(goal_before, turn.text))
             if self._needs_reading(goal_before, turn.text):
-                reading = await self.reader.read(turn.text, snap, tid)
+                reading = await self._speculated(turn.text, snap, tid) or await self.reader.read(turn.text, snap, tid)
                 self._live(epoch)
                 slots, read_at = dict(reading.slots), reading.revision
                 self.trace.emit("reading", tid, snap.revision, slots=sorted(slots))
+            else:
+                self._drop_speculation("speculation_discarded", "settled")
             try:
                 snap = await l3.apply(s, turn.text, turn.confidence, slots, expected_revision=read_at, turn_id=tid,
                                       emergency=verdict)

@@ -163,6 +163,8 @@ class FlowAgent(Agent):
         self.runner = runner
         self.publish_card = publish_card or (lambda c: None)
         self._tasks: set[asyncio.Task] = set()
+        self._finals: list[str] = []
+        self._interim = ""
 
     def _spawn(self, coro: Any) -> None:
         task = asyncio.create_task(coro)
@@ -176,12 +178,29 @@ class FlowAgent(Agent):
         self.publish_card(card(self.runner.session.snapshot()))
 
     async def on_enter(self) -> None:
+        self.session.on("user_input_transcribed", self._on_transcript)
+        self.session.on("user_state_changed", self._on_user_state)
         self._spawn(self.runner.start())
+
+    def _on_transcript(self, ev: Any) -> None:
+        if ev.is_final:
+            self._finals.append(ev.transcript)
+            self._interim = ""
+        else:
+            self._interim = ev.transcript
+
+    def _on_user_state(self, ev: Any) -> None:
+        """Speculative understanding (D051): read on the pause, cancel when the caller speaks again."""
+        if ev.new_state == "speaking":
+            self.runner.on_resume()
+        elif ev.old_state == "speaking":
+            self.runner.on_pause(" ".join([*self._finals, self._interim]).strip())
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         conf = getattr(new_message, "transcript_confidence", None)
         turn = CallerTurn(new_message.text_content or "", 0.9 if conf is None else max(conf, 0.0),
                           final_at=time.monotonic())
+        self._finals, self._interim = [], ""
         self._spawn(self.runner.run_turn(turn))
         raise StopResponse()
 
