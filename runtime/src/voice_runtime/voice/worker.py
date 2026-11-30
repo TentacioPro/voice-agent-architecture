@@ -22,7 +22,7 @@ from livekit.agents import AgentServer, AgentSession, JobContext, JobProcess, cl
 from voice_runtime.voice.agents.flow_agent import FlowAgent, LLMReader, LLMWorder, SessionSink, TTSSynth
 from voice_runtime.voice.definition import AgentDefinition, RuntimeRelease, pin_call
 from voice_runtime.voice.providers import build_llm, build_stt, build_tts, turn_handling
-from voice_runtime.voice.recorder import Recorder
+from voice_runtime.voice.recorder import Recorder, attach
 from voice_runtime.voice.turn.emergency import EmergencyAudio, required_clips
 from voice_runtime.voice.turn.guards import FilingGuard, GroundingGuard
 from voice_runtime.voice.turn.playback import PlaybackGate
@@ -167,7 +167,18 @@ async def handle_call(ctx: JobContext) -> None:
     session = AgentSession(vad=ctx.proc.userdata["vad"], stt=build_stt(definition), tts=build_tts(definition),
                            turn_handling=turn_handling(definition),
                            aec_warmup_duration=float(definition.turn.get("aec_warmup_duration", 1.0)))
+    if recorder:  # Studio's conversation, latency and state views read these events
+        attach(session, recorder)
+        recorder.emit("call_started", providers={"stt": dict(definition.stt), "llm": dict(definition.llm), "tts": dict(definition.tts)})
     sink = SessionSink(session)
+    if recorder:  # this agent speaks outside the chat history, so both sides go to Studio from here
+        sink.on_spoken = lambda text, cut: recorder.emit("message", role="assistant", text=text, interrupted=cut)
+
+        @session.on("user_input_transcribed")
+        def _caller_said(ev) -> None:
+            if ev.is_final and ev.transcript.strip():
+                recorder.emit("message", role="user", text=ev.transcript)
+
     gate = PlaybackGate(sink)
     sink.gate = gate
     state = GrievanceSession(call_id, store=ctx.proc.userdata["store"], agent_version=definition.version,

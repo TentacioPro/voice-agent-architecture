@@ -47,8 +47,21 @@ class SessionSink:
         self.session = session
         self.gate: PlaybackGate | None = None
         self._queues: dict[int, asyncio.Queue[rtc.AudioFrame | None]] = {}
+        self._texts: dict[int, list[str]] = {}
+        self.on_spoken: Callable[[str, bool], None] | None = None  # (what this generation said, interrupted)
+
+    def _note(self, chunk: AudioChunk) -> None:
+        said = self._texts.setdefault(chunk.generation, [])
+        if chunk.text and (not said or said[-1] != chunk.text):
+            said.append(chunk.text)
+
+    def _report(self, generation: int, interrupted: bool) -> None:
+        said = self._texts.pop(generation, None)
+        if said and self.on_spoken is not None:
+            self.on_spoken(" ".join(said), interrupted)
 
     def play(self, chunk: AudioChunk) -> None:
+        self._note(chunk)
         q = self._queues.get(chunk.generation)
         if q is None:
             q = self._queues[chunk.generation] = asyncio.Queue()
@@ -62,8 +75,11 @@ class SessionSink:
         q = self._queues.pop(generation, None)
         if q is not None:
             q.put_nowait(None)
+        self._report(generation, False)
 
     def clear(self) -> None:
+        for gen in list(self._texts):
+            self._report(gen, True)
         for q in self._queues.values():
             q.put_nowait(None)
         self._queues.clear()
