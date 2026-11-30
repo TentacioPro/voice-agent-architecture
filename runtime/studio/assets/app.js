@@ -108,22 +108,27 @@
 
   function signIn() {
     let msg = h("div");
-    const input = h("input", { type: "password", id: "tok", autocomplete: "off", spellcheck: "false" });
+    const user = h("input", { type: "text", id: "user", autocomplete: "username", spellcheck: "false", value: "admin" });
+    const pass = h("input", { type: "password", id: "pass", autocomplete: "current-password" });
     const form = h("form", { class: "stack", onsubmit: async (ev) => {
       ev.preventDefault();
-      token = input.value.trim();
       try {
+        const r = await fetch("/v1/login", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: user.value.trim(), password: pass.value }) });
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok) throw Object.assign(new Error((body.error && body.error.message) || `HTTP ${r.status}`), { status: r.status });
+        token = body.token;
         me = await api("/v1/me");
         try { sessionStorage.setItem(TOKEN_KEY, token); } catch (_) { /* session only */ }
         location.hash = "#/overview";
-      } catch (e) { token = null; msg.replaceChildren(errorBox(e)); }
+      } catch (e) { token = null; msg.replaceChildren(h("p", { class: "small", role: "alert" }, e.message)); }
     } },
-      h("label", { class: "f", for: "tok" }, "Operator token", h("span", { class: "h" }, "From data/admin-token.txt, or `python -m scripts.new_token operator`. Kept for this tab only.")),
-      input, h("button", { class: "btn primary", type: "submit" }, "Sign in"), msg);
+      h("label", { class: "f", for: "user" }, "Username"), user,
+      h("label", { class: "f", for: "pass" }, "Password", h("span", { class: "h" }, "The local demo uses admin / nammakural unless STUDIO_ADMIN_PASSWORD is set.")), pass,
+      h("button", { class: "btn primary", type: "submit" }, "Sign in"), msg);
     $app.replaceChildren(h("main", { class: "signin", id: "main" },
       h("div", { class: "org" }, h("div", { class: "mark" }, icon("mic")), h("div", {}, h("b", {}, "NammaKural Studio"), h("small", {}, "நம்ம குரல் · operator console"))),
-      h("div", { class: "panel" }, form),
-      h("p", { class: "xs muted", style: "margin-top:12px" }, "Operator routes are closed unless tokens are configured on the server. There is no default login.")));
+      h("div", { class: "panel" }, form)));
   }
 
   // ---------- Overview ----------

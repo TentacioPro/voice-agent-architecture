@@ -6,6 +6,7 @@ Run: uvicorn voice_runtime.studio_platform.studio.app:app --host 0.0.0.0 --port 
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import os
 import re
@@ -105,6 +106,26 @@ def readyz():
     }
     ok = all(v for k, v in checks.items() if k != "sarvam_key_present")
     return JSONResponse(status_code=200 if ok else 503, content={"ready": ok, "checks": checks})
+
+
+class Login(BaseModel):
+    username: str = Field(max_length=64)
+    password: str = Field(max_length=256)
+
+
+@app.post("/v1/login")
+def login(body: Login):
+    """Username and password sign-in for the admin (STUDIO_ADMIN_USER / STUDIO_ADMIN_PASSWORD). It hands back the
+    admin token from STUDIO_ADMIN_TOKEN_FILE, so every route keeps its token check. Off unless all three are set."""
+    user, pw = os.environ.get("STUDIO_ADMIN_USER", ""), os.environ.get("STUDIO_ADMIN_PASSWORD", "")
+    token_file = os.environ.get("STUDIO_ADMIN_TOKEN_FILE", "")
+    if not (user and pw and token_file and Path(token_file).exists()):
+        raise err(503, "login_not_configured", "username and password sign-in is not configured on this server")
+    ok = hmac.compare_digest(body.username.encode(), user.encode()) & hmac.compare_digest(body.password.encode(), pw.encode())
+    if not ok:
+        time.sleep(0.5)  # slows guessing
+        raise err(401, "bad_login", "wrong username or password")
+    return {"token": Path(token_file).read_text(encoding="utf-8").strip()}
 
 
 @app.get("/v1/me")

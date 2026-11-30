@@ -1,6 +1,6 @@
 # One command, no keys: `docker compose up --build`, then open http://localhost:8000 (Studio) or
-# http://localhost:8000/call?agent=civic-grievance (the caller page). The Studio sign-in token is printed by the
-# `secrets` service: `docker compose logs secrets`. Voice calls need Sarvam: put SARVAM_API_KEY=... in a `.env`
+# http://localhost:8000/call?agent=civic-grievance (the caller page). Studio sign-in: admin / nammakural
+# (set STUDIO_ADMIN_PASSWORD in .env to change it). Voice calls need Sarvam: put SARVAM_API_KEY=... in a `.env`
 # file next to this one (git-ignored). Without it the stack still starts and calls fail with a clear error.
 # Local only: every port binds to 127.0.0.1 and the LiveKit keys below are fixed demo values, not secrets.
 name: voice-agent-demo
@@ -61,6 +61,9 @@ services:
       STUDIO_DB_PATH: /tmp/studio.db
       STUDIO_PUBLIC_AGENTS: civic-grievance,helpline-guide
       STUDIO_DEMO_PUBLISH_SEED: "1"
+      STUDIO_ADMIN_USER: admin
+      STUDIO_ADMIN_PASSWORD: ${STUDIO_ADMIN_PASSWORD:-nammakural}
+      STUDIO_ADMIN_TOKEN_FILE: /secrets/admin-token.txt
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       PYTHONPATH: /app/src
     ports:
