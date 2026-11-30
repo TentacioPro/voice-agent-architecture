@@ -10,7 +10,7 @@ You say, in your own words, *"அண்ணா நகர் டவர் பா�
 
 It asks only for what's missing and reads the draft back. The draft is sealed after two confirmations, one spoken and one on screen. A person reviews every draft. The agent never files on anyone's behalf.
 
-**Deck:** [pitch/round2/NammaKural-Voice-Round2.pdf](pitch/round2/NammaKural-Voice-Round2.pdf) · **Team:** Abishek M · [LinkedIn](https://www.linkedin.com/in/abishek-maharajan/) · [Instagram](https://www.instagram.com/_abishek.m_/) · [GitHub](https://github.com/TentacioPro)
+**Demo video (2:49):** [youtu.be/4clPzcirlBQ](https://youtu.be/4clPzcirlBQ) · **Deck:** [pitch/round2/NammaKural-Voice-Round2.pdf](pitch/round2/NammaKural-Voice-Round2.pdf) · **Team:** Abishek M · [LinkedIn](https://www.linkedin.com/in/abishek-maharajan/) · [Instagram](https://www.instagram.com/_abishek.m_/) · [GitHub](https://github.com/TentacioPro)
 
 ---
 
