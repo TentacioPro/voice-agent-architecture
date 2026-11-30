@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 18
-content_sha256: 826b98e0db5dbf89b11af231f193f03d0dc150fc149c8b4d02e1fd9ac3d2615a
+version: 20
+content_sha256: 9864a83a74e000299aaeeb990a9202cc8b562a15951fea38c4e4f5ae7073cc36
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -53,7 +53,8 @@ sections:
   d045--vocabulary-as-versioned-data: Per-profile vocabulary with paired checks and recall-first safety lists.
   d046--gated-improvement-loop: Failures and corrections become versioned candidates behind the publish gate.
   d047--audit-corrections-to-the-layer-3-seam: Emergency wording, consent, frozen seals, and the seam's shape.
-  d048--open-dataset-vocabulary-pipeline: Offline candidate packs from LGD, Wikidata, Aksharantar, Dakshina, IndicVoices, and calls.
+  d048--open-dataset-vocabulary-pipeline: Offline candidate packs from LGD, Wikidata, Aksharantar, Dakshina, IndicVoices, and calls; amended for names, limits, gaps, size, collisions, and review.
+  d049--lgd-routing-implementation-choices: Gazetteer first, which LGD kinds are place mentions, name matching, and when a route goes to review.
 ---
 
 # Decision log
@@ -383,7 +384,7 @@ Failures from calls, reviewer corrections, and misheard words become candidate f
 
 ## D048 — Open-dataset vocabulary pipeline
 
-**User direction** · 2026-11-30 · Planned; not built.
+**User direction** · 2026-11-30 · LGD built as a candidate pack on `layer3-vocabulary`; the other sources are not started.
 
 An offline builder produces candidate vocabulary packs from open datasets and the project's own calls. Packs feed three things: per-call speech-to-text keyterms, entity aliases, and TTS pronunciations. Understanding stays LLM first. Vocabulary assists and never gatekeeps, so a word missing from a pack never blocks a field or a route.
 
@@ -397,4 +398,42 @@ An offline builder produces candidate vocabulary packs from open datasets and th
 - **Gate.** A pack ships only after its paired tests and a WER comparison show a gain with no new false matches. It is then pinned per agent version ([D045](#d045--vocabulary-as-versioned-data), [D046](#d046--gated-improvement-loop)).
 - **Order.** This is the next Layer 3 follow-up, LGD first.
 
-[Vocabulary sources](03-shared-context-workflow-and-actions.md#vocabulary-sources)
+**Amendment (user direction, 2026-11-30): official and recognition names.**
+
+- **Official names.** `names.official` holds LGD names, plus the Tamil district names from the Layer 3 labels. Each one cites its source. Only official names may be spoken or written into a petition.
+- **Recognition aliases.** `names.recognition` holds derived aliases: rule-based forms now, and transliteration forms later. Each one records its `derived_from` official name and its rule or source. They are used only for matching.
+- **The check.** A recognition alias must never reach speech, a speakable fact, a scripted prompt, or a stored draft.
+- **Districts of urban bodies.** An urban local body's district comes only from LGD's urban local body coverage report, never from research-data names.
+- **Village status.** Every LGD village enters the pack and carries its LGD `status`: Inhabitant, Un-Inhabitant, or Forest. Nothing is excluded by status. This corrects an earlier instruction that assumed an "existing" status.
+- **Localities.** LGD has no locality level inside a town. A neighbourhood such as Thiruvanmiyur resolves only to its urban local body, GCC (LGD 252294). Locality resolution is open and will come from a separate pack later.
+- **Parser.** LGD's `.xls` downloads are SpreadsheetML 2003 XML. They are read with `defusedxml` 0.7.1, a dev dependency pinned by hash, with size limits, and any DOCTYPE is refused.
+- **Per-report limits.** The defaults are 64 MB and 100,000 rows. Only the ULB ward-coverage report gets more, 128 MB and 250,000 rows, and only when the builder recognises it by its headers, never by its file name. The manifest records the override. The DOCTYPE scan streams in overlapping chunks.
+- **Urban bodies with no district.** An urban body with no coverage rows stays in the pack with `district: null` and a `gaps` entry in the manifest. Gandarvakottai Town Panchayat (306237) is the one case. It can never report `matched`: routing reports `not_available` and goes to review.
+- **Unions and blocks.** The rural route takes the panchayat union from each panchayat's parent in the local-body hierarchy. The block report is a cross-check only. Where they disagree, `jurisdiction_check` is `mismatch` and the case goes to review, never guessed.
+- **Recorded as open in the manifest.** These items are open:
+  - 1,689 villages not in the block report. Their urban status is unconfirmed, because the ward-coverage report has no village codes.
+  - The 36 blocks whose villages fall under several unions.
+  - The 141 villages with no panchayat.
+- **Size and format.** Provenance is kept once in the manifest and cited by ID from each entry. Empty fields are left out.
+  - `entries.jsonl` is gzipped and marked binary.
+  - The manifest records both sha256 values and the uncompressed size. The loader stays standard-library only and refuses to decompress past that size.
+  - The builder writes a hashed `CHANGES.md` against the previous version: added, removed, and changed counts with samples. A first version lists counts by kind.
+- **Collisions.** A village and its own panchayat with the same name resolve as one place. Different places with the same name are `ambiguous`. The routing result then carries what would settle it, the district first and then the panchayat, so the turn contract can ask.
+- **Research bodies without an exact join.** There is no fuzzy join. They go to a review list with their nearest LGD candidates, and the owner confirms them. Confirmed pairs go into `reviewed_joins.json` with reviewer and date. Until then they report `not_available`.
+- **One index per worker.** A pack is loaded and indexed once per worker process and shared by every call.
+- **Notebook checker.** `notebook_versions.py` skips `assets/data` paths, which hold versioned data such as a pack's `CHANGES.md`.
+- **Retired check.** The builder assertion that dropped an urban body with no coverage rows is retired for the decision above. The new assertion replaces it, and the retirement is recorded in the evidence log ([E023](TEST-EVIDENCE.md#e023--lgd-downloads-reader-and-candidate-pack)).
+
+[Vocabulary sources](03-shared-context-workflow-and-actions.md#vocabulary-sources) · [E023](TEST-EVIDENCE.md#e023--lgd-downloads-reader-and-candidate-pack) · [E024](TEST-EVIDENCE.md#e024--lgd-jurisdiction-routing)
+
+## D049 — LGD routing implementation choices
+
+**Implementation choice** · 2026-11-30 · Proposed in this cycle; open to review.
+
+- **Research gazetteer first.** The research gazetteer still resolves a place first. LGD adds the code of the research body it is joined to. LGD names supply a place only when the gazetteer finds none.
+- **Not place mentions.** Panchayat unions, blocks, and sub-districts are never place mentions, because many are named after a town (Hosur, Tiruppur, Tiruvannamalai). A caller saying the town means the urban body.
+- **Name matching.** Matching uses `phonetic_key_v1` for Latin script and the existing Tamil fold for Tamil script, on whole words of up to four tokens. Single romanized words shorter than four letters never match. Intent keywords, locatives, landmarks, and qualifiers are stopwords.
+- **Status.** Only `matched` leaves a route's status as it was. `mismatch`, `ambiguous`, and the `not_available` of a recorded gap all move a route to review, with the reason appended. A plain `not_available` (no pack, or an unjoined body) leaves the status as it was.
+- **Two-step commit.** The pack's manifest records the builder commit and whether the builder sources were dirty. The code was committed first and the pack second, so the recorded commit is true (`fef08d9`, `dirty: false`).
+
+[D048](#d048--open-dataset-vocabulary-pipeline) · [E024](TEST-EVIDENCE.md#e024--lgd-jurisdiction-routing)

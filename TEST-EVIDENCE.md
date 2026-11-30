@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 21
-content_sha256: 03684465e922f3ad0e9ec74195869b4225eb2e252f5e197593ee891965569e1c
+version: 22
+content_sha256: 4ee42e74e18a44b27e70d48bf203ded5791ced4f91ca42db60ec3998de4b7667
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -28,6 +28,8 @@ sections:
   e020--layer-3-checks-green: Layer 3 checks, import, today's callers, lint, and the Layer 1 gate after the cycle.
   e021--layer-3-audit-corrections: The audit's red checks, then green, with lint and the Layer 1 gate.
   e022--layer-3-health-review-on-main: The codebase-health review of main at 4042f59, lint, and 10 runs of the Layer 3 checks.
+  e023--lgd-downloads-reader-and-candidate-pack: Safe extraction, receipts, the SpreadsheetML reader, and the candidate pack's checks, red first.
+  e024--lgd-jurisdiction-routing: Jurisdiction, collision, real-pack routing, and shared-index checks, red first, then the full Layer 3 run.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -312,6 +314,59 @@ Not verified: the live path through `voice/agents/civic.py`, which still uses it
 - **Notebook.** `python runtime/scripts/notebook_versions.py` checked 12 documents with no changes before this update.
 
 Not run: the Layer 1 gate, because this review changed no media code. Its four-room case is still an open intermittent failure ([E020](#e020--layer-3-checks-green)). Not verified: the live path through `voice/agents/civic.py`, uploads, retrieval, photo-GPS conflicts, the tool ledger, Postgres, and the post-call outbox.
+
+## E023 — LGD downloads, reader, and candidate pack
+
+**2026-11-30** · Branch `layer3-vocabulary`, commits `d5652f3`, `2f9366f`, `fef08d9`, and `3790ad2`, rebased onto `main` at `e9f5636`. The red-first log is `runtime/artifacts/vocab/pack_format_red_2026-11-30.txt` (ignored). [D048](DECISIONS.md#d048--open-dataset-vocabulary-pipeline)
+
+- **Downloads.** Two LGD zips were downloaded by hand, because the site has a captcha. Each was copied unchanged into its own folder in the ignored `runtime/.vocab-cache/lgd/`, and the sha256 matched the original left in Downloads.
+  - `scripts/vocab/safe_unzip.py --list` found no absolute paths, no `..`, and no symlinks.
+  - Sizes were 68.5 MB uncompressed at 33.5× compression, and 98.3 MB at 78.7×.
+  - Every member name had colons, so files were extracted with `--colons-to-dashes`, and the receipt maps each original name. `RECEIPT.json` records the URL, retrieval time, licence text, and every sha256.
+- **Format.** All ten files are SpreadsheetML 2003 XML, with no DOCTYPE, entities, formulas, or links.
+- **ULB ward-coverage report.** It is 85.2 MB and 103,653 rows, split across two worksheets at Excel's 65,536-row limit. It read in 9.6 s under its header-chosen override. 649 of 650 ULBs get exactly one district; Gandarvakottai (306237) has none. GCC 252294 is in Chennai, Hosur 252399 in Krishnagiri, and Tambaram 252319 in Chengalpattu.
+- **Cross-check.**
+  - The village → GP mapping has 20,277 rows for 18,681 villages: 1,277 villages sit in 2–8 panchayats, and 1,815 have none.
+  - Statuses: Inhabitant 18,602, Un-Inhabitant 70, Forest 9.
+  - The block report covers 16,992 villages in 392 blocks. 356 blocks map to one panchayat union and 36 to several. 60 villages' unions differ from their block's main union.
+- **Red first, then green.** Each group failed on stubs or the old code, then passed:
+  - The reader: 11 checks, then the non-numeric index and continuation-sheet checks.
+  - The extractor.
+  - The pack format: 12 checks. Of the 3 name-format checks, 2 first passed vacuously, were tightened, and then all 3 failed on the old name format.
+  - The village-status check, against the old exclusion.
+  - The four fix checks. The parent-cycle check hung and was stopped after 20 s (exit 124).
+  - The 4 per-report override checks.
+  - The 7 gzip-format checks, including the decompression limit.
+  - The 3 builder review, reviewed, and `CHANGES` checks, against `2f9366f`.
+- **Guards.** These passed before their change, as expected: the chunk-edge DOCTYPE, default-limits, and refused-second-sheet checks.
+- **Retired check.** The `test_lgd_builder.py` assertion that dropped an urban body with no coverage rows was retired for the Gandarvakottai decision. The null-district and gap assertion replaced it, and the log records both.
+- **Pack.** `lgd_tn` 2026-11-30, status candidate, built at `fef08d9` with `dirty: false`.
+  - 33,079 entries; `entries.jsonl.gz` is 889,404 bytes, 13,925,113 uncompressed. A rebuild gave the same entries sha256 (`acf0bbe2…`).
+  - Load and verify take 0.54 s, and indexing 0.45 s.
+  - Official Tamil names cover 15,141 entries. 134 research bodies are joined; 25 are in `join_review.json`.
+
+Not verified: the 1,689 villages missing from the block report (urban status unconfirmed), the 25 review pairs, and any WER or false-match gate on speech.
+
+## E024 — LGD jurisdiction routing
+
+**2026-11-30** · Branch `layer3-vocabulary`, commits `fef08d9` and `3790ad2`. [D048](DECISIONS.md#d048--open-dataset-vocabulary-pipeline) · [D049](DECISIONS.md#d049--lgd-routing-implementation-choices)
+
+- **Red first.** Against the stubs, 16 checks failed:
+  - the 3 name checks;
+  - 5 synthetic jurisdiction and collision checks: no-district never `matched`, the union mismatch, a village with its own panchayat, the district question, and the panchayat question;
+  - 8 real-pack routing cases: three Thiruvanmiyur forms with Chennai, four towns, and Gandarvakottai.
+- **Guards.** The 4 similar-sounding cases passed vacuously at first. They were tightened to require a resolved local body, and then passed as guards.
+- **Further red first.** The reload check failed with `Place.__post_init__` removed. The shared-index check failed when `shared_index` loaded on every call.
+- **Green.** Results with the pack passed in:
+  - Thiruvanmiyur, Tiruvanmiyur, and திருவான்மியூர் with Chennai all give 252294 `matched`.
+  - Hosur gives 252399, Tambaram 252319, Tiruppur 252621, and Ambur 252391, all `matched`.
+  - Tiruvannamalai, Tirupathur, Thiruvarur, and Ambattur never get the wrong code.
+  - Gandarvakottai is `not_available` and goes to review.
+- **Full run.** `uv run --locked pytest -q -m layer3` gave `264 passed, 17 deselected`. The code commit alone, with the pack stashed, gave `251 passed`. Ruff and `npm --prefix web run lint` were clean, and `notebook_versions.py` checked 12 documents.
+- **Timing.** Reading a turn with the pack: median 2.50 ms and maximum 5.46 ms over 200 reads on this host. The default session, with no pack, is unchanged.
+- **Collisions.** 31,925 name keys. 4,461 former collisions resolve as one place. 3,781 stay ambiguous: 2,869 ask for the district and 912 for the panchayat.
+
+Not verified: any hosted or live call with the pack, since nothing live uses it. Also not verified: Tamil-only mentions of towns whose official Tamil name sits only on the panchayat union or revenue village, such as Hosur and Tambaram; the turn contract asking the disambiguation question, which is Layer 2; and the 25 research bodies, which report `not_available` until reviewed.
 
 ## Record the next run
 

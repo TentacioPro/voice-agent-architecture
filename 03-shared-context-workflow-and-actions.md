@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-03-context
-version: 10
-content_sha256: 4becf36c102aca075aff6c1d47e23b4aa27d049ab03f27f857c33b4682c742e2
+version: 12
+content_sha256: 9f6c4199f8e73e3a3b9c0a5d24d166a3da4d1cfc774af8cae36ebb627a5044a6
 type: layer
 title: Layer 3 — Shared context, workflow and actions
 description: Typed speech evidence, conversation memory, workflow policy, durable actions, and the civic grievance launch workflow.
@@ -10,7 +10,7 @@ sections:
   workflow-and-tool-policy: Permissions, exact confirmations, idempotency, and reconciliation.
   regression-targets: Stale lookups, uncertain writes, bilingual data, and handoff.
   layer-3-state-api: GrievanceSession, the snapshot Layer 2 reads, its routing data, and how to run its checks.
-  vocabulary-sources: The planned open-dataset pipeline for keyterms, aliases, and pronunciations, its licences, and its gate.
+  vocabulary-sources: The open-dataset pipeline, its licences and gate, and the candidate LGD pack with its jurisdiction rules.
   civic-grievance-launch-workflow: Language profiles, routing, typed fields, location, uploads, draft saving, and the closing receipt.
   emergency-path: Emergency button, detection, prerecorded guidance, and caller control.
   caller-access-and-data-rules: Service identity, adult pilot, sign-in, consent, Aadhaar, and third-party data.
@@ -92,11 +92,11 @@ uv run --locked python scripts/import_tn_research.py --repo D:/NammaKural
 
 ## Vocabulary sources
 
-Planned under [D048](DECISIONS.md#d048--open-dataset-vocabulary-pipeline); nothing is built yet. An offline builder turns open datasets and the project's own calls into **candidate** vocabulary packs. A candidate becomes a versioned pack only through the gate below ([D045](DECISIONS.md#d045--vocabulary-as-versioned-data), [D046](DECISIONS.md#d046--gated-improvement-loop)).
+Under [D048](DECISIONS.md#d048--open-dataset-vocabulary-pipeline). LGD is built as a candidate pack on `layer3-vocabulary`; the other sources are not started. An offline builder turns open datasets and the project's own calls into **candidate** vocabulary packs. A candidate becomes a versioned pack only through the gate below ([D045](DECISIONS.md#d045--vocabulary-as-versioned-data), [D046](DECISIONS.md#d046--gated-improvement-loop)).
 
 | Source | What it gives | Licence |
 |---|---|---|
-| LGD (Local Government Directory) | Official codes for districts, local bodies, and villages, and their names. This fills `lgd_code` and lets routing report a real jurisdiction check. | Government open data; confirm the terms before import |
+| LGD (Local Government Directory) | Official codes for districts, local bodies, and villages, and their names. This fills `lgd_code` and lets routing report a real jurisdiction check. | LGD copyright policy: reproduce accurately, not in a derogatory way, and acknowledge the source |
 | Wikidata | Labels and aliases for places, departments, and schemes, in Tamil and English | CC0 |
 | AI4Bharat Aksharantar | Word pairs for transliterating between Tamil script and romanized Tamil | Confirm before import |
 | Google Dakshina | Tamil romanization pairs, as a second transliteration source | Confirm before import |
@@ -110,6 +110,20 @@ OpenStreetMap-derived data is ODbL share-alike, so it stays in a separate pack a
 - **Role.** Understanding stays LLM first. A pack only adds candidates and hints. It never blocks a field, a place, or a route, and safety lists stay recall first and escalate only.
 - **Gate.** A pack ships only when its paired tests pass and a WER comparison on held-out speech shows a gain with no new false matches. It is then pinned per agent version, and the snapshot's `versions` records it.
 - **Order.** LGD comes first, because it closes the jurisdiction-code gap. Wikidata aliases and transliteration follow, then IndicVoices WER sets, then call-derived candidates.
+- **Built: the candidate LGD pack.**
+  - **Pack.** `lgd_tn` 2026-11-30 lives in `workflow/civic/assets/data/vocab/lgd_tn/` with status candidate. It holds 33,079 entries, gzipped to 0.89 MB, built at `fef08d9`.
+  - **Gaps and open items.** The manifest lists the gap (Gandarvakottai, no district), the union cross-check, and the open items: 1,689 villages not in the block report, 36 multi-union blocks, and 141 villages with no panchayat.
+  - **Review list.** `join_review.json` holds the 25 research bodies that wait for the owner's review.
+  - **Use.** A session uses the pack only through `CivicPlugin(lgd=shared_index(path))`. The default session and every live agent are unchanged.
+  - **Evidence.** [E023](TEST-EVIDENCE.md#e023--lgd-downloads-reader-and-candidate-pack) · [E024](TEST-EVIDENCE.md#e024--lgd-jurisdiction-routing)
+- **Jurisdiction check.** With a pack, routing reports one of four results:
+  - `matched`: the LGD body's district and type agree with the place.
+  - `mismatch`: they disagree, or the block report disagrees with the panchayat's union.
+  - `ambiguous`: one name fits several places. The result names the options and says what to ask, the district first and then the panchayat.
+  - `not_available`: no pack, an unjoined body, or a recorded gap.
+
+  Only `matched` leaves the route's status unchanged ([D049](DECISIONS.md#d049--lgd-routing-implementation-choices)).
+- **Open: locality resolution.** LGD has no locality level inside a town. A neighbourhood such as Thiruvanmiyur resolves only to its urban local body, GCC (LGD 252294). Localities will come from a separate pack later, with its own sources and licences ([D048 amendment](DECISIONS.md#d048--open-dataset-vocabulary-pipeline)).
 
 ## Civic grievance launch workflow
 
