@@ -88,6 +88,8 @@ def entry_errors(entry: Mapping[str, Any], provenance: Mapping[str, Mapping[str,
             errs.append(f"recognition alias {r['form']!r} is derived from {r['derived_from']!r}, not an official name")
         elif r.get("source") and r["source"] not in sources:
             errs.append(f"recognition alias {r['form']!r} cites {r['source']!r}, not one of the entry's sources")
+        elif bad := sorted({p.get("source") for p in r.get("pairs") or [] if p.get("source") not in sources}):
+            errs.append(f"recognition alias {r['form']!r} cites pairs from {bad}, not the entry's sources")
     return errs
 
 

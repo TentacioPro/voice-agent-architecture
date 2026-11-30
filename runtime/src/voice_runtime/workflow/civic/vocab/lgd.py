@@ -119,6 +119,14 @@ class LgdIndex:
         j = self.joins.get(research_local_body or "")
         return self.body(j["lgd_code"]) if j else None
 
+    def collisions(self) -> dict[str, list[str]]:
+        """Name keys that land on two or more different places (as `mentions` counts them), with their IDs."""
+        out = {}
+        for key, ids in self._keys.items():
+            if len(ids) > 1 and len(places := self._places(ids, key)) > 1:
+                out[key] = sorted(p.entry_id for p in places)
+        return dict(sorted(out.items()))
+
     def mentions(self, text: str, stop: Iterable[str] = ()) -> list[tuple[PlaceMatch, ...]]:
         """Each place mention in the text, longest first and not overlapping, as its distinct places."""
         stop_keys = {word_key(w) for w in stop}
