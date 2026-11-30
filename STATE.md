@@ -1,7 +1,7 @@
 ---
 id: voice-agent.state
-version: 24
-content_sha256: ec45f97079942defa8f526c889870df89e469790720c1b472ca8f42ca9618065
+version: 25
+content_sha256: 5da0a45b78056c9c5857795a9bf2c8c4a2b18806a5d6efc8c8fd63fdfd661c0d
 type: checkpoint
 title: Current state
 description: Active scope and the first open gate for the next session.
@@ -69,7 +69,7 @@ Still open:
 
 | Layer | State |
 |---|---|
-| [Layer 2](02-call-runtime-and-voice-engines.md) | Earlier work left a hosted-cascade worker and lab coverage for controlled playback and a spoken correction with scripted STT. Launch decisions are planned: two latency gates, the Mumbai worker, stage ceilings, interruption timing, the filing guard, and pinned agent configuration. Hosted provider calls and all of these rules remain unimplemented. The studio port added a second worker on Sarvam with the civic and helpline agents, unverified, and the two workers merge in the redesign. The speech-native challenger is post-launch. |
+| [Layer 2](02-call-runtime-and-voice-engines.md) | One merged worker runs every call through the turn runner (`voice/turn/`) on the Layer 3 state API: consent and confirmations from Layer 3, a single playback gate, filing and grounding guards, prerecorded emergency clips, the deadline fallback, and acknowledgements ([D050](DECISIONS.md#d050--layer-2-turn-runner-plan-and-decisions), [E026](TEST-EVIDENCE.md#e026--layer-2-phase-b-turn-runner-and-merged-worker)). The lab release has only `lab-only` placeholder clips, which any release outside the lab refuses. The Layer 3 seam changes wait for `layer3-vocabulary`. The speech-native challenger is post-launch. |
 | [Layer 3](03-shared-context-workflow-and-actions.md) | On `main` and lab-complete for its deterministic checks: the [state API](03-shared-context-workflow-and-actions.md#layer-3-state-api) owns consent, revisions, confirmations, routing, emergency, and redaction, with 176 checks green ([E022](TEST-EVIDENCE.md#e022--layer-3-health-review-on-main)). Open: uploads, retrieval, photo-GPS conflicts, the tool ledger, Postgres, and the post-call outbox's Layer 4 dependency. **Do not demo the live path:** `voice/agents/civic.py` still decides consent and screen confirmations itself, bypassing the new rules, until Layer 2 calls the state API. |
 | [Layer 4](04-security-observability-and-release.md) | The staging console has role access codes, media diagnostics, and bounded in-memory trace export. Studio, the four roles, retention, alerting, canary, and the security baseline are planned. Production identity, durable telemetry, Studio, alerting, canary, and rollback remain open. The studio port added the prototype's Studio API and UI, unverified, and publishing is blocked until new eval suites exist. |
 
@@ -80,7 +80,7 @@ Levels are defined in [D040](DECISIONS.md#d040--layer-order-cycle-and-completion
 | Layer | Level | What is missing for the next level |
 |---|---|---|
 | 1 Media | Close to lab-complete | The 10 s retry state, TURN in the lab, the Emergency view, the draft card, and a cause for the intermittent four-room failure. Production-complete needs devices, staging, and sample sizes. |
-| 2 Voice | Partly built, unverified | The merged worker, flow-driven turns, guards, the fallback, and their gates |
+| 2 Voice | Built; deterministic checks green | The turn runner and merged worker are on the branch with 67 `layer2` checks green and both lab gates passing ([E026](TEST-EVIDENCE.md#e026--layer-2-phase-b-turn-runner-and-merged-worker)). Open: the Layer 3 seam commit after `layer3-vocabulary` merges, real emergency clips, speculative understanding ([D051](DECISIONS.md#d051--layer-2-phase-b-approvals-and-speculative-understanding)), a hosted Sarvam call, and 10 stable runs with a health review for lab-complete. |
 | 3 Workflow | Lab-complete for its deterministic checks: 176 green on `main`, stable over 10 runs, clean health review ([E022](TEST-EVIDENCE.md#e022--layer-3-health-review-on-main)). The candidate LGD pack and jurisdiction routing add 88 checks on `layer3-vocabulary` (264 green) ([E024](TEST-EVIDENCE.md#e024--lgd-jurisdiction-routing)) | Still open: uploads, retrieval, photo-GPS conflicts, the tool ledger, and Postgres; Layer 2 calling the state API; the LGD pack's review joins and localities. Production-complete needs its staging and human gates. |
 | 4 Platform | Ported, unverified | Publisher separation, eval suites for the publish gate, Postgres, trusted proxy and bounded rate limit, and its gates |
 

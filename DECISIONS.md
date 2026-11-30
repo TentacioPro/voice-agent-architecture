@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 22
-content_sha256: 46320bff3046d121bb5f8a6b88c87a41aa9d1fc7cb67c7ddd55445c27a625a40
+version: 23
+content_sha256: 01d271a831bdf129afe9282384c07847ad49684c74b5c7a0af1ab27113d91f7f
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -56,6 +56,7 @@ sections:
   d048--open-dataset-vocabulary-pipeline: Offline candidate packs from LGD, Wikidata, Aksharantar, Dakshina, IndicVoices, and calls; amended for names, limits, gaps, size, collisions, and review.
   d049--lgd-routing-implementation-choices: Gazetteer first, which LGD kinds are place mentions, name matching, and when a route goes to review.
   d050--layer-2-turn-runner-plan-and-decisions: The approved Phase A turn contract and the decisions for Phase B.
+  d051--layer-2-phase-b-approvals-and-speculative-understanding: Rate alarms, acknowledgements, template language, lab-only clips, and a proposal to read on the pause.
 ---
 
 # Decision log
@@ -453,3 +454,14 @@ Layer 2 moves the live call path onto the Layer 3 state API through `TurnRunner`
 6. **Latency.** The deterministic reader runs first; the LLM reading runs only when the goal is still unfilled. Both orders are measured with the fakes.
 7. **Conversation quality.** Checks with the fakes cover: several fields from one utterance; no re-asking of a filled field without a correction; replies in the caller's language; varied wording for a repeated goal at the guided level; and a templated, fact-free acknowledgement within the 500 ms gate when the substantive reply is slow, cancelled on barge-in. The trace records, per turn, the fallback, a guard block, template or LLM, and turns to completion, and per call the fallback and block rates. Rate ceilings are proposed for approval. A later human gate: the Tamil reviewer rates naturalness on the recorded flows against a pass mark the user sets.
 8. **Swappable providers.** The text-to-speech provider and the turn detector are per-release choices in the definition, swappable without code changes.
+
+## D051 — Layer 2 Phase B approvals and speculative understanding
+
+**User direction** · 2026-11-30 · The last item is a proposal, not yet approved.
+
+- **Rate alarms.** Fallback under 5% of routine turns and guard blocks under 2%, per call, from the trace's `call_summary`. They are alarms only and are never met by loosening a guard.
+- **Acknowledgements.** The templated acknowledgement that plays when a reply is slow does not count toward the 500 ms gate ([D020](#d020--two-latency-gates-and-a-mumbai-cascade)). It only keeps the line from going silent.
+- **Template language.** Exact speech stays in the call's language profile. Only the LLM's wording mirrors the caller's Tamil, English, or Tanglish.
+- **Language markers.** `voice/turn/data/language_markers.yaml` moves into Layer 3's locale data in the seam commit ([D050](#d050--layer-2-turn-runner-plan-and-decisions)).
+- **Lab-only clips.** The lab release ships placeholder emergency clips (short beeps, not speech) marked `lab-only`. A production or staging release refuses any clip not marked `reviewed`. Real clips are rendered from the approved `emergency.hold` template only with approval for Sarvam and after a Tamil review. Refusing them in staging as well as production is an implementation choice open to review.
+- **Proposed: speculative understanding.** A turn the deterministic reader cannot settle waits for the LLM reading after the turn commits, about 620 ms to first audio with the lab fakes ([E026](TEST-EVIDENCE.md#e026--layer-2-phase-b-turn-runner-and-merged-worker)). Proposal: when VAD reports a pause and the STT text is stable, start the deterministic dry run and, if the goal is still open, the LLM reading on that text, bound to the current revision and a hash of the text. If the caller resumes, cancel it; a result already in flight is dropped by the same epoch check that drops superseded turns. At commit, reuse the reading only when the committed text matches the hash and the revision has not moved; otherwise discard it and read again. Speculation never writes state and never speaks: the one `apply` and all wording still happen after commit. At most one reading is in flight, it runs only on goals the LLM words, and the trace records each speculation as used, discarded, or cancelled, so the cost of wasted calls is visible. With the 500 ms endpointing delay, a 250 ms reading finishes before commit, so these turns should fall to about the settled turns' 370 ms. The Tamil turn-detector work in Phase C depends on it, because a longer Tamil endpointing delay then costs little. Its checks would come first, red: a reading starts on the pause before commit; a resume cancels it and nothing of it lands; a changed committed text discards it; a matching text reuses it with one reader call; and the fake-provider timing for an unsettled turn drops.

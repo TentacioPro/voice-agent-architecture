@@ -1,0 +1,7 @@
+# Romanized Tamil words and suffixes that mark a Latin-script turn as Tanglish (D050). Layer 2 data for now; it
+# belongs in each locale's data once Layer 3 takes language detection.
+version: 1.0.0
+words: [illa, illai, aama, aamam, romba, naala, naal, naalaa, eriyala, varala, varalai, irukku, iruku, pakkathula,
+        pakkam, sollunga, solunga, enga, inga, anga, theriyala, pannunga, pa, nga, dhaan, thaan, konjam, ippo, ippa,
+        veedu, veetu, theru, thanni, kuppai, sari, seri, venum, vendam, enna, eppo, yaar, ennoda, unga, namma]
+suffixes: [-la, -le, -ku, -nga, -kku, -ile]

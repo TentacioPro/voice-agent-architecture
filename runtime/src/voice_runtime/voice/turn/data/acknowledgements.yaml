@@ -1,0 +1,14 @@
+# Brief acknowledgements played when the substantive reply is slow (D050). Templates only: they never state a
+# fact, a place, a number, or an outcome. Under D020 an acknowledgement that does not say what is happening does
+# not count toward the 500 ms gate; these only keep the line from going silent. Pending Tamil review.
+version: 1.0.0
+review: needs_tamil_review
+texts:
+  ta:
+    - சரி, கேட்டேன்.
+    - ம்ம், புரியுது.
+    - சரிங்க.
+  en:
+    - Okay, I heard you.
+    - Right, got it.
+    - Okay.

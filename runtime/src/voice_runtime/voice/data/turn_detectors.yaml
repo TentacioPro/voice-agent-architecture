@@ -1,0 +1,10 @@
+# Turn detectors a definition may name, with the languages each supports (D050). `*` means any language.
+# LiveKit's end-of-turn model lists no Tamil: the multimodal v1-mini lists the 14 languages below, checked on
+# 2026-11-30 at https://docs.livekit.io/agents/build/turns/turn-detector/. Its behaviour on an unlisted language is
+# undocumented, so a release refuses it for one.
+version: 1.0.0
+checked_on: 2026-11-30
+detectors:
+  vad: {languages: ["*"]}
+  stt: {languages: ["*"]}
+  multilingual: {languages: [en, ar, de, es, fr, hi, id, it, ja, ko, nl, pt, tr, zh]}

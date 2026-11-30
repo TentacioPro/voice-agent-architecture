@@ -1,15 +1,37 @@
+"""The one LiveKit worker for every call (D050): the console's hosted calls and Studio's dispatched calls.
+
+At prewarm it loads the runtime release from `VOICE_RELEASE_MANIFEST` and refuses to start if any emergency clip
+the locale's rules need is missing or altered. Per call it resolves the published agent definition once (from
+the Studio snapshot when the dispatch names a call, otherwise the release's default agent), pins it with the
+release, and runs every turn through the `TurnRunner`. Run: `python src/voice_runtime/voice/worker.py start`.
+"""
+
 import asyncio
+import json
 import logging
 import os
 import re
 import time
-from dataclasses import dataclass
+from pathlib import Path
 
+import httpx
 from aiohttp import ClientSession, ClientTimeout
-from livekit.agents import Agent, AgentServer, AgentSession, JobContext, JobProcess, cli
-from livekit.plugins import cartesia, deepgram, openai, silero
+from livekit.agents import AgentServer, AgentSession, JobContext, JobProcess, cli, room_io
+
+from voice_runtime.voice.agents.flow_agent import FlowAgent, LLMReader, LLMWorder, SessionSink, TTSSynth
+from voice_runtime.voice.definition import AgentDefinition, RuntimeRelease, pin_call
+from voice_runtime.voice.providers import build_llm, build_stt, build_tts, turn_handling
+from voice_runtime.voice.recorder import Recorder
+from voice_runtime.voice.turn.emergency import EmergencyAudio, required_clips
+from voice_runtime.voice.turn.guards import FilingGuard, GroundingGuard
+from voice_runtime.voice.turn.playback import PlaybackGate
+from voice_runtime.voice.turn.runner import TurnRunner
+from voice_runtime.voice.turn.trace import TraceEvent, TurnTrace
+from voice_runtime.workflow.civic.draft_store import SQLiteDraftStore
+from voice_runtime.workflow.civic.session import GrievanceSession, default_locale
 
 logger = logging.getLogger(__name__)
+WORKER_NAME = os.environ.get("VOICE_WORKER_NAME") or os.environ.get("STUDIO_AGENT_NAME", "voice-cascade")
 
 
 class WebTrace:
@@ -72,99 +94,117 @@ class WebTrace:
                 pass
 
 
-@dataclass(frozen=True)
-class Release:
-    id: str
-    stt_model: str
-    stt_language: str
-    llm_model: str
-    tts_model: str
-    tts_voice: str
-    tts_language: str
-
-    @classmethod
-    def from_environment(cls) -> "Release":
-        keys = (
-            "VOICE_RELEASE_ID", "VOICE_STT_MODEL", "VOICE_STT_LANGUAGE",
-            "VOICE_LLM_MODEL", "VOICE_TTS_MODEL", "VOICE_TTS_VOICE",
-            "VOICE_TTS_LANGUAGE", "LIVEKIT_URL", "LIVEKIT_API_KEY",
-            "LIVEKIT_API_SECRET", "DEEPGRAM_API_KEY", "OPENAI_API_KEY",
-            "CARTESIA_API_KEY",
-        )
-        settings = {key: os.environ.get(key, "").strip() for key in keys}
-        missing = [key for key, value in settings.items() if not value]
-        if missing:
-            raise RuntimeError("Missing configuration: " + ", ".join(missing))
-        return cls(*(settings[key] for key in keys[:7]))
+def load_release() -> RuntimeRelease:
+    path = os.environ.get("VOICE_RELEASE_MANIFEST", "")
+    if not path:
+        raise RuntimeError("Missing configuration: VOICE_RELEASE_MANIFEST")
+    return RuntimeRelease.from_manifest(Path(path))
 
 
-def new_session(release: Release, vad: silero.VAD) -> AgentSession:
-    return AgentSession(
-        vad=vad,
-        turn_handling={"turn_detection": "vad"},
-        stt=deepgram.STT(model=release.stt_model, language=release.stt_language),
-        llm=openai.LLM(model=release.llm_model),
-        tts=cartesia.TTS(
-            model=release.tts_model,
-            voice=release.tts_voice,
-            language=release.tts_language,
-        ),
-    )
+async def resolve_definition(call_id: str | None, release: RuntimeRelease) -> AgentDefinition:
+    """The published definition for this call, read once: Studio's frozen snapshot, or the release's default."""
+    api = os.environ.get("STUDIO_API_URL", "").rstrip("/")
+    if call_id and api:
+        token = os.environ.get("STUDIO_SERVICE_TOKEN", "")
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            r = await client.get(f"{api}/internal/calls/{call_id}/snapshot", headers={"Authorization": f"Bearer {token}"})
+            r.raise_for_status()
+            snap = r.json()
+        return AgentDefinition.from_config(str(snap.get("agent_id")), str(snap.get("revision")), snap["config"])
+    cfg = dict(release.default_agent)
+    return AgentDefinition.from_config(str(cfg.pop("agent_id", "civic")), str(cfg.pop("version", release.id)), cfg)
 
 
-def build_server(release: Release) -> AgentServer:
+def trace_sinks(web: WebTrace, recorder: Recorder | None) -> tuple:
+    """Stage timings to the console trace (no text), and the full turn record to the Studio recorder."""
+    turns: dict[str, int] = {}
+
+    def to_web(e: TraceEvent) -> None:
+        n = turns.setdefault(e.turn_id, len(turns) + 1)
+        ms = e.details.get("elapsed_ms")
+        web.event(e.name, None if ms is None else ms / 1000, n)
+
+    def to_recorder(e: TraceEvent) -> None:
+        if recorder is not None:
+            recorder.emit("turn_trace", name=e.name, turn_id=e.turn_id, revision=e.revision, release=e.release,
+                          agent_version=e.agent_version, at=e.at, **dict(e.details))
+
+    return (to_web, to_recorder)
+
+
+def build_server(release: RuntimeRelease) -> AgentServer:
+    clips_dir = Path(os.environ.get("VOICE_EMERGENCY_CLIPS_DIR", "emergency_clips"))
+
     def prewarm(process: JobProcess) -> None:
+        from livekit.plugins import silero
+
         process.userdata["vad"] = silero.VAD.load()
+        needed = required_clips(default_locale(), release.languages)
+        process.userdata["emergency"] = EmergencyAudio.for_release(release, clips_dir, needed)  # refuses if incomplete
+        process.userdata["store"] = SQLiteDraftStore(os.environ.get("VOICE_DRAFT_DB", "drafts.sqlite3"))
 
     server = AgentServer(setup_fnc=prewarm)
 
-    @server.rtc_session(agent_name=os.environ.get("VOICE_WORKER_NAME", "voice-cascade"))
+    @server.rtc_session(agent_name=WORKER_NAME)
     async def handle_call(ctx: JobContext) -> None:
-        ctx.log_context_fields = {"voice_release": release.id}
-        session = new_session(release, ctx.proc.userdata["vad"])
-        trace = WebTrace(ctx)
-        trace.event("worker_connecting")
-        turn = 0
+        meta = json.loads(ctx.job.metadata or "{}")
+        web = WebTrace(ctx)
+        call_id = meta.get("call_id") or web.call_id or ctx.room.name
+        definition = await resolve_definition(meta.get("call_id"), release)
+        pin = pin_call(call_id, release, lambda: definition)
+        ctx.log_context_fields = {"call_id": call_id, "voice_release": release.id, "agent_version": definition.version}
+        recorder = Recorder(call_id) if os.environ.get("STUDIO_API_URL") else None
+        if recorder:
+            recorder.start()
+        web.event("worker_connecting")
 
-        @session.on("conversation_item_added")
-        def on_turn(event) -> None:
-            nonlocal turn
-            item = event.item
-            if item.type != "message":
-                return
-            if item.role == "user":
-                turn += 1
-            for field, name in (
-                ("transcription_delay", "asr_final"), ("end_of_turn_delay", "turn_committed"),
-                ("llm_node_ttft", "llm_first_token"), ("llm_node_ttfs", "llm_first_phrase"),
-                ("tts_node_ttfb", "tts_first_audio"), ("e2e_latency", "agent_response"),
-            ):
-                value = item.metrics.get(field)
-                if isinstance(value, (int, float)):
-                    trace.event(name, value, turn)
+        session = AgentSession(vad=ctx.proc.userdata["vad"], stt=build_stt(definition), tts=build_tts(definition),
+                               turn_handling=turn_handling(definition),
+                               aec_warmup_duration=float(definition.turn.get("aec_warmup_duration", 1.0)))
+        sink = SessionSink(session)
+        gate = PlaybackGate(sink)
+        sink.gate = gate
+        state = GrievanceSession(call_id, store=ctx.proc.userdata["store"], agent_version=definition.version,
+                                 language=definition.language)
+        runner = TurnRunner(
+            session=state, pin=pin, gate=gate, reader=LLMReader(definition.understanding),
+            worder=LLMWorder(build_llm(definition.llm)), synth=TTSSynth(session.tts),
+            emergency_audio=ctx.proc.userdata["emergency"], filing_guard=FilingGuard.from_data(),
+            grounding_guard=GroundingGuard.from_research(),
+            trace=TurnTrace(pin, time.monotonic, trace_sinks(web, recorder)),
+        )
+
+        async def publish_card(card: dict) -> None:
+            try:
+                await ctx.room.local_participant.publish_data(json.dumps(card, ensure_ascii=False), reliable=True,
+                                                              topic="nk.card")
+            except Exception as exc:  # the page may have left; the call goes on
+                logger.debug("card publish failed: %s", type(exc).__name__)
+
+        agent = FlowAgent(runner, publish_card=lambda c: asyncio.ensure_future(publish_card(c)))
 
         @session.on("error")
         def on_error(event) -> None:
-            trace.event("worker_error")
-            logger.warning(
-                "model_error room=%s release=%s recoverable=%s type=%s",
-                ctx.room.name, release.id, event.error.recoverable,
-                type(event.error).__name__,
-            )
+            web.event("worker_error")
+            logger.warning("model_error call_id=%s release=%s recoverable=%s type=%s", call_id, release.id,
+                           event.error.recoverable, type(event.error).__name__)
 
-        await session.start(
-            room=ctx.room,
-            agent=Agent(instructions=(
-                "You are an automated voice assistant. Keep turns concise and follow "
-                "the caller's language. Do not claim to have performed actions."
-            )),
-            record=False,
-        )
-        await ctx.connect()
-        trace.event("worker_ready")
+        async def finish() -> None:
+            await agent.aclose()
+            if recorder:
+                await recorder.aclose()
+
+        async def control(data) -> str:
+            return await agent.control(data.payload)
+
+        ctx.add_shutdown_callback(finish)
+        await session.start(agent=agent, room=ctx.room, record=False,
+                            room_options=room_io.RoomOptions(close_on_disconnect=True))
+        ctx.room.local_participant.register_rpc_method("nk.control", control)
+        web.event("worker_ready")
 
     return server
 
 
 if __name__ == "__main__":
-    cli.run_app(build_server(Release.from_environment()))
+    cli.run_app(build_server(load_release()))

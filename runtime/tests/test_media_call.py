@@ -1,5 +1,6 @@
 import asyncio
 import os
+import time
 import uuid
 import wave
 from contextlib import asynccontextmanager
@@ -492,3 +493,115 @@ def test_layer_two_voiced_caller_interrupts_and_receives_next_turn():
                     await mic.aclose()
 
     asyncio.run(run())
+
+
+@pytest.mark.layer2
+def test_layer_two_flow_agent_plays_through_the_gate_and_takes_a_spoken_turn():
+    """The merged worker's path: FlowAgent and the turn runner inside a real AgentSession. The opening consent
+    template plays at the caller; a spoken yes supersedes it, Layer 3 grants consent, and the next reply plays."""
+    from voice_runtime.voice.agents.flow_agent import FlowAgent, SessionSink
+    from voice_runtime.voice.definition import AgentDefinition, RuntimeRelease, pin_call
+    from voice_runtime.voice.turn.emergency import EmergencyAudio
+    from voice_runtime.voice.turn.guards import FilingGuard, GroundingGuard
+    from voice_runtime.voice.turn.playback import PlaybackGate
+    from voice_runtime.voice.turn.providers import LLMReading
+    from voice_runtime.voice.turn.runner import TurnRunner
+    from voice_runtime.workflow.civic.draft_store import SQLiteDraftStore
+    from voice_runtime.workflow.civic.session import GrievanceSession, goal
+
+    class YesSTT(stt.STT):
+        def __init__(self, text):
+            super().__init__(capabilities=stt.STTCapabilities(streaming=False, interim_results=False))
+            self.text = text
+
+        async def _recognize_impl(self, buffer, *, language, conn_options):
+            return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT,
+                                   alternatives=[stt.SpeechData(language="ta", text=self.text)])
+
+    class ToneSynth:
+        def __init__(self, opening):
+            self.opening = opening
+
+        async def stream(self, text, language):
+            long = text == self.opening
+            async for frame in tone(500 if long else 900, 300 if long else 45):
+                yield frame
+
+    class Quiet:
+        async def read(self, text, snapshot, turn_id):
+            return LLMReading(snapshot.revision, turn_id)
+
+        async def stream(self, contract):
+            yield "Enna problem-nu sollunga."
+
+    t0 = time.perf_counter()
+    marks: dict[str, float] = {}
+
+    def mark(event: str) -> None:
+        marks.setdefault(event, round((time.perf_counter() - t0) * 1000, 1))
+
+    async def timed_tone(stream, frequency, direction, **kw):
+        await find_tone(stream, frequency, **kw)
+        mark(f"{direction}_tone_{frequency}_detected")
+
+    async def run():
+        name = f"flow-{uuid.uuid4().hex}"
+        vad = silero.VAD.load()
+        async with participant(name, "caller") as (caller, caller_tracks):
+            async with participant(name, "agent") as (agent_room, agent_tracks):
+                mic = await publish(caller, "caller-mic")
+                try:
+                    await asyncio.wait_for(agent_tracks.get(), 8)
+                    mark("agent_subscribed_caller_mic")
+                    state = GrievanceSession(name, store=SQLiteDraftStore(":memory:"), agent_version="lab")
+                    yes = state.locale_cfg["consent_words"]["yes"][0]
+                    session = AgentSession(vad=vad, stt=stt.StreamAdapter(stt=YesSTT(yes), vad=vad),
+                                           turn_handling={"turn_detection": "vad"}, aec_warmup_duration=None)
+                    sink = SessionSink(session)
+                    gate = PlaybackGate(sink)
+                    sink.gate = gate
+                    pin = pin_call(name, RuntimeRelease("rel-lab"), lambda: AgentDefinition("civic-ta", "lab"))
+                    quiet = Quiet()
+                    runner = TurnRunner(session=state, pin=pin, gate=gate, reader=quiet, worder=quiet,
+                                        synth=ToneSynth(state.fallback_prompt(goal("consent"))),
+                                        emergency_audio=EmergencyAudio({}), filing_guard=FilingGuard.from_data(),
+                                        grounding_guard=GroundingGuard.from_research())
+                    session.on("user_input_transcribed", lambda ev: mark("agent_stt_final") if ev.is_final else None)
+                    # The agent publishes its audio track when its session starts, so start it before subscribing.
+                    await session.start(room=agent_room, agent=FlowAgent(runner), record=False)
+                    mark("agent_session_started")
+                    mark("caller_subscribe_start")
+                    received = await subscribe(caller_tracks)
+                    mark("caller_subscribed_agent_track")
+                    try:
+                        await timed_tone(received, 500, "agent_to_caller")
+                        fixture = Path(__file__).with_name("fixtures") / "caller-correction.wav"
+
+                        async def say_yes():
+                            mark("caller_speech_start")
+                            with wave.open(str(fixture), "rb") as source:
+                                while raw := source.readframes(FRAME_SAMPLES):
+                                    raw = raw.ljust(FRAME_SAMPLES * 2, b"\x00")
+                                    await mic.capture_frame(rtc.AudioFrame(raw, RATE, 1, FRAME_SAMPLES))
+                            for _ in range(80):
+                                await mic.capture_frame(rtc.AudioFrame(bytes(FRAME_SAMPLES * 2), RATE, 1, FRAME_SAMPLES))
+                            mark("caller_speech_end")
+
+                        async with asyncio.TaskGroup() as group:
+                            group.create_task(say_yes())
+                            group.create_task(timed_tone(received, 900, "agent_to_caller", timeout=10))
+                        assert state.snapshot().consent == "granted"
+                        names = [e.name for e in runner.trace.events]
+                        assert "superseded" in names or "first_audio_out" in names
+                        print(f"flow agent events: {names[-8:]}")
+                    finally:
+                        await received.aclose()
+                        await runner.aclose()
+                        await session.aclose()
+                finally:
+                    await mic.aclose()
+
+    try:
+        asyncio.run(run())
+    finally:
+        print("flow-lab-timeline-ms", sorted(marks.items(), key=lambda kv: kv[1]))

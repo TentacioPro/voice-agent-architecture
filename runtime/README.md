@@ -1,7 +1,7 @@
 ---
 id: voice-agent.runtime.runbook
-version: 11
-content_sha256: 969cfe9b830a2ef813911fb75e762590dc8270028af01600603ce19ad4b6e5c4
+version: 12
+content_sha256: 1a41fcdfbe01b342e3f272ee2cdfb3b8412f06febf09ccb25991a0ec42f425e2
 type: runbook
 title: Standalone voice runtime
 description: Commands and prerequisites for the local media lab and hosted cascade worker.
@@ -107,7 +107,14 @@ Each shaped case runs one clean exchange, applies the profile, and then runs fiv
 
 ## Hosted worker
 
-The worker takes explicit LiveKit, Deepgram, OpenAI, and Cartesia settings listed in `.env.example`. Supply settings via the process environment or container secret injection. Run `uv run --locked python src/voice_runtime/voice/worker.py start` or build the Dockerfile and run it with the same environment. The worker uses named dispatch, prewarms Silero VAD, pins model configuration at startup, and disables session recording.
+One worker serves the console's hosted calls and Studio's dispatched calls. It reads the runtime release from `VOICE_RELEASE_MANIFEST` and the emergency clips from `VOICE_EMERGENCY_CLIPS_DIR`, and it refuses to start if a clip the locale's emergency rules need is missing or altered. A release outside the lab also refuses the `lab-only` placeholder clips that `scripts/make_lab_clips.py` writes. Each call resolves its agent definition once, from Studio's snapshot when `STUDIO_API_URL` is set and the dispatch names a call, or else from the release's default agent. The definition names the STT, LLM, and TTS providers and the turn detector; supply their keys and the settings in `.env.example` through the process environment or container secret injection. Run `uv run --locked python src/voice_runtime/voice/worker.py start`, or build the Dockerfile and run it with the same environment. The worker uses named dispatch, prewarms Silero VAD, and disables session recording. Every turn runs through the turn runner in `voice/turn/`.
+
+Run the Layer 2 turn checks, which need no lab or providers, and the lab-free latency comparison:
+
+```powershell
+uv run --locked pytest -q -m layer2 tests/acceptance/layer2
+uv run --locked python -m tests.acceptance.layer2.measure_turn_stages --runs 20
+```
 
 Use [Layer 1](../01-media-and-audio-front-end.md) and [Layer 2](../02-call-runtime-and-voice-engines.md) for the release gates. The app release depends on authenticated room access, hosted-provider call results, and a measured latency and interruption baseline. Carrier qualification applies to the phone release. The speech-native challenger and workflows with write access require their own admission tests.
 

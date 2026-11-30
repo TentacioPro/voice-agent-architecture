@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 23
-content_sha256: 65fd8b846b549bcb49d98193f6fe1977c96d1c99667043bca3257fbfb33857f0
+version: 24
+content_sha256: 66103ba2cbe5c30905a16976c5159985b95eb6048429b8b575b8a911e1e68f1f
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -31,6 +31,7 @@ sections:
   e023--lgd-downloads-reader-and-candidate-pack: Safe extraction, receipts, the SpreadsheetML reader, and the candidate pack's checks, red first.
   e024--lgd-jurisdiction-routing: Jurisdiction, collision, real-pack routing, and shared-index checks, red first, then the full Layer 3 run.
   e025--layer-2-phase-a-checks-red: The 41 Layer 2 turn checks failing on inert stubs and on a runner that reproduces today's decisions.
+  e026--layer-2-phase-b-turn-runner-and-merged-worker: The turn runner and merged worker: new checks red then green, fake-provider latency, both lab gates with and without the studio stack, and the four-room result.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -381,6 +382,19 @@ Not verified: any hosted or live call with the pack, since nothing live uses it.
 - **Other runs.** `pytest -m layer3 tests/acceptance/layer3`: `176 passed`. `ruff check`: clean. `workflow/` unchanged.
 
 The logs are kept outside Git in `runtime/artifacts/layer2-phase-a/`. Not run: the lab gates, because Phase A changed no media code. `-Gate layer2` collects these checks and stays red until Phase B.
+
+## E026 — Layer 2 Phase B turn runner and merged worker
+
+**2026-11-30** · Branch `claude/layer2-phase-a-plan-972d92` after `7aa6306`. [D050](DECISIONS.md#d050--layer-2-turn-runner-plan-and-decisions) · [D051](DECISIONS.md#d051--layer-2-phase-b-approvals-and-speculative-understanding)
+
+- **New checks, red first.** 26 new cases and one strict xfail in `runtime/tests/acceptance/layer2/`, for release startup, guard versions, understanding order, conversation quality, and lab-only clips. Against stubs, the first set gave `22 failed, 1 xfailed`, after one vacuous pass was tightened (a release check that looped over an empty clip list). The lab-only refusal failed for production and staging (`DID NOT RAISE`) before the refusal existed; its two companions are positive controls. The xfail is `test_layer2_never_reads_seal_phrases`, which stays red until Layer 3 adds `is_confirmation(text)`.
+- **Approved checks.** None of the 41 changed. Two harness edits: `fakes.py` uses `time.perf_counter` instead of `time.monotonic`, because Windows' 15 ms monotonic clock gave a chunk written just before a cut the cut's own timestamp; `conftest.py` passes extra runner options through. A bare “hmm” keeps the profile's language in the detector, because an approved check expects it.
+- **Green.** `uv run --locked pytest -q -m layer2 tests/acceptance/layer2`: `67 passed, 1 xfailed`; before the lab-clip checks, `63 passed, 1 xfailed` on 10 of 10 runs in 18.4–19.1 s. `pytest -m layer3 tests/acceptance/layer3`: `176 passed`. `ruff check` and `npm --prefix web run lint` exit clean. The Studio app and evals runner import cleanly, and the text facade runs consent and an opening utterance through Layer 3.
+- **Latency, fake providers.** `python -m tests.acceptance.layer2.measure_turn_stages --runs 20`, with ASR 120, LLM reading 250, first LLM phrase 150, and TTS first audio 60 ms. First audio after the last word, p50 / max: deterministic first, settled turn 370 / 388 ms; deterministic first, unsettled turn 618 / 633 ms; reading always, settled 630 / 648 ms; reading always, unsettled 619 / 644 ms. Every unsettled turn is over the 500 ms gate. On Windows each fake sleep can overshoot by up to one 15 ms timer tick. Per-turn CPU before audio: grounding guard 0.035 ms and filing guard 0.003 ms per clause; the deterministic dry run 2.8 ms, read again by Layer 3's `apply`.
+- **Lab case for the merged path.** `test_layer_two_flow_agent_plays_through_the_gate_and_takes_a_spoken_turn` runs `FlowAgent` and the runner in a real `AgentSession`. Its first run timed out. A per-direction timeline (agent subscribes the caller's mic, caller subscribe start and end, session start, first 500 Hz tone, caller speech, STT final, first 900 Hz tone) showed `caller_subscribe_start` at 463 ms and no agent track or session start after it, on 2 of 2 runs: the test subscribed before the session published its track. With the session started first it passed 6 of 6, with STT final to the reply tone at 105–163 ms. This was a test-ordering deadlock, not a media fault, and not the four-room case's cause.
+- **Lab gates.** `./scripts/run-lab.ps1 -Gate layer2` and `-Gate layer1`, three times each, with the `nammakural-studio` stack running and, with the user's approval, stopped (`docker compose -p nammakural-studio stop`, restarted afterwards; all four containers came back and the api reported healthy). Studio running: `layer2` 3 of 3 green; `layer1` 2 of 3, the failure being `test_layer_one_four_isolated_calls_carry_distinct_audio`. Studio stopped: `layer2` 3 of 3 green (`70 passed, 1 xfailed`); `layer1` 3 of 3 green (`8 passed, 6 skipped`). The six skipped cases are the impair cases. The four-room case again fails only with the other stack running, which fits CPU contention but is not proven; it was not changed. Its per-call, per-direction timestamps are still the next step.
+
+Not verified: a hosted call on Sarvam through the merged worker; real emergency clips, which need approval for Sarvam and a Tamil review; the LLM wording prompt with a real model; Studio's case views on drafts the runner writes; and the Layer 3 seam changes, which wait for `layer3-vocabulary`.
 
 ## Record the next run
 

@@ -67,6 +67,7 @@ def make(store, release) -> Callable[..., Harness]:
     def build(
         *, call_id: str = "call-l2", level: str = "guided", reader=None, worder=None, synth=None,
         emergency_audio: EmergencyAudio | None = None, resolve: Callable[[], AgentDefinition] | None = None,
+        **runner_options: Any,
     ) -> Harness:
         pin = pin_call(call_id, release, resolve or (lambda: AgentDefinition("civic-ta", "v1", level=level)))
         session = GrievanceSession(call_id, store=store, agent_version=pin.definition.version,
@@ -79,7 +80,7 @@ def make(store, release) -> Callable[..., Harness]:
         h.runner = TurnRunner(
             session=session, pin=pin, gate=gate, reader=h.reader, worder=h.worder, synth=h.synth,
             emergency_audio=emergency_audio or EmergencyAudio({}), filing_guard=FilingGuard.from_data(),
-            grounding_guard=GroundingGuard.from_research(), trace=trace, clock=sink.clock,
+            grounding_guard=GroundingGuard.from_research(), trace=trace, clock=sink.clock, **runner_options,
         )
         return h
 

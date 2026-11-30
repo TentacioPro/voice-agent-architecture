@@ -26,7 +26,7 @@ class ProviderCalled(AssertionError):
 class FakeSTT:
     """Turns a caller line into a committed turn whose last word was `final_delay_s` before it was finalized."""
 
-    def __init__(self, final_delay_s: float = 0.12, clock: Clock = time.monotonic) -> None:
+    def __init__(self, final_delay_s: float = 0.12, clock: Clock = time.perf_counter) -> None:
         self.final_delay_s = final_delay_s
         self.clock = clock
 
@@ -42,7 +42,7 @@ class FakeReader:
 
     script: Sequence[Mapping[str, Any] | Callable[[str], Mapping[str, Any]]] = ()
     delay_s: float = 0.0
-    clock: Clock = time.monotonic
+    clock: Clock = time.perf_counter
     calls: list[tuple[str, int, float]] = field(default_factory=list)
     cancelled: int = 0
     before_return: Callable[[int], None] | None = None  # runs with no await as the i-th reading is handed over
@@ -67,7 +67,7 @@ class FakeWorder:
     """The LLM wording a reply. `replies[i]` is a list of (delay_s, text) pieces for the i-th call."""
 
     replies: Sequence[Sequence[tuple[float, str]]] = ()
-    clock: Clock = time.monotonic
+    clock: Clock = time.perf_counter
     contracts: list[TurnContract] = field(default_factory=list)
     yielded: list[tuple[int, str, float]] = field(default_factory=list)
     cancelled: int = 0
@@ -96,7 +96,7 @@ class FakeSynth:
     first_delay_s: float = 0.0
     chunk_delay_s: float = 0.0
     chunks: int = 2
-    clock: Clock = time.monotonic
+    clock: Clock = time.perf_counter
     texts: list[tuple[str, float]] = field(default_factory=list)
     cancelled: int = 0
 
@@ -128,7 +128,7 @@ class Exploding:
 
 @dataclass
 class RecordingSink:
-    clock: Clock = time.monotonic
+    clock: Clock = time.perf_counter
     played: list[tuple[AudioChunk, float]] = field(default_factory=list)
     clears: list[float] = field(default_factory=list)
 
@@ -147,8 +147,8 @@ class RecordingSink:
 
 async def wait_for(pred: Callable[[], bool], timeout_s: float = 1.5, what: str = "condition") -> None:
     """Poll a condition on the running loop; fail with `what` if it never holds."""
-    end = time.monotonic() + timeout_s
+    end = time.perf_counter() + timeout_s
     while not pred():
-        if time.monotonic() > end:
+        if time.perf_counter() > end:
             raise AssertionError(f"timed out waiting for {what}")
         await asyncio.sleep(0.005)

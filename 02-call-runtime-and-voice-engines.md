@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-02-runtime
-version: 6
-content_sha256: 5db216d4de41a9437c255e55a16035afb42323933810af4a6d862bed28361805
+version: 8
+content_sha256: d41a88685c2f90270f80cf28cec5b5dbd25c4b5e0ad4ea5e76cdc25f98f2db21
 type: layer
 title: Layer 2 — Call runtime and voice engines
 description: Streaming cascade, speech-native challenger, turn-taking, and controlled playback.
@@ -28,7 +28,7 @@ sections:
 
 **Status** — Standalone hosted-cascade worker and executable local media regressions. The launch decisions below are planned, not implemented. Hosted-provider calls, controlled workflow integration, the filing guard, and pinned agent configuration still require implementation and acceptance. The speech-native challenger is post-launch.
 
-[Runtime and test commands](runtime/README.md) · [Worker](runtime/src/voice_runtime/voice/worker.py) · [Studio worker](runtime/src/voice_runtime/voice/studio_worker.py) · [Media integration tests](runtime/tests/test_media_call.py)
+[Runtime and test commands](runtime/README.md) · [Worker](runtime/src/voice_runtime/voice/worker.py) · [Turn runner](runtime/src/voice_runtime/voice/turn/runner.py) · [Media integration tests](runtime/tests/test_media_call.py)
 
 ## Scope and voice engines
 
@@ -247,4 +247,4 @@ PASS worker configuration validation
 
 The 141 ms result is one local interrupt-to-replacement measurement. The 500 ms p95 target needs hosted-provider calls and caller-side measurements. The hosted cascade worker is wired for Deepgram, OpenAI, and Cartesia. Production credentials and staging measurements are pending. The speech-native engine and the cross-layer booking fixture remain unimplemented.
 
-The [studio port](DECISIONS.md#d035--reuse-the-nammakural-studio-code) added a second worker, `voice/studio_worker.py`, with its factory, recorder, and civic and helpline agents on Sarvam. The two workers merge into one in the redesign. Open from the port: `voice/factory.py:79` still reports the old class path `runtime.agents.code_only_llm.CodeOnlyLLM` in the provider summary, and the ported agents use httpx while the cascade worker uses aiohttp. Unverified, because the prototype's tests were not ported: both civic agents' turn behavior, and the studio worker and recorder on a live Sarvam call ([E016](TEST-EVIDENCE.md#e016--studio-code-port-verification)).
+The [studio port](DECISIONS.md#d035--reuse-the-nammakural-studio-code) added a second worker on Sarvam with civic and helpline agents. The Layer 2 cycle merged the two into one `voice/worker.py` that runs every turn through the turn runner, removed `studio_worker.py`, `code_only_llm.py`, and `civic_repair.py`, and kept `factory.py` only as Layer 4's import path for the helpline LLM ([D050](DECISIONS.md#d050--layer-2-turn-runner-plan-and-decisions), [E026](TEST-EVIDENCE.md#e026--layer-2-phase-b-turn-runner-and-merged-worker)). The helpline agent is kept but excluded from the civic release. Unverified: a hosted call on Sarvam through the merged worker.
