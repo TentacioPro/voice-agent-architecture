@@ -2643,7 +2643,7 @@
  ],
  "builder": {
   "script": "scripts/vocab/add_locality_aliases.py",
-  "commit": "7668b9070a6b504399bcd75fd6de4eb71c78ae58",
+  "commit": "0415151d2dd6aef46eeb71ee2229aca86bba280b",
   "dirty": false
  },
  "counts": {
@@ -4863,7 +4863,7 @@
   "pack": "lgd_tn@2026-11-30.2",
   "builder": {
    "script": "scripts/vocab/add_aksharantar_aliases.py",
-   "commit": "cd3e356617bfd93184f121b9be9b7d46a9bc4268",
+   "commit": "3a5ae11186b3a8bbd4c3aab51d8ad5d9689c6d95",
    "dirty": false
   }
  },

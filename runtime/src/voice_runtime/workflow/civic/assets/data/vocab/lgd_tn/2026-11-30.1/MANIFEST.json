@@ -2618,7 +2618,7 @@
  ],
  "builder": {
   "script": "scripts/vocab/build_lgd_pack.py",
-  "commit": "31bc8de4ae35acd8931fb3fc7e152b3367086339",
+  "commit": "0f9d9cb2f48b630f5691ca1d186a13ab0a2e7cc2",
   "dirty": false
  },
  "counts": {

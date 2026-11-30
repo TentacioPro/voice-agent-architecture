@@ -2642,7 +2642,7 @@
  ],
  "builder": {
   "script": "scripts/vocab/add_aksharantar_aliases.py",
-  "commit": "cd3e356617bfd93184f121b9be9b7d46a9bc4268",
+  "commit": "3a5ae11186b3a8bbd4c3aab51d8ad5d9689c6d95",
   "dirty": false
  },
  "counts": {
@@ -4862,7 +4862,7 @@
   "pack": "lgd_tn@2026-11-30.1",
   "builder": {
    "script": "scripts/vocab/build_lgd_pack.py",
-   "commit": "31bc8de4ae35acd8931fb3fc7e152b3367086339",
+   "commit": "0f9d9cb2f48b630f5691ca1d186a13ab0a2e7cc2",
    "dirty": false
   }
  },
