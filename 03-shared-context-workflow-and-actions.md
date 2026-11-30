@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-03-context
-version: 8
-content_sha256: 8766d256bac660f8e0869492444378bed169bd49926613017d8334db511dfce9
+version: 9
+content_sha256: 912a5cff9eb3913691bd860ad604f3d0cd9de1ff90789f04dbe8b45ee542bdfc
 type: layer
 title: Layer 3 — Shared context, workflow and actions
 description: Typed speech evidence, conversation memory, workflow policy, durable actions, and the civic grievance launch workflow.
@@ -74,7 +74,7 @@ Layer 2 ── apply(TurnEvidence, expected_revision) ──▶ GrievanceSession
 - **Next field.** A required identifier for the selected channel comes first, then a landmark when only the town was named, then the schema's other required slots. An issue with no maintained schema goes to general review.
 - **Emergency.** Rules match on word boundaries and run first on every turn and every consent answer. A hit is suppressed as `negated` only when a negator sits next to the hazard word. It is suppressed as `past` only when a past marker shares its clause and an over marker sits in that clause or the next. A suppressed hit asks whether there is danger now (`check_danger`). A classifier can escalate but never suppress. A trigger holds the draft until the caller chooses to continue, which clears it. The wording is locale data ([D045](DECISIONS.md#d045--vocabulary-as-versioned-data)).
 - **Speech.** Each goal says whether its speech is `template` or `llm` and names its `template_id` ([D043](DECISIONS.md#d043--conversation-level)). `fallback_prompt(goal)` renders that template from `assets/config/prompts/civic_prompts.yaml` in the call's language profile, filling the read-back from the session's own labels. It is the exact speech for consent, read-back, the receipt, and safety, and Layer 2's fallback when the LLM misses its deadline ([D037](DECISIONS.md#d037--flow-driven-conversational-turns)). Speakable facts carry per-language labels and a `grounding` flag, which is false for the caller's raw words.
-- **Sealed drafts.** After the seal, a turn without a correction word changes nothing, and the seal exists only once it is saved ([D047](DECISIONS.md#d047--audit-corrections-to-the-layer-3-seam)).
+- **Sealed drafts.** After the seal, only an explicit correction changes anything: a correction verb from the locale's `correction_verbs` (“thappu”, “maathunga”, “wrong”) plus a new field value. “illa” or “no” alone, and “nandri, vera onnum illa”, leave the draft sealed. A correction bumps the revision and returns to the confirm step. The seal exists only once it is saved ([D047](DECISIONS.md#d047--audit-corrections-to-the-layer-3-seam), [D042 amendment](DECISIONS.md#d042--layer-3-implementation-choices)). This holds on the state API only. In legacy mode, the old flow's slot patch can still bump a sealed revision until Layer 2 removes that mode.
 - **Provenance.** Each snapshot and stored draft carries `turn_id`, `agent_version`, and the locale, vocabulary, research data, overlay, and prompt versions ([D045](DECISIONS.md#d045--vocabulary-as-versioned-data)). `workflow/protocol.py` defines the generic `SessionProtocol` and `DomainPlugin`, with the civic workflow as the first plug-in ([D044](DECISIONS.md#d044--engine-and-definition-split)).
 - **Legacy mode.** The orchestrator's sessions keep the ported flow's goals until Layer 2 moves to the seam. Layer 2 still decides consent with its own word list and still sends a screen confirmation as the spoken word “உறுதி”. So the consent and screen rules hold on the live path only after that move.
 

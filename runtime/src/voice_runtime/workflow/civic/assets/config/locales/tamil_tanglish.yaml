@@ -57,6 +57,18 @@ negative_phrases:
 - வேணாம்
 - தப்பு
 - மாத்துங்க
+# Reopen a sealed draft only with one of these plus a new field value; a bare negation never does (D042).
+correction_verbs:
+- thappu
+- thappa
+- maathunga
+- maathanum
+- wrong
+- incorrect
+- தப்பு
+- தப்பா
+- மாத்துங்க
+- மாத்தணும்
 stop_cues:
 - niruthu
 - niruthunga

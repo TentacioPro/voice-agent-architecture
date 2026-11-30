@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 15
-content_sha256: cfaf5c271e4fab7e2feed74cd287401045b07ec66b44317ceed6c7befc52e914
+version: 16
+content_sha256: 241762902c601afce5c45cdd6fa3d564bbd01ba9b7f8f9e377508c3e00ca83bf
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -340,6 +340,8 @@ This applies [D025](#d025--tamil-nadu-civic-grievance-launch-workflow), [D026](#
 - **Emergency keywords.** Six Tanglish electrical-hazard phrases were added to `P0_ELECTRICAL_HAZARD`, such as “current kambi” and “shock adikkuthu”. They were approved on 2026-11-30 as locale vocabulary, each with a paired check ([D045](#d045--vocabulary-as-versioned-data)).
 - **Prune.** `turn_coordinator.py`, `mcp_and_tools.py`, and `tool_engine.py` were removed. The two lookups are now direct calls. `TurnResult`'s audio-era fields and `KeytermSink` stay until Layer 2's cycle, to keep the delegation thin.
 - **Ignored data.** `runtime/.gitignore` ignored every `data/` folder, so the ported `workflow/civic/assets/data/` files were never tracked, and a fresh clone's resolver would have abstained. The pattern is now `/data/`. `runtime/.gitattributes` marks `tn_research/**` as `-text`, so the manifest's hashes hold on Windows clones with `core.autocrlf`.
+
+**Amendment, 2026-11-30 (user direction): a sealed draft reopens only on an explicit correction.** An explicit correction is a correction verb plus a new field value. The verbs are locale data: `correction_verbs` in each locale file. The Tamil–English profile lists “thappu”, “thappa”, “maathunga”, “maathanum”, “wrong”, “incorrect”, and their Tamil-script forms. The English profile lists “wrong”, “incorrect”, “change”, “thappu”, and “maathunga”. A negation such as “illa” or “no” is not a correction verb, even with a value: “nandri, vera onnum illa” and “illa, Peelamedu-la” leave the sealed draft, its revision, and its confirmations untouched. A correction verb that repeats the current value, or brings no value, changes nothing either. A real correction bumps the revision, clears the confirmations, and returns to the confirm step, so the new revision needs its own two confirmations. Before this, the session reopened on any word in `negative_phrases`, which includes “illa” and “no”. `negative_phrases` is unchanged because the legacy orchestrator still reads it. The locale `version` fields were not bumped, because the approved check `test_snapshot_and_draft_carry_turn_and_versions` pins the Tamil–English locale at `2.2.0` ([D045](#d045--vocabulary-as-versioned-data) calls for a bump). The checks are in `tests/acceptance/layer3/test_sealed_reopen.py` ([E020](TEST-EVIDENCE.md#e020--layer-3-checks-green)).
 
 ## D043 — Conversation level
 

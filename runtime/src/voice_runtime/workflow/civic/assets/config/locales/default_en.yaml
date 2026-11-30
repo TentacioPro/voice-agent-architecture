@@ -57,6 +57,14 @@ negative_phrases:
   - "illa"
   - "nahi"
 
+# Reopen a sealed draft only with one of these plus a new field value; a bare negation never does (D042).
+correction_verbs:
+  - "wrong"
+  - "incorrect"
+  - "change"
+  - "thappu"
+  - "maathunga"
+
 stop_cues:
   - "stop"
   - "wait"
