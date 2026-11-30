@@ -34,6 +34,7 @@ markers = [
   "staging: opt-in staged media checks against a configured endpoint",
   "layer1: media and telephony acceptance",
   "layer2: call runtime acceptance",
+  "layer3: workflow, routing, draft, consent, and safety acceptance (no lab or providers)",
   "impair: media-path fault cases that need the impairment overlay",
 ]
 

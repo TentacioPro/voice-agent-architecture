@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "source": "https://gccservices.in/pgr/registercomplaints",
+  "retrieved_at": "2026-11-28",
+  "ambiguous_areas": {
+    "velachery": {
+      "trigger_pattern": "\\bvelachery\\b|வேளச்சேரி|வேலச்சேரி",
+      "specific_tokens": [
+        "vijaya\\s*nagar",
+        "phoenix",
+        "bus\\s*stand",
+        "20491",
+        "close",
+        "garbage",
+        "kuppai"
+      ],
+      "prompt_en": "Velachery spans multiple Wards. Which landmark is closest — Vijayanagar Bus Stand (Ward 178) or Phoenix Marketcity (Ward 175)?",
+      "prompt_ta": "வேளச்சேரி 2 வார்டுகளில் உள்ளது. எது அருகில் — விஜயநகர் பேருந்து நிலையம் (வார்டு 178) அல்லது பீனிக்ஸ் மால் (வார்டு 175)?"
+    },
+    "anna_nagar": {
+      "trigger_pattern": "\\banna\\s*nagar\\b|அண்ணா",
+      "specific_tokens": [
+        "tower\\s*park",
+        "arch",
+        "5th",
+        "3rd",
+        "iii"
+      ],
+      "prompt_en": "Anna Nagar Zone 08 spans multiple Wards. Which landmark is closer — Tower Park (Ward 103) or Anna Arch (Ward 102)?",
+      "prompt_ta": "அண்ணா நகர் மண்டலம் 08-ல் சரியான இடம் எது — டவர் பார்க் (வார்டு 103) அல்லது அண்ணா ஆர்ச் (வார்டு 102)?"
+    }
+  },
+  "landmarks": [
+    {
+      "name": "Tower Park Back Side · Vth Ave",
+      "district": "Chennai",
+      "zone": "Zone 08",
+      "ward": "Ward 103",
+      "street": "Vth Avenue",
+      "road_id": "76370",
+      "lat": 13.085,
+      "lon": 80.2101,
+      "aliases": [
+        "tower park",
+        "5th ave",
+        "vth ave",
+        "3rd cross"
+      ],
+      "default_service": "streetlight_eb",
+      "source": "https://gccservices.in/pgr/registercomplaints",
+      "retrieved_at": "2026-11-28"
+    },
+    {
+      "name": "Anna Arch · IIIrd Ave",
+      "district": "Chennai",
+      "zone": "Zone 08",
+      "ward": "Ward 102",
+      "street": "IIIrd Avenue",
+      "road_id": "76312",
+      "lat": 13.0792,
+      "lon": 80.2156,
+      "aliases": [
+        "anna arch",
+        "iii ave",
+        "iiird ave",
+        "3rd ave"
+      ],
+      "default_service": "streetlight_eb",
+      "source": "https://gccservices.in/pgr/registercomplaints",
+      "retrieved_at": "2026-11-28"
+    },
+    {
+      "name": "Vijayanagar Bus Stand · Velachery Main Rd",
+      "district": "Chennai",
+      "zone": "Zone 13",
+      "ward": "Ward 178",
+      "street": "Velachery Main Rd",
+      "road_id": "91420",
+      "lat": 12.9792,
+      "lon": 80.2212,
+      "aliases": [
+        "vijayanagar",
+        "vijaya nagar",
+        "velachery main",
+        "vijayanagar bus stand"
+      ],
+      "default_service": "sewage_pothole",
+      "source": "https://gccservices.in/pgr/registercomplaints",
+      "retrieved_at": "2026-11-28"
+    },
+    {
+      "name": "Phoenix Marketcity · 100 Feet Rd",
+      "district": "Chennai",
+      "zone": "Zone 13",
+      "ward": "Ward 175",
+      "street": "Velachery Bypass Rd",
+      "road_id": "91105",
+      "lat": 12.9915,
+      "lon": 80.2167,
+      "aliases": [
+        "phoenix"
+      ],
+      "default_service": "sewage_pothole",
+      "source": "https://gccservices.in/pgr/registercomplaints",
+      "retrieved_at": "2026-11-28"
+    },
+    {
+      "name": "Kuruvikaran Salai · Anna Bus Stand",
+      "district": "Madurai",
+      "zone": "Zone II",
+      "ward": "Ward 44",
+      "street": "Kuruvikaran Salai",
+      "road_id": "MD-4402",
+      "lat": 9.9312,
+      "lon": 78.1342,
+      "aliases": [
+        "kuruvikaran",
+        "anna bus stand"
+      ],
+      "default_service": "water_pipe",
+      "source": "https://gccservices.in/pgr/registercomplaints",
+      "retrieved_at": "2026-11-28"
+    },
+    {
+      "name": "Gandhipuram 100 Feet Road",
+      "district": "Coimbatore",
+      "zone": "Central",
+      "ward": "Ward 32",
+      "street": "100 Feet Road",
+      "road_id": "CB-3210",
+      "lat": 11.0183,
+      "lon": 76.9685,
+      "aliases": [
+        "gandhipuram",
+        "gandhi puram"
+      ],
+      "default_service": "water_pipe",
+      "source": "https://gccservices.in/pgr/registercomplaints",
+      "retrieved_at": "2026-11-28"
+    }
+  ],
+  "portals": [
+    {
+      "id": "gcc_pgrs",
+      "name": "GCC PGRS (Chennai Municipal)",
+      "url": "https://gccservices.in/pgr/registercomplaints",
+      "helpline": "1913",
+      "whatsapp": "919445061913",
+      "auth_gate": "open_without_otp",
+      "source": "https://gccservices.in/pgr/registercomplaints",
+      "retrieved_at": "2026-11-28"
+    },
+    {
+      "id": "tangedco_ccms",
+      "name": "TANGEDCO Minnagam",
+      "url": "https://ccms.tangedco.org/tangedco-public/",
+      "helpline": "1912",
+      "whatsapp": "919498794987",
+      "auth_gate": "captcha_and_otp",
+      "source": "https://ccms.tangedco.org/tangedco-public/",
+      "retrieved_at": "2026-11-28"
+    },
+    {
+      "id": "cmwssb_gms",
+      "name": "CMWSSB Metro Water",
+      "url": "https://cms-cmwssb.tn.gov.in/#/portalcomplregistration",
+      "helpline": "1916",
+      "whatsapp": "918144930308",
+      "auth_gate": "captcha_and_otp",
+      "source": "https://cms-cmwssb.tn.gov.in/#/portalcomplregistration",
+      "retrieved_at": "2026-11-28"
+    },
+    {
+      "id": "cm_cell_1100",
+      "name": "Mudhalvarin Mugavari (CM Cell)",
+      "url": "https://cmhelpline.tnega.org/portal/en/signin",
+      "helpline": "1100",
+      "email": "cmcell@tn.gov.in",
+      "auth_gate": "zoho_otp_or_direct_email",
+      "source": "https://cmhelpline.tnega.org/portal/en/signin",
+      "retrieved_at": "2026-11-28"
+    }
+  ]
+}

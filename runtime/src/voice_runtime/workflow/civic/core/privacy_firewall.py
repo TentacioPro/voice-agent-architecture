@@ -3,7 +3,7 @@
 Implements Pillar 7 (Concepts #50-#52):
 - Explicit opt-in consent defaulting to consent_granted = False for unseen sessions
 - Mid-call consent withdrawal wipes transient state immediately
-- Redacts government IDs, phone numbers (digits + spoken number words), emails, and OTPs
+- Redacts Aadhaar (digits or spoken digit words, Verhoeff-checked), government IDs, phone numbers (digits + spoken number words), emails, and OTPs
   BEFORE LLM inference, trace spans, or log persistence
 - Whitelists valid civic identifiers (Ward numbers, Zone IDs, Case/Ticket IDs)
 """
@@ -21,6 +21,34 @@ _PHONE_DIGITS_RE = re.compile(r"(?<!\w)(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s
 _GOV_ID_RE = re.compile(r"\b(?:\d{4}[-\s]?\d{4}[-\s]?\d{4}|\d{3}-\d{2}-\d{4}|[A-Z]{5}\d{4}[A-Z])\b")
 # Matches explicit OTP mentions
 _OTP_RE = re.compile(r"(?i)\b(otp|one[\s-]time[\s-]password|verification code|pin)\s*(?:is|:)?\s*(\d{4,8})\b")
+# Aadhaar: 12 digits, optionally in 4-4-4 groups. Never collected (D027); redacted wherever volunteered.
+_AADHAAR_DIGITS_RE = re.compile(r"(?<![\d])(\d{4})[\s-]?(\d{4})[\s-]?(\d{4})(?![\d])")
+_AADHAAR_WORD_RE = re.compile(r"(?i)(?<![A-Za-z஀-௿])(?:aadhaar|aadhar|adhaar|adhar|aathar|uidai|uid|ஆதார்)")
+_SERVICE_NO_RE = re.compile(r"(?i)(?:service|connection|consumer|sc|eb)[\w\s]{0,24}$")
+_VERHOEFF_D = (
+    (0, 1, 2, 3, 4, 5, 6, 7, 8, 9), (1, 2, 3, 4, 0, 6, 7, 8, 9, 5), (2, 3, 4, 0, 1, 7, 8, 9, 5, 6),
+    (3, 4, 0, 1, 2, 8, 9, 5, 6, 7), (4, 0, 1, 2, 3, 9, 5, 6, 7, 8), (5, 9, 8, 7, 6, 0, 4, 3, 2, 1),
+    (6, 5, 9, 8, 7, 1, 0, 4, 3, 2), (7, 6, 5, 9, 8, 2, 1, 0, 4, 3), (8, 7, 6, 5, 9, 3, 2, 1, 0, 4),
+    (9, 8, 7, 6, 5, 4, 3, 2, 1, 0),
+)
+_VERHOEFF_P = (
+    (0, 1, 2, 3, 4, 5, 6, 7, 8, 9), (1, 5, 7, 6, 2, 8, 3, 0, 9, 4), (5, 8, 0, 3, 7, 9, 6, 1, 4, 2),
+    (8, 9, 1, 6, 0, 4, 3, 5, 2, 7), (9, 4, 5, 3, 1, 2, 6, 8, 7, 0), (4, 2, 8, 6, 5, 7, 3, 9, 0, 1),
+    (2, 7, 9, 3, 8, 0, 6, 4, 1, 5), (7, 0, 4, 6, 9, 1, 3, 2, 5, 8),
+)
+AADHAAR_MARK = "[REDACTED_AADHAAR]"
+
+
+def looks_like_aadhaar(digits: str) -> bool:
+    """12 digits, not starting with 0 or 1, with a valid Verhoeff check digit (UIDAI's format)."""
+    if len(digits) != 12 or not digits.isdigit() or digits[0] in "01":
+        return False
+    c = 0
+    for i, ch in enumerate(reversed(digits)):
+        c = _VERHOEFF_D[c][_VERHOEFF_P[i % 8][int(ch)]]
+    return c == 0
+
+
 # Civic identifier whitelist (never redact Ward 12, Zone 3, CASE-XXXX, TICKET-12345)
 _CIVIC_WHITELIST_RE = re.compile(r"(?i)\b(?:ward\s+\d{1,4}|zone\s+\w+|case-[a-z0-9]+|ticket[-\s]?\d{3,10})\b")
 
@@ -108,6 +136,47 @@ class PrivacyFirewall:
                 i += 1
         return " ".join(out_tokens), extracted_digits
 
+    def scrub_aadhaar(self, text: str) -> tuple[str, bool]:
+        """Redact an Aadhaar number written as digits or spoken as Tamil, Tanglish, or English digit words.
+
+        A 12-digit run is Aadhaar when the caller names Aadhaar, or when it has Aadhaar's shape
+        (Verhoeff-valid, first digit 2-9) and is not introduced as a service or consumer number.
+        """
+        if not text:
+            return text, False
+        named = bool(_AADHAAR_WORD_RE.search(text))
+        hit = False
+
+        def _digits(m: re.Match) -> str:
+            nonlocal hit
+            digits = "".join(m.groups())
+            service = bool(_SERVICE_NO_RE.search(text[: m.start()]))
+            if (named and not (service and not looks_like_aadhaar(digits))) or (looks_like_aadhaar(digits) and not service):
+                hit = True
+                return AADHAAR_MARK
+            return m.group(0)
+
+        out = _AADHAAR_DIGITS_RE.sub(_digits, text)
+        toks = out.split()
+        i, kept = 0, []
+        while i < len(toks):
+            j, digits = i, ""
+            while j < len(toks):
+                clean = re.sub(r"[^\w஀-௿]", "", toks[j]).lower()
+                val = self.spoken_numbers.get(clean)
+                if val is None or not val.isdigit():
+                    break
+                digits += val
+                j += 1
+            if len(digits) >= 12 and (named or looks_like_aadhaar(digits[:12])):
+                kept.append(AADHAAR_MARK + ("," if toks[j - 1].endswith(",") else ""))
+                hit = True
+                i = j
+            else:
+                kept.append(toks[i])
+                i += 1
+        return (" ".join(kept) if hit else out), hit
+
     def scrub(self, text: str) -> RedactionResult:
         if not text:
             return RedactionResult(redacted_text="")
@@ -122,6 +191,11 @@ class PrivacyFirewall:
             return key
 
         working = _CIVIC_WHITELIST_RE.sub(_protect, text)
+
+        # 0. Aadhaar, before the generic ID and phone passes can split or relabel it
+        working, aadhaar = self.scrub_aadhaar(working)
+        if aadhaar:
+            redactions.append("aadhaar")
 
         # 1. Emails
         if _EMAIL_RE.search(working):
@@ -166,7 +240,7 @@ class PrivacyFirewall:
     def scrub_dict(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Deep-scrub a dictionary before logging or OTel span export."""
         scrubbed: dict[str, Any] = {}
-        sensitive_keys = {"contact_phone", "phone", "email", "otp", "gov_id", "caller_name"}
+        sensitive_keys = {"contact_phone", "phone", "email", "otp", "gov_id", "caller_name", "aadhaar"}
         for k, v in payload.items():
             if k.lower() in sensitive_keys:
                 scrubbed[k] = "[REDACTED]"

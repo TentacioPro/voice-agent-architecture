@@ -1,0 +1,25 @@
+{
+ "about": "Layer 3 additions on top of the imported research data. Authored in this repository, not by NammaKural; reviewed with the directory data (D039).",
+ "version": "2026-11-30",
+ "intent_keywords": {
+  "road_damage_pothole": ["pallam", "பள்ளம்", "highway pallam"],
+  "drinking_water_supply": ["kudineer varala", "தண்ணி வரல"]
+ },
+ "generic_landmarks": ["bus stand", "bus stop", "பஸ் ஸ்டாண்ட்", "பஸ் ஸ்டாப்", "பேருந்து நிலையம்", "railway station", "ரயில்வே ஸ்டேஷன்"],
+ "road_name_patterns": ["(?:[a-z஀-௿]+)-(?:[a-z஀-௿]+) (?=(?:national highway|highway|road|salai|nh))"],
+ "road_classes": {
+  "national_highway": ["national highway", "nh", "தேசிய நெடுஞ்சாலை"],
+  "state_highway": ["state highway", "sh", "மாநில நெடுஞ்சாலை"]
+ },
+ "qualifiers": {
+  "district": ["district", "maavattam", "மாவட்டம்", "மாவட்டத்துல"],
+  "village": ["kiramam", "kiramathula", "kiramathil", "village", "கிராமம்", "கிராமத்துல", "கிராமத்தில்", "ooratchi", "ஊராட்சி"],
+  "town_panchayat": ["town panchayat", "perooratchi", "பேரூராட்சி"]
+ },
+ "locatives": {
+  "words": ["pakkathula", "pakkathil", "pakkam", "kitta", "kitte", "near", "arugil", "arugile", "பக்கத்துல", "பக்கத்தில்", "கிட்ட", "அருகில்", "அருகே"],
+  "suffixes": ["-la", "-le", "-il", "-ல"],
+  "suffix_tokens": ["la", "le", "il"],
+  "filler": ["oru", "the", "a", "main", "district", "pakkam"]
+ }
+}

@@ -1,0 +1,141 @@
+# Layer 3 scripted prompts and display labels, per language profile (D037, D043, D045).
+# Templates are the exact speech for consent, read-back, the receipt, and safety, and the fallback
+# Layer 2 plays when the LLM misses its deadline. Placeholders are filled only from the session's
+# fields and labels. A Tamil template carries no Latin text; the draft reference is the one exception.
+prompts_id: civic_prompts_tn
+version: 1.0.0
+
+templates:
+  ta:
+    consent.ask: வணக்கம்! இது ஒரு சுயாதீனமான புகார் வரைவு சேவை. உங்கள் புகாரைப் பதிவு செய்ய உங்கள் விவரங்களைக் குறித்துக்கொள்ளலாமா? ஆமா அல்லது இல்லை என்று சொல்லுங்க.
+    emergency.hold: இது அவசர நிலை. உடனே {numbers} எண்ணை அழைக்கவும். பாதுகாப்பான இடத்துக்குச் செல்லுங்க. புகாரைத் தொடர விரும்பினால் சொல்லுங்க.
+    check_danger.ask: இப்போது அங்கே யாருக்காவது ஆபத்து இருக்கா? ஆமா அல்லது இல்லை என்று சொல்லுங்க.
+    ask_field.issue: என்ன பிரச்சனை என்று சுருக்கமாகச் சொல்லுங்க.
+    ask_field.location: இந்தப் பிரச்சனை எந்த ஊரில், எந்த இடத்தில் இருக்கு?
+    ask_field.location_landmark: பக்கத்தில் உள்ள தெரு பெயர் அல்லது முக்கிய இடம் சொல்ல முடியுமா?
+    ask_field.generic: '{field} சொல்ல முடியுமா?'
+    disambiguate.location: எந்த ஊர் அல்லது நகரம் என்று சொல்ல முடியுமா?
+    confirm.readback: '{local_body} பகுதியில் {issue} பற்றிய புகார். சரியா? சரி என்றால் உறுதி என்று சொல்லுங்க.'
+    closing.receipt: உங்கள் வரைவு உள் மதிப்பாய்வுக்காகச் சேமிக்கப்பட்டது. உங்கள் வரைவு எண் {reference}. இதைச் செயலியில் பார்க்கலாம். அரசிடம் புகார் அளிப்பது தனிப் படி.
+  en:
+    consent.ask: Hello! This is an independent grievance-drafting service. May I note your details to prepare your grievance? Please say yes or no.
+    emergency.hold: This is an emergency. Call {numbers} now and move to a safe place. Tell me if you want to continue the draft.
+    check_danger.ask: Is anyone in danger there right now? Please say yes or no.
+    ask_field.issue: Briefly, what is the problem?
+    ask_field.location: Which town and which spot is this in?
+    ask_field.location_landmark: Can you tell me a street name or a landmark nearby?
+    ask_field.generic: Could you tell me the {field}?
+    disambiguate.location: Which town or city is that in?
+    confirm.readback: A complaint about {issue} in {local_body}. Is that right? If so, please say confirm.
+    closing.receipt: Your draft is saved for internal review. Your draft reference is {reference}. You can check it in the app. Filing with the government is a separate step.
+
+labels:
+  intents:
+    streetlight_out: {ta: 'தெருவிளக்கு எரியாதது', en: 'a streetlight that is out'}
+    live_wire_fallen_pole: {ta: 'அறுந்த மின்கம்பி அல்லது விழுந்த மின்கம்பம்', en: 'a live wire or fallen pole'}
+    electricity_outage_voltage_meter_bill: {ta: 'மின்சாரம், மீட்டர் அல்லது மின் கட்டணம்', en: 'power supply, meter, or the electricity bill'}
+    garbage_not_collected: {ta: 'குப்பை அள்ளாதது', en: 'garbage not collected'}
+    drainage_sewage_overflow: {ta: 'சாக்கடை அல்லது கழிவுநீர் வழிதல்', en: 'a drain or sewage overflow'}
+    drinking_water_supply: {ta: 'குடிநீர் வராதது', en: 'the drinking water supply'}
+    road_damage_pothole: {ta: 'சாலைப் பள்ளம்', en: 'a damaged road or pothole'}
+    stray_animals: {ta: 'தெருவில் திரியும் விலங்குகள்', en: 'stray animals'}
+    mosquito_public_health: {ta: 'கொசுத் தொல்லை அல்லது பொது சுகாதாரம்', en: 'mosquitoes or public health'}
+    ration_shop_pds: {ta: 'நியாய விலைக் கடை', en: 'the ration shop'}
+    encroachment: {ta: 'ஆக்கிரமிப்பு', en: 'an encroachment'}
+    fallen_dangerous_tree: {ta: 'விழுந்த அல்லது ஆபத்தான மரம்', en: 'a fallen or dangerous tree'}
+    illegal_construction: {ta: 'அனுமதியற்ற கட்டடம்', en: 'an unauthorised building'}
+    bus_service: {ta: 'பேருந்து சேவை', en: 'the bus service'}
+    pollution_burning: {ta: 'மாசு அல்லது எரிப்பு', en: 'pollution or burning'}
+    public_toilet: {ta: 'பொதுக் கழிவறை', en: 'a public toilet'}
+    water_logging_flood: {ta: 'மழைநீர் தேக்கம் அல்லது வெள்ளம்', en: 'waterlogging or flooding'}
+    general_review: {ta: 'உங்கள் புகார்', en: 'your complaint'}
+  fields:
+    issue: {ta: 'பிரச்சனை', en: 'problem'}
+    issue_detail: {ta: 'பிரச்சனையின் விவரம்', en: 'details of the problem'}
+    location: {ta: 'இடம்', en: 'location'}
+    location_spoken: {ta: 'நீங்கள் சொன்ன இடம்', en: 'place you mentioned'}
+    location_landmark: {ta: 'அருகில் உள்ள முக்கிய இடம்', en: 'nearby landmark'}
+    district: {ta: 'மாவட்டம்', en: 'district'}
+    local_body: {ta: 'உள்ளாட்சி அமைப்பு', en: 'local body'}
+    ward: {ta: 'வார்டு', en: 'ward'}
+    contact_phone: {ta: 'தொடர்பு எண்', en: 'contact number'}
+    caller_name: {ta: 'உங்கள் பெயர்', en: 'your name'}
+    contact_consent: {ta: 'உங்கள் தொடர்பு விவரத்தைப் பகிர சம்மதம்', en: 'consent to share your contact details'}
+    animal: {ta: 'எந்த விலங்கு', en: 'which animal'}
+    bite_incident: {ta: 'யாரையாவது கடித்ததா', en: 'whether anyone was bitten'}
+    blocking: {ta: 'வழியை மறைக்கிறதா', en: 'whether it is blocking the way'}
+    bus_or_route_no: {ta: 'பேருந்து அல்லது வழித்தட எண்', en: 'bus or route number'}
+    card_number: {ta: 'குடும்ப அட்டை எண்', en: 'ration card number'}
+    consumer_no: {ta: 'நுகர்வோர் எண்', en: 'consumer number'}
+    days_missed: {ta: 'எத்தனை நாள் அள்ளவில்லை', en: 'how many days it was missed'}
+    drain_kind: {ta: 'எந்த வகை வடிகால்', en: 'kind of drain'}
+    encroached_on: {ta: 'எதை ஆக்கிரமித்துள்ளார்கள்', en: 'what has been encroached'}
+    entering_homes: {ta: 'வீடுகளுக்குள் வருகிறதா', en: 'whether it is entering homes'}
+    garbage_kind: {ta: 'எந்த வகை குப்பை', en: 'kind of garbage'}
+    hazard: {ta: 'ஆபத்து ஏதாவது', en: 'any hazard'}
+    hazard_state: {ta: 'இப்போதைய ஆபத்து நிலை', en: 'the hazard right now'}
+    inside_home_or_trapped: {ta: 'வீட்டுக்குள் தண்ணீர் அல்லது யாராவது சிக்கியுள்ளார்களா', en: 'whether water is inside a home or anyone is trapped'}
+    kind: {ta: 'என்ன வகை', en: 'what kind'}
+    nearest_service_connection_number: {ta: 'அருகில் உள்ள மின் இணைப்பு எண்', en: 'nearest service connection number'}
+    operator: {ta: 'எந்தப் போக்குவரத்துக் கழகம்', en: 'which transport operator'}
+    pds_issue: {ta: 'கடையில் என்ன பிரச்சனை', en: 'the problem at the shop'}
+    pole_count_or_id: {ta: 'எத்தனை விளக்குகள் அல்லது கம்ப எண்', en: 'how many lights or the pole number'}
+    pollution_type: {ta: 'எந்த வகை மாசு', en: 'kind of pollution'}
+    road_class: {ta: 'எந்த வகைச் சாலை', en: 'kind of road'}
+    scope: {ta: 'எத்தனை வீடுகளுக்குப் பாதிப்பு', en: 'how many homes are affected'}
+    service_connection_number: {ta: 'மின் இணைப்பு எண்', en: 'service connection number'}
+    shop_identity: {ta: 'கடையின் பெயர் அல்லது எண்', en: 'the shop''s name or number'}
+    since_days: {ta: 'எத்தனை நாளாக', en: 'for how many days'}
+    site_identity: {ta: 'கட்டடத்தின் முகவரி', en: 'the building''s address'}
+    source: {ta: 'எங்கிருந்து வருகிறது', en: 'where it comes from'}
+    stagnant_water_nearby: {ta: 'அருகில் தேங்கிய தண்ணீர் இருக்கா', en: 'whether there is stagnant water nearby'}
+    taluk_village: {ta: 'வட்டம் அல்லது கிராமம்', en: 'taluk or village'}
+    toilet_issue: {ta: 'கழிவறையில் என்ன பிரச்சனை', en: 'the problem with the toilet'}
+    water_problem: {ta: 'தண்ணீரில் என்ன பிரச்சனை', en: 'the problem with the water'}
+    when_where: {ta: 'எப்போது, எங்கே நடந்தது', en: 'when and where it happened'}
+  area_types:
+    gcc: {ta: 'பெருநகர மாநகராட்சி', en: 'Corporation'}
+    corporation: {ta: 'மாநகராட்சி', en: 'Corporation'}
+    municipality: {ta: 'நகராட்சி', en: 'Municipality'}
+    town_panchayat: {ta: 'மாவட்டப் பேரூராட்சி', en: 'district (town panchayat)'}
+    village_panchayat: {ta: 'மாவட்ட ஊராட்சி', en: 'district (village panchayat)'}
+    district: {ta: 'மாவட்டம்', en: 'district'}
+  districts:
+    Ariyalur: அரியலூர்
+    Chengalpattu: செங்கல்பட்டு
+    Chennai: சென்னை
+    Coimbatore: கோயம்புத்தூர்
+    Cuddalore: கடலூர்
+    Dharmapuri: தருமபுரி
+    Dindigul: திண்டுக்கல்
+    Erode: ஈரோடு
+    Kallakurichi: கள்ளக்குறிச்சி
+    Kancheepuram: காஞ்சிபுரம்
+    Kanniyakumari: கன்னியாகுமரி
+    Karur: கரூர்
+    Krishnagiri: கிருஷ்ணகிரி
+    Madurai: மதுரை
+    Mayiladuthurai: மயிலாடுதுறை
+    Nagapattinam: நாகப்பட்டினம்
+    Namakkal: நாமக்கல்
+    Nilgiris: நீலகிரி
+    Perambalur: பெரம்பலூர்
+    Pudukkottai: புதுக்கோட்டை
+    Ramanathapuram: இராமநாதபுரம்
+    Ranipet: இராணிப்பேட்டை
+    Salem: சேலம்
+    Sivaganga: சிவகங்கை
+    Tenkasi: தென்காசி
+    Thanjavur: தஞ்சாவூர்
+    Theni: தேனி
+    Thoothukudi: தூத்துக்குடி
+    Tiruchirappalli: திருச்சிராப்பள்ளி
+    Tirunelveli: திருநெல்வேலி
+    Tirupathur: திருப்பத்தூர்
+    Tiruppur: திருப்பூர்
+    Tiruvallur: திருவள்ளூர்
+    Tiruvannamalai: திருவண்ணாமலை
+    Tiruvarur: திருவாரூர்
+    Vellore: வேலூர்
+    Viluppuram: விழுப்புரம்
+    Virudhunagar: விருதுநகர்

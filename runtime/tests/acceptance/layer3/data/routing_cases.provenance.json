@@ -1,0 +1,12 @@
+{
+  "repo": "https://github.com/TentacioPro/NammaKural",
+  "branch": "voice/grievance-e2e-flow-v1",
+  "commit": "194ab94761cd618ea52ea9387c6c1938bb51d2c4",
+  "path": "docs/build/bundle/routing_golden_cases.jsonl",
+  "source_sha256": "984b8c09a8466cfe848bef446bbe6fda1905602111eb3da919ddb7657546ff1e",
+  "checked_on": "2026-11-29",
+  "imported_on": "2026-11-30",
+  "kept": ["route.*", "slots.*", "ask.next_slot_in", "ask.never", "needs_disambiguation", "safety.priority"],
+  "dropped": ["tts.contains_any", "questions_max", "case_id?"],
+  "reason": "Spoken wording, question counts, and case-id assertions belong to the replaced finite-state flow (D035, D039)."
+}

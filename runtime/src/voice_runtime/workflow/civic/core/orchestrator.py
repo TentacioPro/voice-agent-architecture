@@ -4,6 +4,9 @@ LiveKit owns audio, voice detection, end of turn and barge-in (runtime/). This m
 privacy scrub and consent -> safety guard (P0/P1 hazards) -> NLU slot filling -> flow engine (slots, repair,
 read-back, two-confirmation seal) -> jurisdiction lookup -> template reply -> case + outbox in SQLite.
 No LLM decides state here (AGENTS.md I2).
+
+State belongs to `GrievanceSession` (workflow/civic/session.py, legacy mode): consent, the flow state, the
+case, the draft revision and its confirmations, and the emergency verdict. This loop only delegates.
 """
 
 from __future__ import annotations
@@ -23,21 +26,22 @@ from voice_runtime.workflow.civic.core.contracts import (
     CaseRecord,
     CaseStatus,
     OutboxEvent,
-    SideEffectClass,
     SpokenPlan,
-    ToolCallSpec,
     TranscriptEvent,
     TurnState,
 )
 from voice_runtime.workflow.civic.core.flow_engine import BASE_SYSTEM_PROMPT, DeclarativeFlowEngine, FlowSessionState
-from voice_runtime.workflow.civic.core.mcp_and_tools import AgentToolsAndMCPManager
 from voice_runtime.workflow.civic.core.privacy_firewall import PrivacyFirewall
-from voice_runtime.workflow.civic.core.safety_guard import SafetyGuard, SafetyVerdict
+from voice_runtime.workflow.civic.core.safety_guard import SafetyVerdict
 from voice_runtime.workflow.civic.core.sentiment import CallerSentimentAnalyzer
 from voice_runtime.workflow.civic.core.speech_normalizer import SpeechNormalizer
-from voice_runtime.workflow.civic.core.tool_engine import DynamicToolEngine
-from voice_runtime.workflow.civic.core.turn_coordinator import TurnCoordinator, strip_punctuation
+from voice_runtime.workflow.civic.core.text import strip_punctuation
 from voice_runtime.workflow.civic.draft import render_petition
+from voice_runtime.workflow.civic.draft_store import DraftStore, SQLiteDraftStore
+from voice_runtime.workflow.civic.session import GrievanceSession, LegacyBinding
+
+AGENT_ID = "intake_primary"  # one agent: the prototype's subagent transfer only swapped a label (pruned)
+LISTENING = TurnState.LISTENING.value
 
 
 class KeytermSink:
@@ -98,8 +102,7 @@ class VoiceOrchestrator:
         llm: Any | None = None,
         metrics: Any | None = None,
         tracer: Any | None = None,
-        tools_mcp: AgentToolsAndMCPManager | None = None,
-        tool_engine: DynamicToolEngine | None = None,
+        draft_store: DraftStore | None = None,
     ) -> None:
         self.workflow_cfg = workflow_cfg
         self.locale_cfg = locale_cfg
@@ -113,82 +116,78 @@ class VoiceOrchestrator:
         self.llm = llm or LocalTemplatePlannerLLM()
         self.normalizer = SpeechNormalizer(locale_cfg, vocab_pack)
         self.privacy = PrivacyFirewall(locale_cfg)
-        self.safety = SafetyGuard(locale_cfg)
         self.flow = DeclarativeFlowEngine(workflow_cfg, locale_cfg)
         self.sentiment = CallerSentimentAnalyzer()
-        self.tools_mcp = tools_mcp or AgentToolsAndMCPManager()
-        self.tool_engine = tool_engine or DynamicToolEngine()
+        self.draft_store = draft_store or SQLiteDraftStore(":memory:")
         self.metrics = metrics
         self.tracer = tracer
 
-        self._register_builtin_read_tools()
-
         self.affirmative = {strip_punctuation(p) for p in locale_cfg.get("affirmative_phrases", ["yes", "confirm"])}
         self.readback_accept = {strip_punctuation(p) for p in locale_cfg.get("readback_accept_phrases", ["aama", "seri", "ஆமா", "ஆமாங்க", "சரி", "yes", "ok"])}
-        self.seal_phrases = {strip_punctuation(p) for p in locale_cfg.get("seal_phrases", ["உறுதி", "முறுதி", "முருதி", "உருதி", "urudhi", "uruthi", "confirm", "confirmed"])}
+        self.seal_phrases = {strip_punctuation(p) for p in locale_cfg.get("seal_phrases", ["உறுதி", "urudhi", "uruthi", "confirm", "confirmed"])}
         self.negative = {strip_punctuation(p) for p in locale_cfg.get("negative_phrases", ["no", "cancel", "change", "இல்ல", "தப்பு", "நிறுத்துங்க"])}
 
-        self._coordinators: dict[str, TurnCoordinator] = {}
-        self._flow_states: dict[str, FlowSessionState] = {}
-        self._cases: dict[str, CaseRecord] = {}
-        self._oov_diffs: list[dict[str, Any]] = []
+        self.stop_cues = {strip_punctuation(p) for p in locale_cfg.get("stop_cues", [])}
 
-    def _register_builtin_read_tools(self) -> None:
-        async def lookup_jurisdiction(args: dict[str, Any]) -> dict[str, Any]:
-            loc = str(args.get("location_address", "")).lower()
-            cat = str(args.get("category", ""))
-            for j in self.vocab_pack.get("entity_aliases", {}).get("jurisdictions", []):
-                if any(al.lower() in loc for al in j.get("aliases", [])):
-                    return {
-                        "jurisdiction": j["canonical"],
-                        "target_agency": j.get("agency_map", {}).get(cat) if cat else None,
-                    }
-            return {"jurisdiction": None, "target_agency": None}
+        self._sessions: dict[str, GrievanceSession] = {}
 
-        async def check_duplicate_cases(args: dict[str, Any]) -> dict[str, Any]:
-            loc = str(args.get("location_address", "")).lower()
-            cat = str(args.get("category", "")).lower()
-            existing = self.store.list_cases(limit=100)
-            matches = [
-                c.case_id
-                for c in existing
-                if str(c.slots.get("category", "")).lower() == cat
-                and loc
-                and loc in str(c.slots.get("location_address", "")).lower()
-            ]
-            return {"nearby_duplicates": len(matches), "sample_case_ids": matches[:3]}
+    def session(self, session_id: str) -> GrievanceSession:
+        if session_id not in self._sessions:
+            self._sessions[session_id] = GrievanceSession(
+                session_id,
+                store=self.draft_store,
+                locale_cfg=self.locale_cfg,
+                legacy=LegacyBinding(self.flow, self.channel_cfg.get("channel_id", "generic_civic_portal_v1")),
+            )
+        return self._sessions[session_id]
 
-        self.tool_engine.register("lookup_jurisdiction", lookup_jurisdiction)
-        self.tool_engine.register("check_duplicate_cases", check_duplicate_cases)
+    def consent_given(self, session_id: str) -> bool:
+        return self.session(session_id).consent == "granted"
 
-    def get_coordinator(self, session_id: str) -> TurnCoordinator:
-        if session_id not in self._coordinators:
-            self._coordinators[session_id] = TurnCoordinator(self.locale_cfg)
-        return self._coordinators[session_id]
+    def _is_stop_cue(self, text: str) -> bool:
+        cleaned = strip_punctuation(text)
+        if not cleaned:
+            return False
+        return cleaned in self.stop_cues or any(f" {c} " in f" {cleaned} " for c in self.stop_cues if len(c) >= 4)
+
+    def _lookup_jurisdiction(self, args: dict[str, Any]) -> dict[str, Any]:
+        loc = str(args.get("location_address", "")).lower()
+        cat = str(args.get("category", ""))
+        for j in self.vocab_pack.get("entity_aliases", {}).get("jurisdictions", []):
+            if any(al.lower() in loc for al in j.get("aliases", [])):
+                return {
+                    "jurisdiction": j["canonical"],
+                    "target_agency": j.get("agency_map", {}).get(cat) if cat else None,
+                }
+        return {"jurisdiction": None, "target_agency": None}
+
+    def _check_duplicate_cases(self, args: dict[str, Any]) -> dict[str, Any]:
+        loc = str(args.get("location_address", "")).lower()
+        cat = str(args.get("category", "")).lower()
+        existing = self.store.list_cases(limit=100)
+        matches = [
+            c.case_id
+            for c in existing
+            if str(c.slots.get("category", "")).lower() == cat
+            and loc
+            and loc in str(c.slots.get("location_address", "")).lower()
+        ]
+        return {"nearby_duplicates": len(matches), "sample_case_ids": matches[:3]}
 
     def get_flow_state(self, session_id: str) -> FlowSessionState:
-        if session_id not in self._flow_states:
-            self._flow_states[session_id] = FlowSessionState(session_id=session_id)
-        return self._flow_states[session_id]
+        return self.session(session_id).flow_state
 
     def get_or_create_case(self, session_id: str) -> CaseRecord:
-        if session_id not in self._cases:
-            self._cases[session_id] = CaseRecord(
-                session_id=session_id,
-                channel_id=self.channel_cfg.get("channel_id", "generic_civic_portal_v1"),
-            )
-        return self._cases[session_id]
+        return self.session(session_id).case
 
     def get_runtime_memory_snapshot(self, session_id: str) -> dict[str, Any]:
         """Exposes full inspectable runtime Working Memory for the Studio Debugger."""
-        tc = self.get_coordinator(session_id)
         st = self.get_flow_state(session_id)
-        agent = self.tools_mcp.get_active_agent(session_id)
         return {
             "session_id": session_id,
-            "active_agent": asdict(agent),
-            "turn_state": tc.state.value,
-            "epoch": tc.epoch,
+            "active_agent": {"agent_id": AGENT_ID},
+            "turn_state": LISTENING,
+            "epoch": self.session(session_id).revision,
             "active_keyterms": list(self.asr.active_keyterms),
             "slot_attempts": dict(st.slot_attempts),
             "digression_return_goal": st.digression_return_goal,
@@ -197,13 +196,8 @@ class VoiceOrchestrator:
             "mission_state_card": self.flow.build_mission_state_card(st),
         }
 
-    def hot_reload_vocab(self, new_pack: dict[str, Any]) -> None:
-        self.vocab_pack = new_pack
-        self.nlu.hot_reload_vocab(new_pack)
-        self.normalizer.update_vocab_pack(new_pack)
-
     def grant_consent(self, session_id: str) -> None:
-        self.privacy.grant_consent(session_id)
+        self.session(session_id).grant_consent("spoken")
         self.store.append_audit(
             AuditLog(
                 audit_id=f"AUD-{uuid.uuid4().hex[:8]}",
@@ -215,12 +209,9 @@ class VoiceOrchestrator:
         )
 
     def withdraw_consent_and_wipe(self, session_id: str) -> dict[str, Any]:
-        self.privacy.withdraw_consent(session_id)
         self.sentiment.reset_session(session_id)
-        tc = self.get_coordinator(session_id)
-        new_epoch = tc.bump_epoch("consent_withdrawn")
-        self._flow_states.pop(session_id, None)
-        self._cases.pop(session_id, None)
+        self.session(session_id).withdraw_consent()
+        new_epoch = self.session(session_id).revision
         purged = self.store.purge_session_transient_data(session_id)
         self.store.append_audit(
             AuditLog(
@@ -241,49 +232,31 @@ class VoiceOrchestrator:
         slot_hints: dict[str, Any] | None = None,
     ) -> TurnResult:
         t_start = time.monotonic()
-        tc = self.get_coordinator(session_id)
-        st = self.get_flow_state(session_id)
-        case = self.get_or_create_case(session_id)
-        active_agent = self.tools_mcp.get_active_agent(session_id)
+        gs = self.session(session_id)
+        st = gs.flow_state
+        case = gs.case
         timings: dict[str, float] = {}
         tools_invoked_log: list[dict[str, Any]] = []
 
         # 1. Consent gate
-        if not self.privacy.assert_consent(session_id):
+        if gs.consent != "granted":
             msg = self.locale_cfg.get("conversational_persona", {}).get("consent_prompt", "Hi there—before we get started, is it okay if I note down your details to prepare this grievance for you?")
             plan = self.normalizer.normalize(msg)
             return TurnResult(
                 session_id=session_id,
-                epoch=tc.epoch,
-                state=tc.state.value,
+                epoch=gs.revision,
+                state=LISTENING,
                 display_text=msg,
                 tts_text=" ".join(plan.chunks),
                 speaking_rate=plan.speaking_rate,
                 spoken_chunks=list(plan.chunks),
                 audio_chunks_b64_count=0,
-                active_agent_id=active_agent.agent_id,
+                active_agent_id=AGENT_ID,
                 filled_slots={k: v.value for k, v in st.filled_slots.items()},
                 missing_slots=self.flow.missing_slots(st),
             )
 
-        # 2. HUMAN_HANDOFF invariant
-        if tc.state == TurnState.HUMAN_HANDOFF:
-            return TurnResult(
-                session_id=session_id,
-                epoch=tc.epoch,
-                state=tc.state.value,
-                display_text="",
-                tts_text="",
-                speaking_rate=1.0,
-                spoken_chunks=[],
-                audio_chunks_b64_count=0,
-                active_agent_id=active_agent.agent_id,
-                filled_slots={k: v.value for k, v in st.filled_slots.items()},
-                missing_slots=self.flow.missing_slots(st),
-            )
-
-        turn_epoch = tc.epoch
-        tc.enter_thinking()
+        turn_epoch = gs.revision
         raw_text = transcript.asr_final or transcript.asr_raw
 
         # 3. Pre-LLM Privacy Firewall & Real-Time Caller Sentiment
@@ -294,12 +267,10 @@ class VoiceOrchestrator:
 
         # 4. Global P0/P1 Safety Interrupt across ALL states (auto-transfers to emergency_triage subagent)
         t_safe = time.monotonic()
-        verdict: SafetyVerdict = await self.safety.evaluate(raw_text)
+        verdict: SafetyVerdict = await gs.evaluate_emergency(raw_text)
         timings["safety_ms"] = round((time.monotonic() - t_safe) * 1000.0, 2)
         if verdict.triggered:
             st.p0_active = True
-            self.tools_mcp.transfer_to_agent(session_id, "emergency_triage", verdict.rule_code, case.slots)
-            active_agent = self.tools_mcp.get_active_agent(session_id)
             case.slots["safety_rule"] = verdict.rule_code
             case.slots["emergency_number"] = verdict.emergency_number
             self.store.save_case_and_outbox(case)
@@ -309,7 +280,7 @@ class VoiceOrchestrator:
             self.store.record_turn(
                 session_id=session_id,
                 epoch=turn_epoch,
-                active_agent_id=active_agent.agent_id,
+                active_agent_id=AGENT_ID,
                 asr_raw_redacted=scrub_res.redacted_text,
                 normalized_redacted=scrub_res.redacted_text,
                 agent_display_text=verdict.spoken_response,
@@ -317,7 +288,7 @@ class VoiceOrchestrator:
                 frustration_score=sent.frustration_score,
                 was_fallback=False,
                 safety_triggered=True,
-                tools_invoked=[{"name": "transfer_to_agent", "target": "emergency_triage"}],
+                tools_invoked=[{"name": "emergency_guidance", "guidance_id": verdict.guidance_id}],
                 timings=timings,
                 working_memory=mem,
             )
@@ -333,13 +304,13 @@ class VoiceOrchestrator:
             return TurnResult(
                 session_id=session_id,
                 epoch=turn_epoch,
-                state=tc.state.value,
+                state=LISTENING,
                 display_text=verdict.spoken_response,
                 tts_text=" ".join(plan.chunks),
                 speaking_rate=plan.speaking_rate,
                 spoken_chunks=list(plan.chunks),
                 audio_chunks_b64_count=len(chunks),
-                active_agent_id=active_agent.agent_id,
+                active_agent_id=AGENT_ID,
                 sentiment=asdict(sent),
                 working_memory=mem,
                 safety_verdict={
@@ -357,8 +328,7 @@ class VoiceOrchestrator:
 
         # 5. NLU & Entity Graph Resolution + Multi-Intent Decomposition
         t_nlu = time.monotonic()
-        current_goal, current_kind, in_confirm = self.flow.compute_next_goal(st)
-        tc.set_slot_context(current_kind, in_critical_confirmation=in_confirm)
+        current_goal, _, _ = self.flow.compute_next_goal(st)
         resolution = self.nlu.resolve(transcript, active_slot=current_goal)
         if slot_hints:
             # v6: an LLM's reading of the same words (runtime/agents/civic_understand.py), already checked by the
@@ -390,15 +360,15 @@ class VoiceOrchestrator:
             plan = self.normalizer.normalize(msg)
             mem = self.get_runtime_memory_snapshot(session_id)
             self.store.record_turn(
-                session_id, turn_epoch, active_agent.agent_id, scrub_res.redacted_text,
+                session_id, turn_epoch, AGENT_ID, scrub_res.redacted_text,
                 self.privacy.scrub(resolution.normalized).redacted_text, self.privacy.scrub(msg).redacted_text,
                 sent.label, sent.frustration_score, False, False, [], timings, mem,
             )
             return TurnResult(
-                session_id=session_id, epoch=turn_epoch, state=tc.state.value,
+                session_id=session_id, epoch=turn_epoch, state=LISTENING,
                 display_text=msg, tts_text=" ".join(plan.chunks), speaking_rate=1.1,
                 spoken_chunks=list(plan.chunks), audio_chunks_b64_count=0,
-                active_agent_id=active_agent.agent_id, sentiment=asdict(sent), working_memory=mem,
+                active_agent_id=AGENT_ID, sentiment=asdict(sent), working_memory=mem,
                 filled_slots={k: v.value for k, v in st.filled_slots.items()},
                 missing_slots=self.flow.missing_slots(st), case_id=case.case_id, case_status=case.status.value,
                 stage_timings_ms=timings,
@@ -411,7 +381,7 @@ class VoiceOrchestrator:
                 plan = self.normalizer.normalize(msg)
                 mem = self.get_runtime_memory_snapshot(session_id)
                 self.store.record_turn(
-                    session_id, turn_epoch, active_agent.agent_id, scrub_res.redacted_text,
+                    session_id, turn_epoch, AGENT_ID, scrub_res.redacted_text,
                     self.privacy.scrub(resolution.normalized).redacted_text, self.privacy.scrub(msg).redacted_text,
                     sent.label, sent.frustration_score, False, False, [{"name": "end_call", "ok": True}], timings, mem,
                 )
@@ -419,7 +389,7 @@ class VoiceOrchestrator:
                     session_id=session_id, epoch=turn_epoch, state=TurnState.LISTENING.value,
                     display_text=msg, tts_text=" ".join(plan.chunks), speaking_rate=1.1,
                     spoken_chunks=list(plan.chunks), audio_chunks_b64_count=0,
-                    active_agent_id=active_agent.agent_id, sentiment=asdict(sent), working_memory=mem,
+                    active_agent_id=AGENT_ID, sentiment=asdict(sent), working_memory=mem,
                     filled_slots={k: v.value for k, v in st.filled_slots.items()},
                     missing_slots=[], draft_revision=st.draft_revision, confirmation_count=st.confirmation_count,
                     case_id=case.case_id, case_status=case.status.value, stage_timings_ms=timings, call_ended=True,
@@ -434,7 +404,7 @@ class VoiceOrchestrator:
                 session_id=session_id, epoch=turn_epoch, state=TurnState.LISTENING.value,
                 display_text=msg, tts_text=" ".join(plan.chunks), speaking_rate=1.1,
                 spoken_chunks=list(plan.chunks), audio_chunks_b64_count=0,
-                active_agent_id=active_agent.agent_id, sentiment=asdict(sent), working_memory=mem,
+                active_agent_id=AGENT_ID, sentiment=asdict(sent), working_memory=mem,
                 filled_slots={k: v.value for k, v in st.filled_slots.items()},
                 missing_slots=self.flow.missing_slots(st), draft_revision=st.draft_revision,
                 confirmation_count=st.confirmation_count, case_id=case.case_id, case_status=case.status.value,
@@ -450,7 +420,7 @@ class VoiceOrchestrator:
                 session_id=session_id, epoch=turn_epoch, state=TurnState.LISTENING.value,
                 display_text=msg, tts_text=" ".join(plan.chunks), speaking_rate=1.1,
                 spoken_chunks=list(plan.chunks), audio_chunks_b64_count=0,
-                active_agent_id=active_agent.agent_id, sentiment=asdict(sent), working_memory=mem,
+                active_agent_id=AGENT_ID, sentiment=asdict(sent), working_memory=mem,
                 filled_slots={k: v.value for k, v in st.filled_slots.items()},
                 missing_slots=self.flow.missing_slots(st), draft_revision=st.draft_revision,
                 confirmation_count=st.confirmation_count, stage_timings_ms=timings,
@@ -461,7 +431,7 @@ class VoiceOrchestrator:
             plan = self.normalizer.normalize(msg)
             mem = self.get_runtime_memory_snapshot(session_id)
             self.store.record_turn(
-                session_id, turn_epoch, active_agent.agent_id, scrub_res.redacted_text,
+                session_id, turn_epoch, AGENT_ID, scrub_res.redacted_text,
                 self.privacy.scrub(resolution.normalized).redacted_text, msg, sent.label,
                 sent.frustration_score, True, False, [], timings, mem,
             )
@@ -474,7 +444,7 @@ class VoiceOrchestrator:
                 speaking_rate=plan.speaking_rate,
                 spoken_chunks=list(plan.chunks),
                 audio_chunks_b64_count=0,
-                active_agent_id=active_agent.agent_id,
+                active_agent_id=AGENT_ID,
                 sentiment=asdict(sent),
                 working_memory=mem,
                 transcript_provenance=resolution.provenance,
@@ -489,23 +459,22 @@ class VoiceOrchestrator:
         if digression_reply and not resolution.validated_slots:
             plan = self.normalizer.normalize(digression_reply)
             chunks = []  # L2: transport streams TTS once (no duplicate synthesis in orchestrator)
-            tc.state = TurnState.LISTENING
             mem = self.get_runtime_memory_snapshot(session_id)
             self.store.record_turn(
-                session_id, turn_epoch, active_agent.agent_id, scrub_res.redacted_text,
+                session_id, turn_epoch, AGENT_ID, scrub_res.redacted_text,
                 self.privacy.scrub(resolution.normalized).redacted_text, digression_reply, sent.label,
                 sent.frustration_score, False, False, [], timings, mem,
             )
             return TurnResult(
                 session_id=session_id,
                 epoch=turn_epoch,
-                state=tc.state.value,
+                state=LISTENING,
                 display_text=digression_reply,
                 tts_text=" ".join(plan.chunks),
                 speaking_rate=plan.speaking_rate,
                 spoken_chunks=list(plan.chunks),
                 audio_chunks_b64_count=len(chunks),
-                active_agent_id=active_agent.agent_id,
+                active_agent_id=AGENT_ID,
                 sentiment=asdict(sent),
                 working_memory=mem,
                 transcript_provenance=resolution.provenance,
@@ -523,27 +492,26 @@ class VoiceOrchestrator:
                 if k not in ("ward", "zone", "jurisdiction")
             }
             if safe_updates:
-                self.flow.apply_slot_patch(st, safe_updates, source="voice")
+                gs.patch(safe_updates, source="voice")
             msg = str(resolution.provenance["disambiguation_prompt_ta"])
             plan = self.normalizer.normalize(msg)
             chunks = []  # L2: transport streams TTS once (no duplicate synthesis in orchestrator)
-            tc.state = TurnState.LISTENING
             mem = self.get_runtime_memory_snapshot(session_id)
             self.store.record_turn(
-                session_id, turn_epoch, active_agent.agent_id, scrub_res.redacted_text,
+                session_id, turn_epoch, AGENT_ID, scrub_res.redacted_text,
                 self.privacy.scrub(resolution.normalized).redacted_text, msg, sent.label,
                 sent.frustration_score, False, False, [], timings, mem,
             )
             return TurnResult(
                 session_id=session_id,
                 epoch=turn_epoch,
-                state=tc.state.value,
+                state=LISTENING,
                 display_text=msg,
                 tts_text=" ".join(plan.chunks),
                 speaking_rate=plan.speaking_rate,
                 spoken_chunks=list(plan.chunks),
                 audio_chunks_b64_count=len(chunks),
-                active_agent_id=active_agent.agent_id,
+                active_agent_id=AGENT_ID,
                 sentiment=asdict(sent),
                 working_memory=mem,
                 transcript_provenance=resolution.provenance,
@@ -560,7 +528,7 @@ class VoiceOrchestrator:
         slot_updates: dict[str, tuple[Any, float]] = {
             k: (v, max(transcript.conf, 0.85)) for k, v in resolution.validated_slots.items()
         }
-        patch_diff = self.flow.apply_slot_patch(st, slot_updates, source="voice")
+        patch_diff = gs.patch(slot_updates, source="voice")
 
         # 6. LIVE Pillar 5 DynamicToolEngine parallel read-only execution!
         combined_slots = {k: v.value for k, v in st.filled_slots.items()}
@@ -569,52 +537,39 @@ class VoiceOrchestrator:
                 if _j["canonical"] == combined_slots["jurisdiction"]:
                     _ag = _j.get("agency_map", {}).get(combined_slots["category"])
                     if _ag:
-                        self.flow.apply_slot_patch(st, {"target_agency": (_ag, 0.95)}, source="derived")
+                        gs.patch({"target_agency": (_ag, 0.95)}, source="derived")
                         combined_slots["target_agency"] = _ag
                     break
             if "target_agency" not in combined_slots:
                 _sw = self.nlu.statewide.resolve(str(combined_slots.get("location_address", "")), category=str(combined_slots["category"]))
                 if _sw.resolved and _sw.department:
-                    self.flow.apply_slot_patch(st, {"target_agency": (_sw.department, 0.92)}, source="derived")
+                    gs.patch({"target_agency": (_sw.department, 0.92)}, source="derived")
                     combined_slots["target_agency"] = _sw.department
-        ro_specs: list[ToolCallSpec] = []
+        ro_specs: list[tuple[str, dict[str, Any]]] = []  # in-process lookups, called directly
         if "location_address" in combined_slots and ("jurisdiction" not in combined_slots or "target_agency" not in combined_slots):
             ro_specs.append(
-                ToolCallSpec(
-                    name="lookup_jurisdiction",
-                    arguments={"location_address": combined_slots["location_address"], "category": combined_slots.get("category", "")},
-                    epoch=turn_epoch,
-                    side_effect_class=SideEffectClass.READ_ONLY,
-                )
+                ("lookup_jurisdiction", {"location_address": combined_slots["location_address"], "category": combined_slots.get("category", "")})
             )
         if "location_address" in combined_slots and "category" in combined_slots and not st.duplicate_checked:
             st.duplicate_checked = True
             ro_specs.append(
-                ToolCallSpec(
-                    name="check_duplicate_cases",
-                    arguments={"location_address": combined_slots["location_address"], "category": combined_slots["category"]},
-                    epoch=turn_epoch,
-                    side_effect_class=SideEffectClass.READ_ONLY,
-                )
+                ("check_duplicate_cases", {"location_address": combined_slots["location_address"], "category": combined_slots["category"]})
             )
 
         if ro_specs:
             t_tool = time.monotonic()
-            tc.enter_tool_pending()
-            outcomes = await self.tool_engine.execute_parallel_readonly(ro_specs, tc.is_epoch_current)
-            timings["tools_ms"] = round((time.monotonic() - t_tool) * 1000.0, 2)
             derived_updates: dict[str, tuple[Any, float]] = {}
-            for o in outcomes:
-                tools_invoked_log.append(
-                    {"name": o.name, "ok": o.ok, "coalesced": o.coalesced, "latency_ms": o.latency_ms, "result": o.result}
-                )
-                if o.ok and o.name == "lookup_jurisdiction" and o.result:
-                    if o.result.get("jurisdiction") and "jurisdiction" not in combined_slots:
-                        derived_updates["jurisdiction"] = (o.result["jurisdiction"], 0.92)
-                    if o.result.get("target_agency") and "target_agency" not in combined_slots:
-                        derived_updates["target_agency"] = (o.result["target_agency"], 0.95)
+            for name, args in ro_specs:
+                result = self._lookup_jurisdiction(args) if name == "lookup_jurisdiction" else self._check_duplicate_cases(args)
+                tools_invoked_log.append({"name": name, "ok": True, "result": result})
+                if name == "lookup_jurisdiction":
+                    if result.get("jurisdiction") and "jurisdiction" not in combined_slots:
+                        derived_updates["jurisdiction"] = (result["jurisdiction"], 0.92)
+                    if result.get("target_agency") and "target_agency" not in combined_slots:
+                        derived_updates["target_agency"] = (result["target_agency"], 0.95)
+            timings["tools_ms"] = round((time.monotonic() - t_tool) * 1000.0, 2)
             if derived_updates:
-                self.flow.apply_slot_patch(st, derived_updates, source="derived")
+                gs.patch(derived_updates, source="derived")
 
         # E2, L10, L11, L20, L21, L25, L42: Separate read-back accept vs seal vs protest/stop repair
         was_fallback = False
@@ -624,13 +579,13 @@ class VoiceOrchestrator:
         is_readback_yes = any(p == cleaned_utt or f" {p} " in f" {cleaned_utt} " for p in self.readback_accept)
         is_protest_or_stop = (
             bool(resolution.provenance.get("is_protest"))
-            or tc.is_stop_cue(raw_text)
+            or self._is_stop_cue(raw_text)
             or any(p == cleaned_utt or f" {p} " in f" {cleaned_utt} " for p in self.negative)
         )
 
         if current_goal == "confirm_draft" and not patch_diff["updated"]:
             if is_seal_word:
-                self.flow.record_confirmation(st, True)
+                gs.confirm(gs.revision, source="spoken")
                 st.readback_accepted = True
                 st.protest_count = 0
                 self.store.append_audit(
@@ -643,7 +598,7 @@ class VoiceOrchestrator:
                     )
                 )
             elif is_protest_or_stop:
-                self.flow.record_confirmation(st, False)
+                gs.reset_confirmations()
                 st.readback_accepted = False
                 st.protest_count += 1
                 if st.protest_count >= 3:
@@ -670,8 +625,7 @@ class VoiceOrchestrator:
         else:
             self.asr.set_keyterms(["தெருவிளக்கு", "சாக்கடை", "குப்பை", "குடிநீர்", "பள்ளம்", "உறுதி", "நிறுத்துங்க"])
 
-        next_goal, next_kind, next_confirm = self.flow.compute_next_goal(st)
-        tc.set_slot_context(next_kind, in_critical_confirmation=next_confirm)
+        next_goal, _, _ = self.flow.compute_next_goal(st)
         self.asr.set_keyterms(self.vocab_pack.get("asr_keyterms", {}).get(next_goal, []))
 
         # Sync case record; seal & commit OutboxEvent atomically on double confirmation
@@ -718,6 +672,7 @@ class VoiceOrchestrator:
                 tools_invoked_log.append({"name": "seal_grievance_draft", "ok": True, "case_id": case.case_id})
         elif not st.sealed:
             self.store.save_case_and_outbox(case)
+        gs.save()
 
         # 7. Reasoning / LLM Fast Path (uses active subagent's system prompt + sentiment context)
         t_llm = time.monotonic()
@@ -737,7 +692,7 @@ class VoiceOrchestrator:
             state_card["grouped_phone_readback"] = f"{raw_ph[:5]} {raw_ph[5:]}" if len(raw_ph) == 10 else raw_ph
         state_card["natural_acknowledgements"] = self.locale_cfg.get("conversational_persona", {}).get("natural_acknowledgements", [])
         state_card["caller_sentiment"] = sent.label
-        sys_prompt = active_agent.system_prompt or BASE_SYSTEM_PROMPT
+        sys_prompt = BASE_SYSTEM_PROMPT
         step: AgentStep = await self.llm.plan_turn(
             system_prompt=sys_prompt,
             mission_state_card=state_card,
@@ -756,39 +711,21 @@ class VoiceOrchestrator:
         if step.state_patch.get("opener_used"):
             st.recent_openers.append(step.state_patch["opener_used"])
 
-        if not tc.is_epoch_current(turn_epoch):
-            return TurnResult(
-                session_id=session_id,
-                epoch=tc.epoch,
-                state=tc.state.value,
-                display_text="",
-                tts_text="",
-                speaking_rate=1.0,
-                spoken_chunks=[],
-                audio_chunks_b64_count=0,
-                active_agent_id=active_agent.agent_id,
-                dropped_stale=True,
-                stage_timings_ms=timings,
-            )
-
         # 8. Speech Normalizer & First-Chunk Streaming TTS
         t_tts = time.monotonic()
         plan: SpokenPlan = self.normalizer.normalize(tts_source_text, is_critical_readback=step.is_critical_readback)
         effective_rate = 0.75 if step.is_critical_readback else 1.1
-        tc.enter_speaking()
         audio_chunks: list[AudioChunk] = []  # L2: transport handles single TTS synthesis
         timings["tts_ms"] = round((time.monotonic() - t_tts) * 1000.0, 2)
         timings["total_server_ms"] = round((time.monotonic() - t_start) * 1000.0, 2)
 
-        if tc.is_epoch_current(turn_epoch):
-            tc.state = TurnState.LISTENING
 
         # 9. Persist Turn + Runtime Working Memory to SQLite & emit Telemetry
         mem = self.get_runtime_memory_snapshot(session_id)
         self.store.record_turn(
             session_id=session_id,
             epoch=turn_epoch,
-            active_agent_id=active_agent.agent_id,
+            active_agent_id=AGENT_ID,
             asr_raw_redacted=scrub_res.redacted_text,
             normalized_redacted=self.privacy.scrub(resolution.normalized).redacted_text,
             agent_display_text=self.privacy.scrub(display_text).redacted_text,
@@ -814,7 +751,7 @@ class VoiceOrchestrator:
                 attributes={
                     "epoch": turn_epoch,
                     "active_goal": next_goal,
-                    "active_agent": active_agent.agent_id,
+                    "active_agent": AGENT_ID,
                     "sentiment": sent.label,
                     "tools_count": len(tools_invoked_log),
                     "redacted_count": len(scrub_res.redactions_applied),
@@ -824,13 +761,13 @@ class VoiceOrchestrator:
         return TurnResult(
             session_id=session_id,
             epoch=turn_epoch,
-            state=tc.state.value,
+            state=LISTENING,
             display_text=display_text,
             tts_text=" ".join(plan.chunks),
             speaking_rate=effective_rate,
             spoken_chunks=list(plan.chunks),
             audio_chunks_b64_count=len(audio_chunks),
-            active_agent_id=active_agent.agent_id,
+            active_agent_id=AGENT_ID,
             sentiment=asdict(sent),
             tools_invoked=tools_invoked_log,
             working_memory=mem,

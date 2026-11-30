@@ -18,9 +18,10 @@ from typing import Any
 import httpx
 
 from voice_runtime.workflow.civic.core.privacy_firewall import PrivacyFirewall
+from voice_runtime.workflow.civic.session import default_locale
 
 log = logging.getLogger("recorder")
-_firewall = PrivacyFirewall()
+_firewall = PrivacyFirewall(default_locale())  # the locale's number words, so spoken Aadhaar is caught
 
 
 def scrub(text: str | None) -> str:

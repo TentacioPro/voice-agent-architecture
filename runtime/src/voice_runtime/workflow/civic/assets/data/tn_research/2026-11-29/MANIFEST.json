@@ -1,0 +1,49 @@
+{
+ "version": "2026-11-29",
+ "status": "draft: unconfirmed routes and channels go to review and are never acted on (D039)",
+ "known_gaps": [
+  "no official LGD jurisdiction codes; routing reports jurisdiction_check='not_available'"
+ ],
+ "files": [
+  {
+   "file": "intent_routing.json",
+   "repo": "https://github.com/TentacioPro/NammaKural",
+   "branch": "voice/grievance-e2e-flow-v1",
+   "commit": "b532d8c25347f326cd9f2a57e1210137c35e52f7",
+   "path": "docs/research/2026-11-29-tn-intent-routing-draft.json",
+   "source_sha256": "d371e6d585003f769060f383468648d7266340707a4272651b927cec083169b2",
+   "checked_on": "2026-11-29",
+   "imported_on": "2026-11-30",
+   "owner": "directory owner (D025); draft until reviewed",
+   "transforms": [
+    "department '(UNCONFIRMED)' markers removed and recorded as confirmed: false",
+    "route channels parsed into {contract_id, category, note}; contract scope recorded for gcc_, cmwssb_, ccmc_",
+    "route owner recorded: local_body when the department names the local body, else agency",
+    "road_damage_pothole routes split into local, state_highway (namma_saalai) and national_highway (nhai_1033)",
+    "ask slots renamed: sc_number->service_connection_number, nearest_sc_number->nearest_service_connection_number",
+    "ask slots marked identifier: bus_or_route_no, consumer_no, service_connection_number, shop_identity, site_identity",
+    "contract field required null recorded as 'unknown'",
+    "contract confirmed: false when its verified note says NOT or UNCONFIRMED",
+    "crosswalk from route channel ids to directory rows recorded per contract"
+   ],
+   "output_sha256": "11087a83e5e5576a55471124a5f28c3f0304fcab21bf3bc92ce78d128ae483a7"
+  },
+  {
+   "file": "channels.json",
+   "repo": "https://github.com/TentacioPro/NammaKural",
+   "branch": "voice/grievance-e2e-flow-v1",
+   "commit": "d6a7928f0300770f8b6e7f8e3b58b78750598d58",
+   "path": "docs/research/2026-11-29-tn-channels-draft.json",
+   "source_sha256": "0bbb370f35774df7cf28b4b024686b33d42f81e77d68dbb75515f6bcb1e82b75",
+   "checked_on": "2026-11-29",
+   "imported_on": "2026-11-30",
+   "owner": "directory owner (D025); draft until reviewed",
+   "transforms": [
+    "district normalized to the 38 names; original kept in district_raw: Kanyakumari->Kanniyakumari; Sivagangai->Sivaganga; Thiruvannamalai->Tiruvannamalai; Thiruvarur->Tiruvarur; Thuthookudi->Thoothukudi; Trichy->Tiruchirappalli; Tiruppattur->Tirupathur; Villuppuram->Viluppuram; The Nilgiris->Nilgiris; Theni-Allinagaram->Theni",
+    "review: true when confirmed is false or the source page is another district's nic.in site",
+    "place_name derived for corporation and municipality rows from the department name"
+   ],
+   "output_sha256": "fedb2a2a3bf6df6891645643ae72597e52159035a166cb744ae22131eadeb9ba"
+  }
+ ]
+}

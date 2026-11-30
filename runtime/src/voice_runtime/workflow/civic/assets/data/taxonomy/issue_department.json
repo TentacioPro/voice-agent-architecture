@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0.0",
+  "local_body_routing": {
+    "corporation": {
+      "water_supply": {
+        "department": "Corporation Water Supply",
+        "default_channel": "gcc_pgrs"
+      },
+      "street_lighting": {
+        "department": "Corporation Electrical Wing",
+        "default_channel": "gcc_pgrs"
+      },
+      "road_damage": {
+        "department": "Corporation Roads & Bus Routes Wing",
+        "default_channel": "gcc_pgrs"
+      },
+      "drainage_sewage": {
+        "department": "Corporation Storm Water & Sewerage Wing",
+        "default_channel": "gcc_pgrs"
+      },
+      "waste_management": {
+        "department": "Corporation Solid Waste Management",
+        "default_channel": "gcc_pgrs"
+      },
+      "public_safety_non_emergency": {
+        "department": "Corporation Civic Control Room",
+        "default_channel": "helpline_1913_whatsapp"
+      }
+    },
+    "municipality": {
+      "water_supply": {
+        "department": "Municipality Water Works / TWAD Board",
+        "default_channel": "cm_cell_email"
+      },
+      "street_lighting": {
+        "department": "Municipality Streetlight Cell",
+        "default_channel": "cm_cell_email"
+      },
+      "road_damage": {
+        "department": "Municipality Engineering & Roads",
+        "default_channel": "cm_cell_email"
+      },
+      "drainage_sewage": {
+        "department": "Municipality Public Health & Drainage",
+        "default_channel": "cm_cell_email"
+      },
+      "waste_management": {
+        "department": "Municipality Sanitary Inspector Office",
+        "default_channel": "cm_cell_email"
+      },
+      "public_safety_non_emergency": {
+        "department": "Municipal Commissioner Office",
+        "default_channel": "cm_cell_email"
+      }
+    },
+    "town_panchayat": {
+      "water_supply": {
+        "department": "Town Panchayat Water Supply (TWAD)",
+        "default_channel": "cm_cell_email"
+      },
+      "street_lighting": {
+        "department": "Town Panchayat Executive Officer",
+        "default_channel": "cm_cell_email"
+      },
+      "road_damage": {
+        "department": "Town Panchayat Roads Wing",
+        "default_channel": "cm_cell_email"
+      },
+      "drainage_sewage": {
+        "department": "Town Panchayat Sanitation Wing",
+        "default_channel": "cm_cell_email"
+      },
+      "waste_management": {
+        "department": "Town Panchayat Solid Waste",
+        "default_channel": "cm_cell_email"
+      },
+      "public_safety_non_emergency": {
+        "department": "Town Panchayat Office",
+        "default_channel": "cm_cell_email"
+      }
+    },
+    "village_panchayat": {
+      "water_supply": {
+        "department": "Rural Development & Panchayat Raj (BDO / TWAD)",
+        "default_channel": "cm_cell_email"
+      },
+      "street_lighting": {
+        "department": "Village Panchayat / BDO Electrical",
+        "default_channel": "cm_cell_email"
+      },
+      "road_damage": {
+        "department": "Rural Highways & Panchayat Roads (BDO)",
+        "default_channel": "cm_cell_email"
+      },
+      "drainage_sewage": {
+        "department": "Village Panchayat Sanitation (BDO)",
+        "default_channel": "cm_cell_email"
+      },
+      "waste_management": {
+        "department": "Village Panchayat Cleanliness Wing",
+        "default_channel": "cm_cell_email"
+      },
+      "public_safety_non_emergency": {
+        "department": "Block Development Officer (BDO)",
+        "default_channel": "cm_cell_email"
+      }
+    }
+  },
+  "hazard_overrides": {
+    "live_wire_or_transformer": {
+      "department": "TANGEDCO 24x7 Electrical Emergency (1912)",
+      "priority": "P0"
+    }
+  },
+  "source": "https://cmhelpline.tnega.org/portal/en/kb/articles/tamil-nadu-cm-helpline-faqs",
+  "retrieved_at": "2026-11-28"
+}

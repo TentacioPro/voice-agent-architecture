@@ -16,8 +16,8 @@ import yaml
 from voice_runtime.workflow.civic.adapters.llm import LocalTemplatePlannerLLM
 from voice_runtime.workflow.civic.adapters.store import SQLiteCaseStore
 from voice_runtime.workflow.civic.core.contracts import TranscriptEvent
-from voice_runtime.workflow.civic.core.mcp_and_tools import AgentToolsAndMCPManager
 from voice_runtime.workflow.civic.core.orchestrator import VoiceOrchestrator
+from voice_runtime.workflow.civic.draft_store import SQLiteDraftStore
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 
@@ -48,7 +48,7 @@ class CivicEngine:
             channel_cfg=_yaml(providers["active_channel"]),
             store=self.store,
             llm=LocalTemplatePlannerLLM(),
-            tools_mcp=AgentToolsAndMCPManager(),
+            draft_store=SQLiteDraftStore(db_path),
         )
 
     def grant_consent(self, session_id: str) -> None:
@@ -58,7 +58,7 @@ class CivicEngine:
         return self.orch.withdraw_consent_and_wipe(session_id)
 
     def consent_given(self, session_id: str) -> bool:
-        return self.orch.privacy.assert_consent(session_id)
+        return self.orch.consent_given(session_id)
 
     async def turn(self, session_id: str, text: str, confidence: float = 0.9, hints: dict[str, Any] | None = None) -> dict[str, Any]:
         ev = TranscriptEvent(
@@ -67,7 +67,7 @@ class CivicEngine:
             is_final=True,
             conf=confidence,
             speech_end_ns=time.monotonic_ns(),
-            epoch=self.orch.get_coordinator(session_id).epoch,
+            epoch=self.orch.session(session_id).revision,
         )
         res = await self.orch.process_utterance(session_id=session_id, transcript=ev, slot_hints=hints)
         out = asdict(res)

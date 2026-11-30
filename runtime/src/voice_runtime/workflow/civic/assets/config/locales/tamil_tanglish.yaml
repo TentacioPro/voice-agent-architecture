@@ -1,7 +1,7 @@
 locale_id: tamil_tanglish_in
 language_code: ta-IN
 timezone: Asia/Kolkata
-version: 2.1.0
+version: 2.2.0
 endpointing_ms:
   YES_NO: 600
   SHORT_CHOICE: 650
@@ -33,17 +33,14 @@ affirmative_phrases:
 - urudhi
 - confirm
 - confirmed
-- go ahead
 - ok
 - okay
 - 'yes'
 - correct
-- pannunga
 - ஆமா
 - ஆமாம்
 - சரி
 - உறுதி
-- பண்ணுங்க
 negative_phrases:
 - illa
 - illai
@@ -119,6 +116,7 @@ spoken_numbers:
   nine: '9'
   onbathu: '9'
   ombothu: '9'
+  ombodhu: '9'
   ஒன்பது: '9'
   ஒம்போது: '9'
   double: DOUBLE
@@ -237,6 +235,13 @@ emergency_rules:
   - transformer spark
   - current shock
   - electrocuted
+  # Tanglish forms, approved as locale vocabulary 2026-11-30 (D045); each has a paired check
+  - current kambi
+  - kambi keela
+  - wire keezha
+  - shock adikkuthu
+  - shock adikuthu
+  - shock adikudhu
   emergency_number: 1912 (TANGEDCO 24x7) / 108 / 112
   spoken_response: அவசரம்! உடனே 1912 அழைக்கவும், அருகில் செல்ல வேண்டாம். இது எந்த
     இடத்தில் உள்ளது?
@@ -285,9 +290,6 @@ seal_phrases:
 - உறுதி
 - கன்ஃபார்ம்
 - கன்பார்ம்
-- முறுதி
-- முருதி
-- உருதி
 - urudhi
 - uruthi
 - confirm
@@ -324,3 +326,19 @@ landmark_labels_ta:
   bus stand: பேருந்து நிலையம்
   signal: சிக்னல்
   back side: பின்புறம்
+# Consent answers (D027, D041). A yes must be short and clear; go-ahead and hesitation words re-ask.
+consent_words:
+  'yes': [ஆமா, ஆமாம், ஆமாங்க, ஆம், சரி, சரிங்க, சரிதான், சம்மதம், aama, aamam, amam, ama, aamaa, sari, seri, sammadham, 'yes', ok, okay, sure, agree]
+  'no': ['no', venda, vendam, venam, illa, illai, வேண்டாம், வேணாம், இல்ல, இல்லை, முடியாது, nope]
+  go_ahead: [சொல்லுங்க, சொல்லு, solunga, sollunga, பண்ணுங்க, pannunga, go, ahead, hmm, mm, ம்ம், ம்]
+# Emergency suppression wording (D026, D045): recall first. A negator counts only next to the hazard
+# word; a past marker must share the hit's clause, and an over marker that clause or the next.
+emergency_language:
+  negation_after: [illa, illai, illae, இல்ல, இல்லை, இல்லே, kidayathu, கிடையாது, illanga, இல்லங்க]
+  negation_before: ['no', not, isn't, wasn't, never, without, illama, இல்லாம]
+  negation_skip: [a, an, the, any]
+  past_markers: [yesterday, last week, last month, last night, ago, nethu, nethiku, நேத்து, நேற்று, pona vaaram, போன வாரம், pona maasam, போன மாசம், munnadi, முன்னாடி]
+  over_markers: [put out, out now, over now, no longer, already fixed, fixed now, anaichitanga, anaichaanga, anainjiduchu, அணைச்சாங்க, அணைஞ்சிடுச்சு, அணைந்தது, அணைச்சிட்டாங்க, ippo illa, இப்போ இல்ல, இப்ப இல்ல, sari aayiduchu, சரியாயிடுச்சு, sari pannitanga, சரி பண்ணிட்டாங்க, mudinjiduchu, முடிஞ்சிடுச்சு]
+  still_markers: [still, innum, இன்னும், ippavum, இப்பவும், right now, abhi, spreading, out of control]
+  danger_yes: [aama, aamam, ஆமா, ஆமாம், 'yes', irukku, இருக்கு, ama]
+  danger_no: [illa, illai, இல்ல, இல்லை, 'no', ippo illa, இப்போ இல்ல]
