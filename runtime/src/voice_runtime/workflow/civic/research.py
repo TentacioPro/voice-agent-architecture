@@ -2,7 +2,9 @@
 
 The data is a draft under the directory owner. A route is `resolved` only when its intent route is
 confirmed and at least one confirmed, unflagged channel backs it; anything else is `review` and is
-never acted on. The research data carries no LGD codes, so no result claims a jurisdiction check.
+never acted on. The research data carries no LGD codes, so without a pinned LGD pack no result claims a
+jurisdiction check. With a pack passed in explicitly (D046, D048), `CivicPlugin` adds LGD codes and reports
+`matched`, `mismatch`, `ambiguous`, or `not_available`; only `matched` leaves a route's status as it was.
 """
 
 from __future__ import annotations
@@ -10,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -78,12 +80,33 @@ def find_phrase(phrase: list[str], toks: list[str], max_gap: int = 0) -> int | N
 
 
 @dataclass(frozen=True)
+class LgdOption:
+    """One answer that would settle an ambiguous place: an LGD body (or place) by its official name."""
+
+    lgd_code: str
+    name: str
+    district: str | None
+
+
+@dataclass(frozen=True)
 class Place:
     district: str | None
     local_body: str | None
     area_type: str | None
     score: float = 1.0
     source: str = ""
+    lgd_code: str | None = None  # the LGD entity the caller named (village, panchayat, or urban body)
+    lgd_name: str | None = None  # its official name; never a recognition alias
+    lgd_body: str | None = None  # the LGD local body with jurisdiction
+    lgd_village: str | None = None  # the LGD village, for the block cross-check
+    lgd_options: tuple[LgdOption, ...] = ()  # set when the name fits several places
+    lgd_disambiguate_by: str | None = None  # "district", then "panchayat"
+
+    def __post_init__(self) -> None:
+        if self.lgd_options and not isinstance(self.lgd_options[0], LgdOption):  # loaded from a stored draft
+            object.__setattr__(self, "lgd_options", tuple(LgdOption(**o) for o in self.lgd_options))
+        elif isinstance(self.lgd_options, list):
+            object.__setattr__(self, "lgd_options", tuple(self.lgd_options))
 
     @property
     def level(self) -> str | None:
@@ -113,7 +136,10 @@ class RoutingResult:
     reason: str = ""
     contracts: tuple[str, ...] = ()
     lgd_code: str | None = None
-    jurisdiction_check: str = "not_available"
+    jurisdiction_check: str = "not_available"  # matched | mismatch | ambiguous | not_available
+    lgd_parent_code: str | None = None  # a village panchayat's union, from the local-body hierarchy
+    disambiguate_by: str | None = None  # what the turn contract should ask: "district", then "panchayat"
+    jurisdiction_options: tuple[LgdOption, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -452,12 +478,112 @@ class CivicPlugin:
         self.router = router or load_research().router
         self.lgd = lgd  # a verified LGD pack, passed in explicitly; None reports no jurisdiction check (D046)
         self.version = f"{DATA_VERSION}+overlay-{self.router.overlay.get('version', 'none')}"
+        if lgd is not None:
+            self.version += f"+{lgd.ref}"
+            self._stop = self._stopwords()
 
     def read(self, text: str) -> Reading:
-        return self.router.read(text)
+        r = self.router.read(text)
+        return self._lgd_read(r, text) if self.lgd is not None else r
 
     def route_for(self, intent: str | None, place: Place | None, road_class: str = "local") -> RoutingResult:
-        return self.router.route_for(intent, place, road_class)
+        res = self.router.route_for(intent, place, road_class)
+        return self._lgd_route(res, place) if self.lgd is not None else res
+
+    # ---- LGD jurisdiction (D048) ----
+
+    def _stopwords(self) -> set[str]:
+        """Words that are never a place on their own: intent keywords, locatives, landmarks, qualifiers."""
+        ov = self.router.overlay
+        words = {t for name in self.router.intents for kw in self.router._keywords(name) for t in tokens(kw)}
+        for group in ("words", "filler", "suffix_tokens"):
+            words |= set(ov["locatives"].get(group, []))
+        words |= {t for p in ov["generic_landmarks"] for t in tokens(p)}
+        words |= {t for q in ov["qualifiers"].values() for t in q}
+        return words
+
+    def _lgd_read(self, r: Reading, text: str) -> Reading:
+        assert self.lgd is not None
+        mentions = self.lgd.mentions(text, self._stop)
+        if r.place is not None:  # the research gazetteer resolved the place; LGD adds its code
+            cands = tuple(dict.fromkeys(self._lgd_enrich(p, mentions) for p in r.place_candidates))
+            return replace(r, place=self._lgd_enrich(r.place, mentions), place_candidates=cands)
+        if not mentions:
+            return r
+        places = mentions[0]
+        if len(places) == 1:
+            p = self._lgd_place(places[0])
+            return replace(r, place=p, place_candidates=(p,))
+        districts = {m.district for m in places}
+        by = "district" if len(districts) > 1 else "panchayat"
+        options = tuple(LgdOption(m.bodies[0].lgd_code if len(m.bodies) == 1 else m.lgd_code,
+                                  m.bodies[0].name if len(m.bodies) == 1 else m.name, m.district) for m in places)
+        p = Place(districts.pop() if len(districts) == 1 else None, None, None, 0.5, f"{self.lgd.ref}:ambiguous",
+                  lgd_name=places[0].name, lgd_options=options, lgd_disambiguate_by=by)
+        return replace(r, place=p, place_candidates=(p,))
+
+    def _lgd_place(self, m: Any) -> Place:
+        assert self.lgd is not None
+        src = f"{self.lgd.ref}:{m.entry_id}"
+        village = m.lgd_code if m.kind == "village" else None
+        if len(m.bodies) == 1:
+            b = m.bodies[0]
+            return Place(b.district if b.district is not None else m.district, b.name, LGD_AREA.get(b.kind), 0.9, src,
+                         lgd_code=m.lgd_code, lgd_name=m.name, lgd_body=b.lgd_code, lgd_village=village)
+        if len(m.bodies) > 1:  # a revenue village split across panchayats: ask which
+            options = tuple(LgdOption(b.lgd_code, b.name, b.district) for b in m.bodies)
+            return Place(m.district, None, None, 0.6, src, lgd_code=m.lgd_code, lgd_name=m.name,
+                         lgd_village=village, lgd_options=options, lgd_disambiguate_by="panchayat")
+        return Place(m.district, None, None, 0.6, src, lgd_code=m.lgd_code, lgd_name=m.name, lgd_village=village)
+
+    def _lgd_enrich(self, p: Place, mentions: list[tuple[Any, ...]]) -> Place:
+        assert self.lgd is not None
+        if p.area_type in ("village_panchayat", "town_panchayat"):  # "<district> district village": find which one
+            same = [m for places in mentions for m in places
+                    if m.district == p.district and any(LGD_AREA.get(b.kind) == p.area_type for b in m.bodies)]
+            return self._lgd_place(same[0]) if len(same) == 1 else p
+        body = self.lgd.joined_body(p.local_body)
+        if body is None:  # an unjoined research body reports not_available until a reviewer confirms a pair
+            return p
+        return replace(p, lgd_code=body.lgd_code, lgd_name=body.name, lgd_body=body.lgd_code)
+
+    def _lgd_route(self, res: RoutingResult, place: Place | None) -> RoutingResult:
+        assert self.lgd is not None
+        if place is None:
+            return res
+        if place.lgd_options:
+            return _to_review(replace(res, jurisdiction_check="ambiguous", disambiguate_by=place.lgd_disambiguate_by,
+                                      jurisdiction_options=place.lgd_options),
+                              f"the place fits several LGD entries; ask for the {place.lgd_disambiguate_by}")
+        body = self.lgd.body(place.lgd_body)
+        if body is None:
+            return res
+        res = replace(res, lgd_code=body.lgd_code,
+                      lgd_parent_code=body.parent_lgd if body.kind == "village_panchayat" else None)
+        if body.district is None:
+            return _to_review(replace(res, jurisdiction_check="not_available"),
+                              "the LGD body has no district in the coverage report (a recorded gap)")
+        if (place.district and body.district != place.district) or body.kind not in LGD_COMPATIBLE.get(
+                place.area_type or "", ()):
+            return _to_review(replace(res, jurisdiction_check="mismatch"),
+                              "the LGD body's district or type disagrees with the route's place")
+        if place.lgd_village and place.lgd_village in self.lgd.union_mismatch:
+            return _to_review(replace(res, jurisdiction_check="mismatch"),
+                              "the block report disagrees with the panchayat's union")
+        return replace(res, jurisdiction_check="matched")
 
     def asks(self, intent: str) -> list[dict[str, Any]]:
         return self.router.asks(intent)
+
+
+LGD_AREA = {"corporation": "corporation", "municipality": "municipality", "town_panchayat": "town_panchayat",
+            "village_panchayat": "village_panchayat"}
+LGD_COMPATIBLE = {"gcc": {"corporation"}, "corporation": {"corporation"}, "municipality": {"municipality"},
+                  "town_panchayat": {"town_panchayat"}, "village_panchayat": {"village_panchayat"}}
+
+
+def _to_review(res: RoutingResult, why: str) -> RoutingResult:
+    """A jurisdiction problem never leaves a route resolved; it goes to review with the reason."""
+    reason = f"{res.reason}; {why}" if res.reason else why
+    return replace(res, status="review" if res.status == "resolved" or res.intent else res.status,
+                   confirmed=False, reason=reason)

@@ -9,6 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SKIP_DIRECTORIES = {"artifacts", "node_modules", "__pycache__"}
+# Versioned data (for example a vocabulary pack's CHANGES.md) lives under assets/data and is not a notebook page.
+SKIP_PATH_TAILS = {("assets", "data")}
 HEADER = re.compile(r"\A---\n.*?\n---\n", re.DOTALL)
 ID = re.compile(r"voice-agent(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)+")
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -86,7 +88,9 @@ def run(root: Path, update: bool) -> tuple[int, int]:
     changes = []
     for folder, directories, files in os.walk(root):
         directories[:] = sorted(
-            name for name in directories if not name.startswith(".") and name not in SKIP_DIRECTORIES
+            name for name in directories
+            if not name.startswith(".") and name not in SKIP_DIRECTORIES
+            and Path(folder, name).parts[-2:] not in SKIP_PATH_TAILS
         )
         for filename in sorted(files):
             path = Path(folder, filename)

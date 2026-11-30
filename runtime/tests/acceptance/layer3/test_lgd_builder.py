@@ -112,7 +112,8 @@ def test_builder_joins_districts_bodies_and_villages(raw: Path, tmp_path: Path):
     by_id = {e["id"]: e for e in b.entries}
     gcc = by_id["lgd:ulb:7001"]
     assert gcc["kind"] == "corporation" and gcc["parent"]["district"] == "Chennai"
-    assert "lgd:ulb:7002" not in by_id  # no district in the coverage report: never joined by name
+    assert by_id["lgd:ulb:7002"]["parent"]["district"] is None  # no coverage rows: never joined by name
+    assert [g["lgd_code"] for g in b.gaps] == ["7002"]
     assert by_id["lgd:village:8001"]["parent"]["local_bodies_lgd"] == ["7001"]
     assert by_id["lgd:village:8002"]["parent"]["local_bodies_lgd"] == ["9001", "9002"]  # split across two GPs
     assert by_id["lgd:pri:9100"]["kind"] == "panchayat_union"
@@ -151,3 +152,37 @@ def test_an_xls_that_is_not_spreadsheetml_is_refused(raw: Path):
     (raw / "binary.xls").write_bytes(bytes.fromhex("d0cf11e0a1b11ae1") + bytes(64))
     with pytest.raises(ValueError, match="not SpreadsheetML"):
         read_raw_dir(raw)
+
+
+def test_an_unmatched_research_body_goes_to_review_with_nearest_candidates(raw: Path):
+    bodies = [{"department": "Chennai Metro Corporation", "place_name": "Chenai Metro", "district": "Chennai",
+               "level": "corporation"}]
+    b = build(read_raw_dir(raw), "2026-11-30", DISTRICTS, bodies, LABELS)
+    assert "Chennai Metro Corporation" not in b.joins["joined"]
+    item = b.joins["review"]["Chennai Metro Corporation"]
+    assert item["nearest"][0]["lgd_code"] == "7001"
+
+
+def test_a_reviewed_pair_joins_with_its_reviewer_and_date(raw: Path):
+    bodies = [{"department": "Chennai Metro Corporation", "place_name": "Chenai Metro", "district": "Chennai",
+               "level": "corporation"}]
+    reviewed = {"Chennai Metro Corporation": {"lgd_code": "7001", "reviewer": "owner", "reviewed_on": "2026-11-30"}}
+    b = build(read_raw_dir(raw), "2026-11-30", DISTRICTS, bodies, LABELS, reviewed)
+    j = b.joins["joined"]["Chennai Metro Corporation"]
+    assert j["method"] == "reviewed" and j["reviewer"] == "owner" and j["reviewed_on"] == "2026-11-30"
+    with pytest.raises(ValueError, match="reviewer"):
+        build(read_raw_dir(raw), "2026-11-30", DISTRICTS, bodies, LABELS,
+              {"Chennai Metro Corporation": {"lgd_code": "7001"}})
+
+
+def test_changes_list_counts_by_kind_then_differences(raw: Path, tmp_path: Path):
+    from voice_runtime.workflow.civic.vocab.pack import changes_markdown, provenance_by_reference
+
+    entries, prov = provenance_by_reference(built(raw).entries)
+    first = changes_markdown("lgd_tn", "v1", entries, None)
+    assert "First version" in first and "| village | 4 |" in first
+    v1 = load_pack(write_pack(tmp_path / "v1", entries, {"name": "lgd_tn", "version": "v1"}, compress=True,
+                              provenance=prov))
+    newer = [e for e in entries if e["id"] != "lgd:village:8004"]
+    text = changes_markdown("lgd_tn", "v2", newer, v1)
+    assert "0 added, 1 removed, 0 changed" in text and "lgd:village:8004" in text

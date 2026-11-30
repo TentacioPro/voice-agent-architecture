@@ -734,7 +734,9 @@ class GrievanceSession:
             fields=fields,
             next_goal=g,
             place_candidates=tuple(
-                PlaceCandidate(p.district, p.local_body, p.level, p.area_type, p.score, p.source) for p in self._place_candidates
+                PlaceCandidate(p.district, p.local_body, p.level, p.area_type, p.score, p.source,
+                               p.lgd_code, p.lgd_name)
+                for p in self._place_candidates
             ),
             speakable_facts=tuple(facts),
             routing=routing,

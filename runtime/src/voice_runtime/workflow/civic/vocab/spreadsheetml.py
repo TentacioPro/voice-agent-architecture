@@ -19,8 +19,59 @@ MAX_CELL_CHARS = 256
 MAX_CELLS = 64
 MAX_ROWS = 100_000
 NS = "{urn:schemas-microsoft-com:office:spreadsheet}"
-_DOCTYPE = re.compile(rb"<!\s*doctype", re.IGNORECASE)
+_DOCTYPE = re.compile(rb"<!\s{0,200}doctype", re.IGNORECASE)
 _SPACE = re.compile(r"\s+")
+
+
+@dataclass(frozen=True)
+class Limits:
+    max_bytes: int
+    max_rows: int
+
+
+def default_limits() -> Limits:
+    """MAX_FILE_BYTES and MAX_ROWS, read at call time."""
+    return Limits(MAX_FILE_BYTES, MAX_ROWS)
+
+
+SCAN_CHUNK = 1 << 20
+_SCAN_OVERLAP = 256  # longer than any match of _DOCTYPE, so a DOCTYPE across a chunk edge is still found
+HEADER_SCAN_ROWS = 50
+
+
+def scan_doctype(path: Path) -> None:
+    """Refuse a DOCTYPE anywhere in the file, reading it in overlapping chunks rather than all at once."""
+    tail = b""
+    with path.open("rb") as f:
+        while chunk := f.read(SCAN_CHUNK):
+            if _DOCTYPE.search(tail + chunk):
+                raise SpreadsheetError(f"{path.name}: a DOCTYPE is not allowed")
+            tail = (tail + chunk)[-_SCAN_OVERLAP:]
+
+
+def _check_size(path: Path, max_bytes: int) -> None:
+    size = path.stat().st_size
+    if size > max_bytes:
+        raise SpreadsheetError(f"{path.name}: {size} bytes is over the {max_bytes} limit")
+
+
+def peek_header(path: Path, ceiling: int) -> tuple[str, ...]:
+    """The merged header of a workbook, from its first rows only, so a report can be identified
+    before its own limits are chosen. `ceiling` is the largest limit any report may have."""
+    _check_size(path, ceiling)
+    scan_doctype(path)
+    rows: list[list[str]] = []
+    try:
+        for event, el in iterparse(str(path), events=("end",), forbid_dtd=True):
+            if el.tag == NS + "Row":
+                rows.append(_cells(el, path.name))
+                el.clear()
+                if len(rows) >= HEADER_SCAN_ROWS:
+                    break
+    except (ParseError, DefusedXmlException) as exc:
+        raise SpreadsheetError(f"{path.name}: {type(exc).__name__}: {exc} (DTDs and entities are refused)") from exc
+    _, header, _ = _split_header(rows, path.name)
+    return tuple(header)
 
 
 class SpreadsheetError(ValueError):
@@ -36,13 +87,11 @@ class Table:
     footer: tuple[str, ...]  # trailing one-cell rows, such as the generation timestamp
 
 
-def read_rows(path: Path) -> list[tuple[str, list[list[str]]]]:
+def read_rows(path: Path, limits: Limits | None = None) -> list[tuple[str, list[list[str]]]]:
     """Every worksheet's rows as cell text, with `ss:Index` gaps filled by empty strings."""
-    size = path.stat().st_size
-    if size > MAX_FILE_BYTES:
-        raise SpreadsheetError(f"{path.name}: {size} bytes is over the {MAX_FILE_BYTES} limit")
-    if _DOCTYPE.search(path.read_bytes()):
-        raise SpreadsheetError(f"{path.name}: a DOCTYPE is not allowed")
+    lim = limits or default_limits()
+    _check_size(path, lim.max_bytes)
+    scan_doctype(path)
     sheets: list[tuple[str, list[list[str]]]] = []
     count = 0
     try:
@@ -53,8 +102,8 @@ def read_rows(path: Path) -> list[tuple[str, list[list[str]]]]:
                 if not sheets:
                     raise SpreadsheetError(f"{path.name}: a row outside any worksheet")
                 count += 1
-                if count > MAX_ROWS:
-                    raise SpreadsheetError(f"{path.name}: more than {MAX_ROWS} rows")
+                if count > lim.max_rows:
+                    raise SpreadsheetError(f"{path.name}: more than {lim.max_rows} rows (limit)")
                 sheets[-1][1].append(_cells(el, path.name))
                 el.clear()
     except (ParseError, DefusedXmlException) as exc:
@@ -91,24 +140,15 @@ def _tidy(text: str) -> str:
     return _SPACE.sub(" ", text).strip()
 
 
-def read_table(path: Path) -> Table:
-    """The single worksheet as a table: title rows, merged header, data rows, and footer.
+def filled(r: list[str]) -> list[str]:
+    return [c for c in r if c.strip()]
 
-    The header is the first row with two or more non-empty cells. A following row whose non-empty
-    cells all start with "(" is a sub-header and is appended to the names above it. Trailing rows
-    with at most one non-empty cell are the footer.
-    """
-    sheets = read_rows(path)
-    if len(sheets) != 1:
-        raise SpreadsheetError(f"{path.name}: expected one worksheet, found {len(sheets)}")
-    name, rows = sheets[0]
 
-    def filled(r: list[str]) -> list[str]:
-        return [c for c in r if c.strip()]
-
+def _split_header(rows: list[list[str]], name: str) -> tuple[int, list[str], int]:
+    """(header row index, merged header, first data row index)."""
     h = next((i for i, r in enumerate(rows) if len(filled(r)) >= 2), None)
     if h is None:
-        raise SpreadsheetError(f"{path.name}: no header row")
+        raise SpreadsheetError(f"{name}: no header row")
     header = [_tidy(c) for c in rows[h]]
     start = h + 1
     if start < len(rows) and filled(rows[start]) and all(c.strip().startswith("(") for c in filled(rows[start])):
@@ -116,6 +156,30 @@ def read_table(path: Path) -> Table:
             if sub.strip() and i < len(header):
                 header[i] = f"{header[i]} {_tidy(sub)}"
         start += 1
+    return h, header, start
+
+
+def read_table(path: Path, limits: Limits | None = None) -> Table:
+    """The worksheet as a table: title rows, merged header, data rows, and footer.
+
+    Later worksheets are accepted only as continuations whose serial numbers carry on exactly.
+
+    The header is the first row with two or more non-empty cells. A following row whose non-empty
+    cells all start with "(" is a sub-header and is appended to the names above it. Trailing rows
+    with at most one non-empty cell are the footer.
+    """
+    sheets = read_rows(path, limits)
+    if not sheets:
+        raise SpreadsheetError(f"{path.name}: no worksheet")
+    name, rows = sheets[0]
+    h, header, start = _split_header(rows, path.name)
+    rows = list(rows)
+    for extra_name, extra in sheets[1:]:  # Excel's 65,536-row page split: the serial must carry on exactly
+        last = next((r[0] for r in reversed(rows) if r and r[0].strip().isdigit()), None)
+        first = next((r for r in extra if filled(r)), None)
+        if last is None or first is None or not first[0].strip().isdigit() or int(first[0]) != int(last) + 1:
+            raise SpreadsheetError(f"{path.name}: worksheet {extra_name!r} does not continue the first sheet's rows")
+        rows.extend(extra)
     end = len(rows)
     while end > start and len(filled(rows[end - 1])) <= 1:
         end -= 1

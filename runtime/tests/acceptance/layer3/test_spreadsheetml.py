@@ -112,3 +112,29 @@ def test_a_non_numeric_cell_index_refuses_the_file(tmp_path: Path):
     text = HEAD + '<Row><Cell ss:Index="x"><Data ss:Type="String">a</Data></Cell></Row>' + TAIL
     with pytest.raises(SpreadsheetError, match="index"):
         read_rows(write(tmp_path, text))
+
+
+def sheet(name: str, rows: list[str]) -> str:
+    return f'<Worksheet ss:Name="{name}"><Table>' + "".join(rows) + "</Table></Worksheet>"
+
+
+TWO_SHEETS_HEAD = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" '
+    'xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'
+)
+
+
+def test_a_continuation_sheet_is_joined_when_the_serial_carries_on(tmp_path: Path):
+    first = sheet("Report", [row(cell("Title", 1)), row(cell("S.No.", 1), cell("Code", 2)),
+                             row(cell("1", 1), cell("a", 2)), row(cell("2", 1), cell("b", 2))])
+    second = sheet("Report1", [row(cell("3", 1), cell("c", 2)), row(cell("Nov 30, 2026", 1))])
+    t = read_table(write(tmp_path, TWO_SHEETS_HEAD + first + second + "</Workbook>"))
+    assert t.rows == (("1", "a"), ("2", "b"), ("3", "c"))
+    assert t.footer == ("Nov 30, 2026",)
+
+
+def test_a_second_sheet_that_does_not_continue_the_serial_is_refused(tmp_path: Path):
+    first = sheet("Report", [row(cell("S.No.", 1), cell("Code", 2)), row(cell("1", 1), cell("a", 2))])
+    second = sheet("Other", [row(cell("S.No.", 1), cell("Code", 2)), row(cell("1", 1), cell("z", 2))])
+    with pytest.raises(SpreadsheetError, match="sheet"):
+        read_table(write(tmp_path, TWO_SHEETS_HEAD + first + second + "</Workbook>"))
