@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 24
-content_sha256: 66103ba2cbe5c30905a16976c5159985b95eb6048429b8b575b8a911e1e68f1f
+version: 25
+content_sha256: 17ba17ef9453ce2c9bbc0ccc4900501073ff82f8a54f006b4ea72f40350bbfa9
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -32,6 +32,7 @@ sections:
   e024--lgd-jurisdiction-routing: Jurisdiction, collision, real-pack routing, and shared-index checks, red first, then the full Layer 3 run.
   e025--layer-2-phase-a-checks-red: The 41 Layer 2 turn checks failing on inert stubs and on a runner that reproduces today's decisions.
   e026--layer-2-phase-b-turn-runner-and-merged-worker: The turn runner and merged worker: new checks red then green, fake-provider latency, both lab gates with and without the studio stack, and the four-room result.
+  e027--rebase-onto-main-and-the-lab-guard: The Layer 2 cycle rebased onto main with its IDs renumbered, link checks, and the lab guard red then green.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -388,13 +389,24 @@ The logs are kept outside Git in `runtime/artifacts/layer2-phase-a/`. Not run: t
 **2026-11-30** · Branch `claude/layer2-phase-a-plan-972d92` after `7aa6306`. [D050](DECISIONS.md#d050--layer-2-turn-runner-plan-and-decisions) · [D051](DECISIONS.md#d051--layer-2-phase-b-approvals-and-speculative-understanding)
 
 - **New checks, red first.** 26 new cases and one strict xfail in `runtime/tests/acceptance/layer2/`, for release startup, guard versions, understanding order, conversation quality, and lab-only clips. Against stubs, the first set gave `22 failed, 1 xfailed`, after one vacuous pass was tightened (a release check that looped over an empty clip list). The lab-only refusal failed for production and staging (`DID NOT RAISE`) before the refusal existed; its two companions are positive controls. The xfail is `test_layer2_never_reads_seal_phrases`, which stays red until Layer 3 adds `is_confirmation(text)`.
-- **Approved checks.** None of the 41 changed. Two harness edits: `fakes.py` uses `time.perf_counter` instead of `time.monotonic`, because Windows' 15 ms monotonic clock gave a chunk written just before a cut the cut's own timestamp; `conftest.py` passes extra runner options through. A bare “hmm” keeps the profile's language in the detector, because an approved check expects it.
+- **Approved checks.** None of the 41 changed. Two harness edits: `fakes.py` uses `time.perf_counter` instead of `time.monotonic`, because Windows' 15 ms monotonic clock gave a chunk written just before a cut the cut's own timestamp, so a check that looks for audio after the cut counted it. No assertion changed; the user kept this edit on review; `conftest.py` passes extra runner options through. A bare “hmm” keeps the profile's language in the detector, because an approved check expects it.
 - **Green.** `uv run --locked pytest -q -m layer2 tests/acceptance/layer2`: `67 passed, 1 xfailed`; before the lab-clip checks, `63 passed, 1 xfailed` on 10 of 10 runs in 18.4–19.1 s. `pytest -m layer3 tests/acceptance/layer3`: `176 passed`. `ruff check` and `npm --prefix web run lint` exit clean. The Studio app and evals runner import cleanly, and the text facade runs consent and an opening utterance through Layer 3.
 - **Latency, fake providers.** `python -m tests.acceptance.layer2.measure_turn_stages --runs 20`, with ASR 120, LLM reading 250, first LLM phrase 150, and TTS first audio 60 ms. First audio after the last word, p50 / max: deterministic first, settled turn 370 / 388 ms; deterministic first, unsettled turn 618 / 633 ms; reading always, settled 630 / 648 ms; reading always, unsettled 619 / 644 ms. Every unsettled turn is over the 500 ms gate. On Windows each fake sleep can overshoot by up to one 15 ms timer tick. Per-turn CPU before audio: grounding guard 0.035 ms and filing guard 0.003 ms per clause; the deterministic dry run 2.8 ms, read again by Layer 3's `apply`.
 - **Lab case for the merged path.** `test_layer_two_flow_agent_plays_through_the_gate_and_takes_a_spoken_turn` runs `FlowAgent` and the runner in a real `AgentSession`. Its first run timed out. A per-direction timeline (agent subscribes the caller's mic, caller subscribe start and end, session start, first 500 Hz tone, caller speech, STT final, first 900 Hz tone) showed `caller_subscribe_start` at 463 ms and no agent track or session start after it, on 2 of 2 runs: the test subscribed before the session published its track. With the session started first it passed 6 of 6, with STT final to the reply tone at 105–163 ms. This was a test-ordering deadlock, not a media fault, and not the four-room case's cause.
 - **Lab gates.** `./scripts/run-lab.ps1 -Gate layer2` and `-Gate layer1`, three times each, with the `nammakural-studio` stack running and, with the user's approval, stopped (`docker compose -p nammakural-studio stop`, restarted afterwards; all four containers came back and the api reported healthy). Studio running: `layer2` 3 of 3 green; `layer1` 2 of 3, the failure being `test_layer_one_four_isolated_calls_carry_distinct_audio`. Studio stopped: `layer2` 3 of 3 green (`70 passed, 1 xfailed`); `layer1` 3 of 3 green (`8 passed, 6 skipped`). The six skipped cases are the impair cases. The four-room case again fails only with the other stack running, which fits CPU contention but is not proven; it was not changed. Its per-call, per-direction timestamps are still the next step.
 
 Not verified: a hosted call on Sarvam through the merged worker; real emergency clips, which need approval for Sarvam and a Tamil review; the LLM wording prompt with a real model; Studio's case views on drafts the runner writes; and the Layer 3 seam changes, which wait for `layer3-vocabulary`.
+
+## E027 — Rebase onto main and the lab guard
+
+**2026-11-30** · Branch `claude/layer2-phase-a-plan-972d92` rebased onto `main` at `4bf90a7`, which had taken the LGD vocabulary cycle and its own D049, E023, and E024. [D051](DECISIONS.md#d051--layer-2-phase-b-approvals-and-speculative-understanding)
+
+- **Renumbering.** This cycle's D049 became D050, D050 became D051, E023 became E025, and E024 became E026, in the notebook headings, section keys, links, code and check docstrings under `voice/` and `tests/acceptance/layer2/`, and both commit messages. `main`'s D049 and E023/E024 are unchanged. `git grep` finds no reference to the old IDs in this cycle's files.
+- **Notebook and links.** `python runtime/scripts/notebook_versions.py` checked 12 documents with no changes after stamping. A link check over the 12 notebook files, `runtime/README.md`, and the codebase-health skill resolved 357 of 365 relative links and anchors. The other 8 point outside the repository to `../voice-agent-architecture.html` and `../voice-agent-architecture-folder.png`, which exist beside the main checkout and resolve there; they predate this branch.
+- **Checks after the rebase.** `pytest -m layer2 tests/acceptance/layer2`: `67 passed, 1 xfailed`. `pytest -m layer3 tests/acceptance/layer3`: `264 passed`, including `main`'s LGD checks. `ruff check`: clean.
+- **Lab guard, red first.** `tests/test_lab_guard.py` (4 cases, `layer1` marker, no Docker) feeds `docker ps` rows to `scripts/lab-guard.ps1`. Against a stub that kept today's rule: `2 failed, 2 passed`. The two failures were another project's LiveKit stack and a LiveKit container outside Compose, both allowed to start. The two passes were the existing refusal of the lab's own stack and a positive control for unrelated containers. After the change: `4 passed`. Run live with `nammakural-studio` running, `./scripts/run-lab.ps1 -Gate layer2` refused before starting anything and named `nammakural-studio-livekit-1 (livekit/livekit-server:v1.9.4)` with `docker compose -p nammakural-studio stop` and the matching `start`.
+
+Not run after the rebase: the lab gates, because the guard now refuses them while `nammakural-studio` runs, and stopping it needs the user's approval. The last lab runs are in [E026](#e026--layer-2-phase-b-turn-runner-and-merged-worker), before the rebase.
 
 ## Record the next run
 

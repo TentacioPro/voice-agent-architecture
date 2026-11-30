@@ -15,13 +15,13 @@ if (-not $NodeIp) {
     throw 'Pass the IPv4 address that the local browser can use for ICE with -NodeIp.'
 }
 
-# The lab uses fixed ports, so only one session can run it. Check before the try block below,
-# because its cleanup tears the stack down and would stop another session's run.
-$running = docker ps -q --filter 'label=com.docker.compose.project=voice-layer12'
+# The lab uses fixed ports, so only one session can run it, and it refuses beside any other LiveKit stack.
+# Check before the try block below, because its cleanup tears the stack down and would stop another session's run.
+. (Join-Path $PSScriptRoot 'lab-guard.ps1')
+$rows = docker ps --format '{{.Names}}	{{.Image}}	{{.Label "com.docker.compose.project"}}'
 if ($LASTEXITCODE -ne 0) { throw 'Docker is not reachable. Start Docker and try again.' }
-if ($running) {
-    throw 'Lab in use: the voice-layer12 stack is already running, probably for another session. Wait for that run to finish. If no other run is active, stop the stale stack with: docker compose -p voice-layer12 down'
-}
+$conflict = Get-LabConflict -Rows @($rows)
+if ($conflict) { throw $conflict }
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $labSettings = @{

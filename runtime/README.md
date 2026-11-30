@@ -1,7 +1,7 @@
 ---
 id: voice-agent.runtime.runbook
-version: 12
-content_sha256: 1a41fcdfbe01b342e3f272ee2cdfb3b8412f06febf09ccb25991a0ec42f425e2
+version: 13
+content_sha256: e45de59afdac6e4cb40ee6f448b77123e1959433f47775cb15844c0cbfc931b6
 type: runbook
 title: Standalone voice runtime
 description: Commands and prerequisites for the local media lab and hosted cascade worker.
@@ -39,7 +39,7 @@ npm --prefix web ci
 
 The first `npm ci` installs the browser test fixtures' `livekit-client` from `runtime/package.json`. Without it, the browser case fails on a missing `node_modules/livekit-client/dist/livekit-client.umd.js`. The second installs the console's packages, which the console lint and build need.
 
-The default Windows gate runs Layer 1 only. Use `./scripts/run-lab.ps1 -Gate media` for the joint media suite. The lab uses fixed ports, so one session runs it at a time. The script refuses to start while a `voice-layer12` stack is running. If no other run is active, clear a stale stack with `docker compose -p voice-layer12 down`.
+The default Windows gate runs Layer 1 only. Use `./scripts/run-lab.ps1 -Gate media` for the joint media suite. The lab uses fixed ports, so one session runs it at a time. The script refuses to start while a `voice-layer12` stack is running; if no other run is active, clear a stale stack with `docker compose -p voice-layer12 down`. It also refuses while any other LiveKit stack runs on the host, naming it and the command that stops it, because a second LiveKit server skews lab timings.
 
 Lint before committing. Both commands must exit clean.
 
