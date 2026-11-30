@@ -60,6 +60,7 @@ services:
       STUDIO_AGENT_NAME: studio-runtime
       STUDIO_DB_PATH: /tmp/studio.db
       STUDIO_PUBLIC_AGENTS: civic-grievance,helpline-guide
+      STUDIO_DEMO_PUBLISH_SEED: "1"
       SARVAM_API_KEY: ${SARVAM_API_KEY:-}
       PYTHONPATH: /app/src
     ports:

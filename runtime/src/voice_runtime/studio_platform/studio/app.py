@@ -68,7 +68,23 @@ def seed() -> None:
              (a["id"], 1, json.dumps(a["config"], ensure_ascii=False), "seed revision", "seed", t))
 
 
+
+def publish_seed_for_demo() -> None:
+    """Opt-in (STUDIO_DEMO_PUBLISH_SEED=1, set only by the root demo compose file): publish each seed revision so
+    the public caller page works on a fresh start. The gate record says the gate was bypassed, not passed: the
+    evaluation suites are not on this branch yet."""
+    if os.environ.get("STUDIO_DEMO_PUBLISH_SEED") != "1":
+        return
+    gate = json.dumps({"ok": False, "demo_seed": True, "note": "published by the demo start without the gate"})
+    for a in SEED_AGENTS:
+        row = db.one("SELECT published_revision FROM agents WHERE id=?", (a["id"],))
+        if row and row["published_revision"] is None:
+            db.x("UPDATE agent_versions SET published_at=?, gate=? WHERE agent_id=? AND revision=1", (now(), gate, a["id"]))
+            db.x("UPDATE agents SET published_revision=1 WHERE id=?", (a["id"],))
+
+
 seed()
+publish_seed_for_demo()
 
 
 # ---------------- health ----------------
