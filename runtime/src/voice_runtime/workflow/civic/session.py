@@ -746,4 +746,3 @@ class GrievanceSession:
             language=self.language,
             versions=self.versions,
         )
-

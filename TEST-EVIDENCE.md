@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 20
-content_sha256: f9a92d664368171b47bc4f62ed176c17d47b6f58d07599ba25d63c5315d358fc
+version: 21
+content_sha256: 03684465e922f3ad0e9ec74195869b4225eb2e252f5e197593ee891965569e1c
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -27,6 +27,7 @@ sections:
   e019--layer-3-checks-red-on-the-ported-code: The Layer 3 acceptance checks failing on the ported code, by bug.
   e020--layer-3-checks-green: Layer 3 checks, import, today's callers, lint, and the Layer 1 gate after the cycle.
   e021--layer-3-audit-corrections: The audit's red checks, then green, with lint and the Layer 1 gate.
+  e022--layer-3-health-review-on-main: The codebase-health review of main at 4042f59, lint, and 10 runs of the Layer 3 checks.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -299,6 +300,18 @@ Not verified: the live LiveKit path through `voice/agents/civic.py`, which still
 - **Layer 1 gate.** `./scripts/run-lab.ps1 -Gate layer1`: `1 failed, 7 passed, 6 skipped, 154 deselected in 34.67s`. The one failure is again `test_layer_one_four_isolated_calls_carry_distinct_audio`, which also fails on `main` on this host ([E020](#e020--layer-3-checks-green)). The 6 skipped cases are the impair cases.
 
 Not verified: the live path through `voice/agents/civic.py`, which still uses its own consent list and sends screen confirmations as a spoken “உறுதி”; the classifier on `answer_consent`, which runs only the deterministic rules because it is synchronous; the prompt templates' wording with a Tamil reviewer; and the danger-check reply words on real calls.
+
+## E022 — Layer 3 health review on main
+
+**2026-11-30** · A fresh worktree of `main` at `4042f59`, set up per [runtime/README.md](runtime/README.md#new-worktree-or-clone) (`uv sync --locked --python 3.11`, `npm ci --ignore-scripts`, `npm --prefix web ci`). [D040](DECISIONS.md#d040--layer-order-cycle-and-completion-levels)
+
+- **Scope.** The Layer 3 cycle on `main`, `90a3f15..4042f59`. The follow-up commits since the earlier reviews (`071840c..4042f59`) were read in full: the `reopen_negations` and `correction_verbs` locale lists, `GrievanceSession._is_correction`, and the new check files. Every changed file sits in its owner's home (Layer 3 in `workflow/`, checks in `tests/acceptance/layer3/`, the notebook at the root), and the worktree had no untracked files.
+- **Findings.** One whitespace nit: `git diff --check 90a3f15 main` flagged a blank line at the end of `workflow/civic/session.py`. It was removed in this change. Nothing else. A sealed draft unseals only through a revision bump, which needs a changed value, so a bare negation, a bare correction verb, or a repeated sealed value still leaves it sealed. Phrases match on whole tokens.
+- **Lint.** `uv run --locked ruff check` gave `All checks passed!`, and `npm --prefix web run lint` exited clean.
+- **Layer 3 checks.** `uv run --locked pytest -q -m layer3` gave `176 passed, 17 deselected`. `uv run --locked pytest -q -m layer3 tests/acceptance/layer3` gave `176 passed` on all 10 of 10 consecutive runs, in 2.05–2.28 s, and passed again after the whitespace fix.
+- **Notebook.** `python runtime/scripts/notebook_versions.py` checked 12 documents with no changes before this update.
+
+Not run: the Layer 1 gate, because this review changed no media code. Its four-room case is still an open intermittent failure ([E020](#e020--layer-3-checks-green)). Not verified: the live path through `voice/agents/civic.py`, uploads, retrieval, photo-GPS conflicts, the tool ledger, Postgres, and the post-call outbox.
 
 ## Record the next run
 
