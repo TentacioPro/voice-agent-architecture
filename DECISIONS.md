@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 20
-content_sha256: 9864a83a74e000299aaeeb990a9202cc8b562a15951fea38c4e4f5ae7073cc36
+version: 21
+content_sha256: 973ec5863ec14c7d54084ed20e8c3d3e8d84f41ffa40b5de30c2f3b2921c1497
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -428,7 +428,7 @@ An offline builder produces candidate vocabulary packs from open datasets and th
 
 ## D049 — LGD routing implementation choices
 
-**Implementation choice** · 2026-11-30 · Proposed in this cycle; open to review.
+**Implementation choice** · 2026-11-30 · Accepted by the owner on 2026-11-30.
 
 - **Research gazetteer first.** The research gazetteer still resolves a place first. LGD adds the code of the research body it is joined to. LGD names supply a place only when the gazetteer finds none.
 - **Not place mentions.** Panchayat unions, blocks, and sub-districts are never place mentions, because many are named after a town (Hosur, Tiruppur, Tiruvannamalai). A caller saying the town means the urban body.
