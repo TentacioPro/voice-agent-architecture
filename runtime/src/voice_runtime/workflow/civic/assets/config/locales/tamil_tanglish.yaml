@@ -1,7 +1,7 @@
 locale_id: tamil_tanglish_in
 language_code: ta-IN
 timezone: Asia/Kolkata
-version: 2.2.0
+version: 2.3.0
 endpointing_ms:
   YES_NO: 600
   SHORT_CHOICE: 650

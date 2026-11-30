@@ -74,7 +74,7 @@ def test_snapshot_and_draft_carry_turn_and_versions(new_session, store):
     second = say(s, "rendu naala")
     assert first.turn_id and second.turn_id and first.turn_id != second.turn_id
     v = second.versions
-    assert v["locale"] == default_locale()["version"] == "2.2.0"
+    assert v["locale"] == default_locale()["version"]
     assert v["vocabulary"] and v["research"] and v["overlay"]
     assert "agent_version" in second.__dataclass_fields__
     payload = store.get("versions").payload

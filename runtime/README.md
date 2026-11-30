@@ -1,7 +1,7 @@
 ---
 id: voice-agent.runtime.runbook
-version: 10
-content_sha256: 4e2beb17b7f577b1691db05cfa935214f92bacde72bb9c0eeb27eeb99afb7489
+version: 11
+content_sha256: 969cfe9b830a2ef813911fb75e762590dc8270028af01600603ce19ad4b6e5c4
 type: runbook
 title: Standalone voice runtime
 description: Commands and prerequisites for the local media lab and hosted cascade worker.
@@ -26,6 +26,18 @@ uv sync --locked --python 3.11
 npm ci --ignore-scripts
 ./scripts/run-lab.ps1
 ```
+
+### New worktree or clone
+
+A git worktree shares no `node_modules` or `.venv` with the main checkout, so set up each one before running a gate. From `runtime/`:
+
+```powershell
+uv sync --locked --python 3.11
+npm ci --ignore-scripts
+npm --prefix web ci
+```
+
+The first `npm ci` installs the browser test fixtures' `livekit-client` from `runtime/package.json`. Without it, the browser case fails on a missing `node_modules/livekit-client/dist/livekit-client.umd.js`. The second installs the console's packages, which the console lint and build need.
 
 The default Windows gate runs Layer 1 only. Use `./scripts/run-lab.ps1 -Gate media` for the joint media suite. The lab uses fixed ports, so one session runs it at a time. The script refuses to start while a `voice-layer12` stack is running. If no other run is active, clear a stale stack with `docker compose -p voice-layer12 down`.
 
