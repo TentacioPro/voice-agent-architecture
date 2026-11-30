@@ -1,8 +1,10 @@
-"""Fail-closed auth.
+"""Fail-closed auth with four roles (D029).
 
-Operators: `STUDIO_OPERATOR_TOKENS="admin:<sha256>,operator:<sha256>,viewer:<sha256>"`. Only hashes live in
-the environment; `python scripts/studio/new_token.py <role>` prints a fresh token and its line. With no
-tokens configured every operator route answers 503 `auth_not_configured`: nothing is open by default.
+People: `STUDIO_OPERATOR_TOKENS="<subject>:<role>[+<role>...]:<sha256>,..."`, roles from Creator, Publisher,
+Reviewer and Operations. Only hashes live in the environment; `scripts/studio/new_token.py <subject> <roles>`
+prints a fresh token once with its entry. Entries in any other shape, including the old viewer/operator/admin
+ladder, grant nothing. With no valid entries every person route answers 503 `auth_not_configured`.
+Organisation SSO with OIDC and MFA replaces the tokens before launch.
 
 Worker -> API: `STUDIO_SERVICE_TOKEN` (32+ chars). Missing or short -> internal routes answer 503.
 """
@@ -12,31 +14,52 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
 from dataclasses import dataclass
 
 from fastapi import Depends, Header, HTTPException
 
-ROLES = {"viewer": 1, "operator": 2, "admin": 3}
+ROLES = ("creator", "publisher", "reviewer", "operations")
+_SUBJECT = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
-@dataclass
+@dataclass(frozen=True)
 class Principal:
-    role: str
+    subject: str
+    roles: tuple[str, ...]
     token_id: str  # first 8 hex chars of the hash: enough for the audit log, useless to an attacker
+
+    @property
+    def role(self) -> str:
+        return "+".join(self.roles)
 
 
 def _err(status: int, code: str, msg: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": msg})
 
 
-def load_tokens() -> dict[str, str]:
-    raw = os.environ.get("STUDIO_OPERATOR_TOKENS", "").strip()
-    out: dict[str, str] = {}
-    for part in filter(None, (p.strip() for p in raw.split(","))):
-        role, _, h = part.partition(":")
-        if role in ROLES and len(h) == 64:
-            out[h.lower()] = role
+def parse_entry(part: str) -> tuple[str, str, tuple[str, ...]] | None:
+    """`subject:role+role:sha256` -> (hash, subject, roles); None for anything else."""
+    bits = part.strip().split(":")
+    if len(bits) != 3:
+        return None
+    subject, roles, h = bits[0].strip().lower(), tuple(r.strip() for r in bits[1].split("+")), bits[2].strip().lower()
+    if not _SUBJECT.match(subject) or not roles or any(r not in ROLES for r in roles) or not re.fullmatch(r"[0-9a-f]{64}", h):
+        return None
+    return h, subject, tuple(sorted(set(roles)))
+
+
+def load_tokens() -> dict[str, tuple[str, tuple[str, ...]]]:
+    out: dict[str, tuple[str, tuple[str, ...]]] = {}
+    for part in filter(None, (p.strip() for p in os.environ.get("STUDIO_OPERATOR_TOKENS", "").split(","))):
+        entry = parse_entry(part)
+        if entry:
+            out[entry[0]] = (entry[1], entry[2])
     return out
+
+
+def people_with(role: str) -> set[str]:
+    return {subject for subject, roles in load_tokens().values() if role in roles}
 
 
 def hash_token(token: str) -> str:
@@ -50,16 +73,18 @@ def principal(authorization: str | None = Header(default=None)) -> Principal:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise _err(401, "unauthenticated", "Bearer token required")
     h = hash_token(authorization[7:].strip())
-    for known, role in tokens.items():
+    for known, (subject, roles) in tokens.items():
         if hmac.compare_digest(known, h):
-            return Principal(role=role, token_id=h[:8])
+            return Principal(subject=subject, roles=roles, token_id=h[:8])
     raise _err(401, "unauthenticated", "Unknown token")
 
 
-def require(role: str):
+def require(*allowed: str):
+    """Any one of `allowed` roles; with none named, any signed-in person."""
+
     def dep(p: Principal = Depends(principal)) -> Principal:
-        if ROLES[p.role] < ROLES[role]:
-            raise _err(403, "forbidden", f"Needs role {role}; you are {p.role}")
+        if allowed and not set(allowed) & set(p.roles):
+            raise _err(403, "forbidden", f"Needs role {' or '.join(allowed)}; you are {p.role}")
         return p
 
     return dep

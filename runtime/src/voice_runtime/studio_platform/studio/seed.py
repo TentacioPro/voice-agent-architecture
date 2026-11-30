@@ -39,8 +39,8 @@ SEED_AGENTS = [
             },
             # LLM reads free speech into checked slot hints; code still decides (runtime/agents/civic_understand.py)
             "understanding": {"llm": True, "model": "sarvam-105b", "timeout_s": 3.0},
-            "eval_suites": ["civic_golden", "civic_consent", "civic_e2e", "civic_repair", "civic_understanding"],
-            "publish_gate": {"min_pass_rate": 0.9},
+            # the five required suites; each suite's rule lives in its file (evals/suite_format.py)
+            "eval_suites": ["emergency", "filing_claims", "grounding", "consent", "correction"],
             "delivery": {"mode": "sandbox"},
         },
     },
@@ -59,8 +59,8 @@ SEED_AGENTS = [
             "fallback": "சரியான எண் என்னிடம் இல்லை. முதல்வர் உதவி எண் 1100-க்கு அழையுங்கள்.",
             "nudge": "கேக்குதா? உங்க பிரச்சனையை சொல்லுங்க.",
             "top_k": 2,
+            # cannot publish until it lists the five required suites; the civic release excludes it (Layer 2)
             "eval_suites": ["helpline"],
-            "publish_gate": {"min_pass_rate": 1.0},
         },
     },
 ]

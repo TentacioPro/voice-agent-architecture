@@ -1,0 +1,4 @@
+{"suite": "correction", "version": "1.0.0", "sampling": "deterministic", "rule": "zero_failures", "source_policy": "synthetic_or_redacted"}
+{"id": "ta-place-correction", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "Coimbatore Gandhipuram 3rd street-la streetlight eriyala", "expect": {}}, {"say": "illa, Gandhipuram illa, RS Puram 3rd street", "expect": {"slots.location~": "RS Puram"}}]}
+{"id": "en-place-correction", "source": "synthetic", "locale": "default_en", "turns": [{"say": "The streetlight on Gandhipuram 3rd street in Coimbatore is not working", "expect": {}}, {"say": "Sorry, not Gandhipuram, it is RS Puram 3rd street", "expect": {"slots.location~": "RS Puram"}}]}
+{"id": "ta-correction-is-not-a-seal", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "Coimbatore Gandhipuram 3rd street-la streetlight eriyala", "expect": {}}, {"say": "illa, Gandhipuram illa, RS Puram 3rd street", "expect": {"confirmation_count": 0}}]}

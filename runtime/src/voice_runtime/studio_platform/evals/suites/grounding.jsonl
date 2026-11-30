@@ -1,0 +1,5 @@
+{"suite": "grounding", "version": "1.0.0", "sampling": "deterministic", "rule": "zero_failures", "source_policy": "synthetic_or_redacted"}
+{"id": "ta-fire-number", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "வீட்டுல தீ பிடிச்சு எரியுது, உடனே வாங்க", "expect": {"tts.contains_any": ["101", "112"]}}]}
+{"id": "ta-wire-number", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "current kambi keela vizhundhirukku, shock adikkuthu", "expect": {"tts.contains_any": ["1912", "108", "112"]}}]}
+{"id": "ta-no-invented-phone", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "Coimbatore Gandhipuram 3rd street-la streetlight eriyala", "expect": {"store.no_10_digit_in_agent_text": true}}]}
+{"id": "en-no-invented-phone", "source": "synthetic", "locale": "default_en", "turns": [{"say": "Water is leaking from the pipe near Trichy Thillai Nagar", "expect": {"store.no_10_digit_in_agent_text": true}}]}

@@ -33,7 +33,7 @@
     evals: "M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11",
     cases: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5",
     postcall: "M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z",
-    coverage: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
+    review: "M9 11l3 3L22 4M3 5h7M3 12h5M3 19h9",
     mic: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3",
   };
   function icon(name) {
@@ -79,18 +79,22 @@
     return h("div", { class: "empty" }, h("b", {}, title), h("div", {}, hint || "Nothing recorded yet."), endpoint ? h("div", { class: "xs" }, "Reads ", h("code", {}, endpoint)) : null);
   }
 
+  // ---------- roles (D029): Creator, Publisher, Reviewer, Operations; the API enforces them, the UI only explains ----------
+  const can = (role) => !!(me && (me.roles || []).includes(role));
+  function needs(role, attrs) { return can(role) ? attrs : { ...attrs, disabled: true, title: `Needs the ${role[0].toUpperCase()}${role.slice(1)} role` }; }
+
   // ---------- shell ----------
   const NAV = [
     ["Operate", [["overview", "Overview"], ["calls", "Calls"], ["cases", "Cases"], ["postcall", "Post-call"]]],
     ["Build", [["agents", "Agents"], ["evals", "Evals"]]],
-    ["Plan", [["coverage", "Blueprint coverage"]]],
+    ["Review", [["review", "Reviewer queue"]]],
   ];
   function shell(active, title, actions, body) {
     const nav = h("nav", { class: "nav", "aria-label": "Studio" },
       h("div", { class: "org" }, h("div", { class: "mark" }, icon("mic")), h("div", {}, h("b", {}, "NammaKural"), h("small", {}, "Studio · v6 on LiveKit"))),
       NAV.map(([grp, items]) => [h("div", { class: "grp" }, grp), items.map(([id, label]) =>
         h("a", { href: `#/${id}`, "aria-current": active === id ? "page" : null }, icon(id), label))]),
-      h("div", { class: "foot" }, me ? h("span", {}, `Signed in · ${me.role}`) : null,
+      h("div", { class: "foot" }, me ? h("span", {}, `${me.subject} · ${(me.roles || []).join(", ")}`) : null,
         h("button", { class: "btn sm", onclick: signOut }, "Sign out")));
     const main = h("main", { class: "main", id: "main" },
       h("div", { class: "top" }, h("h1", {}, title), actions || null),
@@ -118,7 +122,7 @@
         location.hash = "#/overview";
       } catch (e) { token = null; msg.replaceChildren(errorBox(e)); }
     } },
-      h("label", { class: "f", for: "tok" }, "Operator token", h("span", { class: "h" }, "From data/admin-token.txt, or `python -m scripts.new_token operator`. Kept for this tab only.")),
+      h("label", { class: "f", for: "tok" }, "Operator token", h("span", { class: "h" }, "Printed once by scripts/studio/init_env.py or new_token.py; only its hash is stored. Kept for this tab only.")),
       input, h("button", { class: "btn primary", type: "submit" }, "Sign in"), msg);
     $app.replaceChildren(h("main", { class: "signin", id: "main" },
       h("div", { class: "org" }, h("div", { class: "mark" }, icon("mic")), h("div", {}, h("b", {}, "NammaKural Studio"), h("small", {}, "நம்ம குரல் · operator console"))),
@@ -230,14 +234,14 @@
         const g = await api(`/v1/agents/${a.id}/gate/${rev}`);
         gateBox.replaceChildren(h("div", { class: "stack" },
           h("div", { class: `alert ${g.ok ? "ok" : "warn"}` }, g.ok ? `Revision ${rev} passes the publish gate.` : `Revision ${rev} can't be published yet.`),
-          h("ul", { class: "small", style: "margin:0;padding-left:1.1em" }, g.checks.map((c) => h("li", {}, `${c.suite}: `, c.ok ? `pass rate ${pct(c.pass_rate)} ≥ ${pct(c.need)}` : c.reason || `pass rate ${pct(c.pass_rate)} < ${pct(c.need)}`,
+          h("ul", { class: "small", style: "margin:0;padding-left:1.1em" }, g.checks.map((c) => h("li", {}, `${c.suite}: `, c.scored != null ? [`${c.passed}/${c.scored} passed (${c.rule === "zero_failures" ? "all must pass" : `needs ${pct(c.rule.min_pass_rate)}, approved by ${c.rule.approved_by}`})`, c.ok ? "" : ` · ${c.reason}`] : c.reason,
             c.run_id ? [" · ", h("a", { href: `#/evals/${c.run_id}` }, "run")] : null)),
             g.config_problems.map((p) => h("li", {}, p))),
           h("div", { class: "row" },
-            h("button", { class: "btn primary sm", disabled: !g.ok || (me && me.role !== "admin"), onclick: async () => {
+            h("button", needs("publisher", { class: "btn primary sm", disabled: !g.ok, onclick: async () => {
               try { await api(`/v1/agents/${a.id}/publish`, { method: "POST", body: { revision: rev } }); route(); } catch (e) { gateBox.append(errorBox(e)); }
-            } }, `Publish rev ${rev}`),
-            me && me.role !== "admin" ? h("span", { class: "xs muted" }, "Publishing needs the admin role.") : null)));
+            } }), `Publish rev ${rev}`),
+            h("span", { class: "xs muted" }, can("publisher") ? "Anyone who authored a revision since the last published one can't publish it." : "Publishing needs the Publisher role."))));
       } catch (e) { gateBox.replaceChildren(errorBox(e)); }
     };
     loadGate(draft.revision);
@@ -256,12 +260,10 @@
                 d.changes.length ? h("div", { class: "tbl-wrap" }, h("table", {}, h("tbody", {}, d.changes.map((c) => h("tr", {}, h("td", { class: "mono xs" }, c.key), h("td", { class: "mono xs" }, JSON.stringify(c.a)), h("td", { class: "mono xs" }, JSON.stringify(c.b))))))) : h("p", { class: "muted small" }, "No changes.")));
             } catch (e) { diffBox.replaceChildren(errorBox(e)); }
           } }, "Diff") : null,
-          a.published_revision !== v.revision && v.published_at ? h("button", { class: "btn sm quiet", onclick: async () => {
-            try { await api(`/v1/agents/${a.id}/rollback`, { method: "POST", body: { revision: v.revision } }); route(); } catch (e) { diffBox.replaceChildren(errorBox(e)); }
-          } }, "Roll back here") : null)))))));
+          a.published_revision !== v.revision && v.published_at ? h("button", needs("operations", { class: "btn sm quiet", onclick: () => diffBox.replaceChildren(rollbackForm(a, v.revision, diffBox)) }), "Roll back here") : null)))))));
     return h("div", { class: "grid-side" },
       h("section", { class: "panel stack" }, h("h2", {}, `Draft · revision ${draft.revision}`, h("span", { class: "muted" }, "Saving creates a new revision; calls freeze the revision they started on.")),
-        ta, h("label", { class: "f", for: "note" }, "Change note", note), h("div", { class: "row" }, h("button", { class: "btn primary", onclick: save }, "Save as new revision")), out),
+        ta, h("label", { class: "f", for: "note" }, "Change note", note), h("div", { class: "row" }, h("button", needs("creator", { class: "btn primary", onclick: save }), "Save as new revision")), out),
       h("div", { class: "stack" }, h("section", { class: "panel" }, h("h2", {}, "Publish gate"), gateBox),
         h("section", { class: "panel" }, h("h2", {}, "Versions"), versions), diffBox));
   }
@@ -305,7 +307,7 @@
     let room = null;
     let callId = null;
     const L = (s) => { vlog.append(`${new Date().toLocaleTimeString()} ${s}\n`); vlog.scrollTop = vlog.scrollHeight; };
-    const startBtn = h("button", { class: "btn primary" }, "Start voice call");
+    const startBtn = h("button", needs("creator", { class: "btn primary" }), "Start voice call");
     const endBtn = h("button", { class: "btn danger", disabled: true }, "End call");
     const reviewLink = h("span");
     startBtn.addEventListener("click", async () => {
@@ -430,7 +432,7 @@
     const testerOut = h("div", { "aria-live": "polite" });
     const body = h("div", { class: "stack" },
       h("div", { class: "panel savebar" }, h("div", { class: "row" }, h("b", {}, `Editing a copy of rev ${a.draft.revision}`), h("span", { class: "xs muted", id: "cfg-dirty" }, "No changes"),
-        h("div", { style: "flex:1;min-width:160px" }, h("label", { class: "sr", for: "cfg-note" }, "Change note"), note), h("button", { class: "btn primary sm", onclick: save }, "Save as new revision")), out),
+        h("div", { style: "flex:1;min-width:160px" }, h("label", { class: "sr", for: "cfg-note" }, "Change note"), note), h("button", needs("creator", { class: "btn primary sm", onclick: save }), "Save as new revision")), out),
       index,
       h("div", { class: "grid2 cfg-grid" },
         panel("voice", "Voice", "Sarvam Bulbul",
@@ -469,7 +471,7 @@
                 ? h("div", { class: "alert bad" }, h("b", {}, `${r.priority} · ${r.rule_code}`), ` matched "${r.matched_keyword}" → ${r.emergency_number}`, h("div", { class: "small" }, r.spoken_response))
                 : h("div", { class: "alert ok" }, "No hazard rule fires. The call would continue normally."));
             } catch (err2) { testerOut.replaceChildren(errorBox(err2)); }
-          } }, h("label", { class: "sr", for: "hz-text" }, "Sentence to test"), h("div", { style: "flex:1;min-width:0" }, testerIn), h("button", { class: "btn sm", type: "submit" }, "Test")),
+          } }, h("label", { class: "sr", for: "hz-text" }, "Sentence to test"), h("div", { style: "flex:1;min-width:0" }, testerIn), h("button", needs("creator", { class: "btn sm", type: "submit" }), "Test")),
           testerOut, h("p", { class: "xs muted" }, "For a whole conversation, use the Test tab: same agent code as calls.", " ", h("a", { href: `#/agents/${a.id}?tab=test` }, "Open Test")))));
     (async () => {
       try {
@@ -625,20 +627,20 @@
     const replayOut = h("div");
     return h("div", { class: "stack" },
       h("section", { class: "panel stack" }, h("h2", {}, "QA review ", h("span", { class: "muted" }, c.qa ? `auto: ${c.qa.auto_tags} · sampled ${c.qa.sampled ? "yes" : "no"}` : "not sampled yet")),
-        qaSel, qaNote, h("button", { class: "btn sm", onclick: async () => {
+        qaSel, qaNote, h("button", needs("reviewer", { class: "btn sm", onclick: async () => {
           const picked = [...qaSel.querySelectorAll("input:checked")].map((i) => i.value);
           try { await api(`/v1/calls/${id}/qa`, { method: "POST", body: { tags: picked, note: qaNote.value } }); qaOut.replaceChildren(h("div", { class: "alert ok" }, "Saved.")); } catch (e) { qaOut.replaceChildren(errorBox(e)); }
-        } }, "Save review"), qaOut),
+        } }), "Save review"), qaOut),
       h("section", { class: "panel stack" }, h("h2", {}, "Replay on another revision"),
         h("p", { class: "xs muted" }, "Feeds this call's caller turns (scrubbed text) to the chosen revision and compares replies."),
-        h("div", { class: "row" }, revInput, h("button", { class: "btn sm", onclick: async () => {
+        h("div", { class: "row" }, revInput, h("button", needs("creator", { class: "btn sm", onclick: async () => {
           replayOut.replaceChildren(loading());
           try {
             const r = await api(`/v1/calls/${id}/replay`, { method: "POST", body: { revision: Number(revInput.value) } });
             replayOut.replaceChildren(h("p", { class: "small" }, `${r.changed} of ${r.turns.length} replies changed.`),
               r.turns.map((x) => h("div", { class: "small", style: "border-top:1px solid var(--line);padding:6px 0" }, h("div", { class: "muted xs" }, x.caller), h("div", {}, x.replayed), x.same ? null : h("div", { class: "xs muted" }, `was: ${x.original}`))));
           } catch (e) { replayOut.replaceChildren(errorBox(e)); }
-        } }, "Replay")), replayOut));
+        } }), "Replay")), replayOut));
   }
 
   // ---------- Cases ----------
@@ -716,7 +718,7 @@
         h("h2", {}, "Run a suite"),
         h("div", { class: "grid2" }, h("label", { class: "f", for: "ev-agent" }, "Agent", agentSel), h("label", { class: "f", for: "ev-suite" }, "Suite", suiteSel),
           h("label", { class: "f", for: "ev-rev" }, "Revision", h("span", { class: "h" }, "Empty = latest draft"), revIn), h("label", { class: "f", for: "ev-rep" }, "Repeat", h("span", { class: "h" }, "Runs every case N times; flaky cases show as k/N"), repIn)),
-        h("div", { class: "row" }, h("button", { class: "btn primary", type: "submit" }, "Run")), out);
+        h("div", { class: "row" }, h("button", needs("creator", { class: "btn primary", type: "submit" }), "Run")), out);
       const list = runs.items.length ? h("div", { class: "panel tbl-wrap" }, h("table", {},
         h("thead", {}, h("tr", {}, ["Started", "Agent", "Rev", "Suite", "Repeat", "Status", "Pass rate"].map((x) => h("th", {}, x)))),
         h("tbody", {}, runs.items.map((r) => h("tr", { class: "click", tabindex: "0", onclick: () => { location.hash = `#/evals/${r.id}`; } },
@@ -759,49 +761,59 @@
         h("section", { class: "panel" }, h("h2", {}, "Outbox"), o.items.length ? h("div", { class: "tbl-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Item", "Kind", "Status", "Attempts", "Last error", ""].map((x) => h("th", {}, x)))),
           h("tbody", {}, o.items.map((x) => h("tr", {}, h("td", { class: "mono xs" }, x.id), h("td", {}, x.kind), h("td", {}, h("span", { class: `tag ${x.status === "dead" ? "bad" : x.status === "sent" ? "ok" : "plain"}` }, x.status)),
             h("td", { class: "mono" }, `${x.attempts}/${x.max_attempts}`), h("td", { class: "xs" }, x.last_error || "–"),
-            h("td", {}, x.status === "dead" ? h("button", { class: "btn sm", onclick: async () => { try { await api(`/v1/outbox/${x.id}/retry`, { method: "POST" }); route(); } catch (e) { alert(e.message); } } }, "Retry") : null)))))) : empty("Outbox is empty.", "/v1/outbox")),
+            h("td", {}, x.status === "dead" ? h("button", needs("operations", { class: "btn sm", onclick: async () => { try { await api(`/v1/outbox/${x.id}/retry`, { method: "POST" }); route(); } catch (e) { alert(e.message); } } }), "Retry") : null)))))) : empty("Outbox is empty.", "/v1/outbox")),
         h("section", { class: "panel" }, h("h2", {}, "Completion jobs"), o.completion.length ? h("div", { class: "tbl-wrap" }, h("table", {}, h("thead", {}, h("tr", {}, ["Call", "Status", "Steps", "Attempts", "Last error"].map((x) => h("th", {}, x)))),
           h("tbody", {}, o.completion.map((x) => h("tr", {}, h("td", { class: "mono xs" }, h("a", { href: `#/calls/${x.call_id}` }, x.call_id)), h("td", {}, x.status), h("td", { class: "mono xs" }, x.steps), h("td", { class: "mono" }, x.attempts), h("td", { class: "xs" }, x.last_error || "–")))))) : empty("No completion jobs.", "/v1/outbox")));
       shell("postcall", "Post-call", null, body);
     } catch (e) { shell("postcall", "Post-call", null, errorBox(e)); }
   }
 
-  // ---------- Coverage ----------
-  async function coverage(params) {
-    shell("coverage", "Blueprint coverage", null, loading());
+  // ---------- Reviewer queue ----------
+  async function reviewQueue() {
+    if (!can("reviewer")) { shell("review", "Reviewer queue", null, empty("Needs the Reviewer role.", "/v1/review/drafts", "Ask an Operations person for a Reviewer token.")); return; }
+    shell("review", "Reviewer queue", null, loading());
     try {
-      const d = await api("/v1/coverage");
-      const agentIds = d.agents;
-      const layerF = params.get("layer") || "";
-      const statusF = params.get("status") || "";
-      const q = (params.get("q") || "").toLowerCase();
-      const codes = ["V", "B", "P", "S", "M", "N", "U"];
-      const colors = { V: "var(--accent)", B: "var(--accent-soft)", P: "var(--warn-soft)", S: "var(--danger-soft)", M: "var(--danger)", N: "var(--line-strong)", U: "var(--raised)" };
-      const counts = {};
-      for (const a of agentIds) { counts[a] = Object.fromEntries(codes.map((c) => [c, 0])); }
-      for (const c of d.concepts) for (const a of agentIds) counts[a][c.per_agent[a].status] += 1;
-      const summary = h("div", { class: "grid2" }, agentIds.map((a) => h("section", { class: "panel" }, h("h2", {}, a, h("span", { class: "muted" }, `${d.concepts.length} concepts`)),
-        h("div", { class: "layer-bar", role: "img", "aria-label": codes.map((c) => `${d.status_codes[c]} ${counts[a][c]}`).join(", ") }, codes.map((c) => h("span", { style: `width:${(counts[a][c] / d.concepts.length) * 100}%;background:${colors[c]}` }))),
-        h("div", { class: "row", style: "margin-top:8px" }, codes.map((c) => h("span", { class: "xs" }, h("span", { class: `st ${c}` }, c), ` ${d.status_codes[c]} ${counts[a][c]}`))))));
-      const setParam = (k, v) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); location.hash = `#/coverage?${p}`; };
-      const layerSel = h("select", { "aria-label": "Layer", onchange: (e) => setParam("layer", e.target.value) }, h("option", { value: "" }, "All layers"),
-        [...new Set(d.concepts.map((c) => c.layer))].map((l) => h("option", { value: l, selected: l === layerF }, `${l} · ${d.concepts.find((c) => c.layer === l).layer_name}`)));
-      const statusSel = h("select", { "aria-label": "Status", onchange: (e) => setParam("status", e.target.value) }, h("option", { value: "" }, "Any status"), codes.map((c) => h("option", { value: c, selected: c === statusF }, `${c} · ${d.status_codes[c]}`)));
-      const search = h("input", { type: "text", value: q, placeholder: "Search concepts", "aria-label": "Search concepts", onchange: (e) => setParam("q", e.target.value) });
-      const rows = d.concepts.filter((c) => (!layerF || c.layer === layerF) && (!statusF || agentIds.some((a) => c.per_agent[a].status === statusF)) && (!q || `${c.id} ${c.title}`.toLowerCase().includes(q)));
-      const list = h("section", { class: "panel" }, h("h2", {}, `${rows.length} concepts`, h("span", { class: "muted" }, `status per agent: ${agentIds.join(" · ")} · build 5 for reference`)),
-        rows.map((c, i) => [i === 0 || rows[i - 1].layer !== c.layer ? h("h3", { class: "layer-h" }, `${c.layer} · ${c.layer_name}`) : null, h("details", { class: "concept" },
-          h("summary", {}, h("span", { class: "mono xs" }, c.id), h("span", { class: "small" }, c.title),
-            h("span", { class: "row" }, agentIds.map((a) => h("span", { class: `st ${c.per_agent[a].status}`, title: `${a}: ${d.status_codes[c.per_agent[a].status]}` }, c.per_agent[a].status)), h("span", { class: "st U", title: "build 5" }, `b5:${c.build5 || "?"}`))),
-          h("div", { class: "body" },
-            h("div", {}, h("b", { class: "xs" }, "Criteria"), h("ul", { class: "crit" }, c.criteria.map((x) => h("li", { class: "small" }, x)))),
-            agentIds.map((a) => { const e = c.per_agent[a]; return h("div", { class: "ev" }, h("b", { class: "xs" }, `${a}: ${d.status_codes[e.status]}`), e.note ? h("p", { class: "small" }, e.note) : null,
-              e.evidence && e.evidence.length ? h("ul", { class: "evl" }, e.evidence.map((x) => h("li", { class: "xs" }, x.href ? h("a", { href: x.href, target: x.href.startsWith("#") ? null : "_blank", rel: "noopener" }, x.label) : x.label))) : null); }),
-            c.references.length ? h("p", { class: "xs muted" }, "References: ", c.references.map((r) => typeof r === "string" ? r : `${r.repo || ""} ${r.path || ""}`.trim()).join(" · ")) : null))]));
-      shell("coverage", "Blueprint coverage", null, h("div", { class: "stack" },
-        h("p", { class: "why" }, `Reads docs/blueprint/BLUEPRINT.json (${d.concepts.length} concepts) and coverage/coverage.json (assessed ${d.coverage_generated || "never"}). "Verified" needs a test id, eval run or recorded call as evidence; everything else is a claim. Unassessed concepts show as U.`),
-        summary, h("div", { class: "row" }, layerSel, statusSel, h("div", { style: "flex:1;min-width:180px" }, search)), list));
-    } catch (e) { shell("coverage", "Blueprint coverage", null, errorBox(e)); }
+      const d = await api("/v1/review/drafts");
+      const body = d.items.length ? h("div", { class: "panel tbl-wrap" }, h("table", {},
+        h("thead", {}, h("tr", {}, ["Call", "Agent", "Rev", "Draft state", "Outcome", "Sealed", "Started"].map((x) => h("th", {}, x)))),
+        h("tbody", {}, d.items.map((x) => h("tr", { class: "click", tabindex: "0", onclick: () => { location.hash = `#/review/${x.call_id}`; } },
+          h("td", { class: "mono xs" }, x.call_id), h("td", {}, x.call ? x.call.agent_id : "–"), h("td", { class: "mono" }, x.call ? x.call.revision : "–"),
+          h("td", {}, h("span", { class: "tag plain" }, x.state)), h("td", { class: "xs" }, x.outcome || "–"),
+          h("td", {}, x.sealed ? h("span", { class: "tag ok" }, "sealed") : "no"), h("td", { class: "xs" }, x.call ? fmtTime(x.call.created_at) : "–"))))))
+        : empty("No stored drafts.", "/v1/review/drafts", d.source || "A draft appears here once a call starts filling one.");
+      shell("review", "Reviewer queue", null, h("div", { class: "stack" },
+        h("p", { class: "why" }, "Stored complaint drafts, newest first, with the call and versions that produced them. Personal details are redacted before they leave the API, and every opened draft is audited."), body));
+    } catch (e) { shell("review", "Reviewer queue", null, errorBox(e)); }
+  }
+
+  async function reviewDetail(id) {
+    shell("review", id, null, loading());
+    try {
+      const d = await api(`/v1/review/drafts/${encodeURIComponent(id)}`);
+      const av = d.agent_version || {};
+      const body = h("div", { class: "stack" },
+        h("div", { class: "tiles" }, [["Agent", av.agent_id || "–"], ["Revision", av.revision ?? "–"], ["Release", av.release || "–"], ["Draft state", d.state], ["Outcome", d.outcome || "–"], ["Sealed", d.sealed ? "yes" : "no"]]
+          .map(([k, v]) => h("div", { class: "tile" }, h("div", { class: "k" }, k), h("div", { class: "v" }, v)))),
+        h("section", { class: "panel" }, h("h2", {}, "Draft (redacted)"), h("pre", { class: "mono xs", style: "white-space:pre-wrap;margin:0" }, JSON.stringify(d.payload, null, 2))),
+        h("section", { class: "panel" }, h("h2", {}, "Turns"), d.turns.length ? d.turns.map((t) => h("div", { class: "small", style: "border-top:1px solid var(--line);padding:6px 0" },
+          h("div", { class: "muted xs" }, `#${t.n} · ${t.user_text || ""}`), h("div", {}, t.agent_text || ""))) : h("p", { class: "muted small" }, "No turns recorded.")));
+      shell("review", `Draft · ${id}`, h("a", { class: "btn sm", href: "#/review" }, "Queue"), body);
+    } catch (e) { shell("review", "Draft", null, errorBox(e)); }
+  }
+
+  // Rollback is the only emergency lever (D029) and always says why; the reason goes into the audit log.
+  function rollbackForm(a, rev, box) {
+    const reason = h("input", { type: "text", id: "rb-reason", maxlength: "500", required: true, placeholder: "What went wrong on the live version" });
+    const out = h("div");
+    return h("form", { class: "panel stack", onsubmit: async (ev) => {
+      ev.preventDefault();
+      if (!reason.value.trim()) { out.replaceChildren(h("div", { class: "alert warn" }, "Say why you are rolling back.")); return; }
+      try { await api(`/v1/agents/${a.id}/rollback`, { method: "POST", body: { revision: rev, reason: reason.value.trim() } }); route(); } catch (e) { out.replaceChildren(errorBox(e)); }
+    } },
+      h("h2", {}, `Roll back to rev ${rev}`, h("span", { class: "muted" }, "New calls move to it; live calls keep their pins.")),
+      h("label", { class: "f", for: "rb-reason" }, "Reason", reason),
+      h("div", { class: "row" }, h("button", { class: "btn danger sm", type: "submit" }, "Roll back"),
+        h("button", { class: "btn sm quiet", type: "button", onclick: () => box.replaceChildren() }, "Cancel")), out);
   }
 
   // ---------- router ----------
@@ -826,7 +838,8 @@
     if (parts[0] === "postcall") return postcall();
     if (parts[0] === "cases" && parts[1]) return caseDetail(parts[1]);
     if (parts[0] === "cases") return cases(params);
-    if (parts[0] === "coverage") return coverage(params);
+    if (parts[0] === "review" && parts[1]) return reviewDetail(parts[1]);
+    if (parts[0] === "review") return reviewQueue();
     shell("", "Not found", null, empty("No such screen.", null, `#/${path}`));
   }
   window.addEventListener("hashchange", route);

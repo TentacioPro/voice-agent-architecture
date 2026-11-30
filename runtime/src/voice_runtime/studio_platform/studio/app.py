@@ -1,4 +1,4 @@
-"""Studio API: agents, versions, publish gate, calls, turns, evals, overview, coverage, post-call.
+"""Studio API: agents, versions, publish gate, calls, turns, evals, overview, post-call, reviewer queue.
 
 Run: uvicorn voice_runtime.studio_platform.studio.app:app --host 0.0.0.0 --port 8000
 """
@@ -21,21 +21,36 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from voice_runtime.studio_platform import pins as pinning
+from voice_runtime.studio_platform.evals import suite_format
+from voice_runtime.studio_platform.release import ReleaseRefused, check_releasable, current_release, stage
+from voice_runtime.studio_platform.studio import publishing, review
 from voice_runtime.studio_platform.studio.auth import Principal, require, service
 from voice_runtime.studio_platform.studio.cases import create_sealed_case
+from voice_runtime.studio_platform.studio.clientip import client_key
 from voice_runtime.studio_platform.studio.db import DB, j, now
+from voice_runtime.studio_platform.studio.grants import caller_grants
+from voice_runtime.studio_platform.studio.ratelimit import RateLimiter
+from voice_runtime.studio_platform.studio.retention import load_policy, purge
 from voice_runtime.studio_platform.studio.seed import SEED_AGENTS
 from voice_runtime.workflow.postcall.engine import QA_TAGS, enqueue_completion, retry_dead
 
 ROOT = Path(__file__).resolve().parents[4]  # runtime/
 PACKAGE = Path(__file__).resolve().parents[2]  # src/voice_runtime/
 STUDIO_DIR = ROOT / "studio"
-BLUEPRINT = ROOT / "docs" / "blueprint" / "BLUEPRINT.json"
-COVERAGE = ROOT / "coverage" / "coverage.json"
 ARCHS = {"civic_flow", "rag_llm"}
 
-db = DB()
+# Roles (D029): Creator drafts and tests, Publisher publishes, Reviewer reviews drafts, Operations rolls back.
+CREATOR, PUBLISHER, REVIEWER, OPERATIONS = "creator", "publisher", "reviewer", "operations"
+ANYONE: tuple[str, ...] = ()
+
+db = DB(on_open=lambda d: seed(d))
 app = FastAPI(title="NammaKural Studio API", version="6.0.0", docs_url="/v1/docs", openapi_url="/v1/openapi.json")
+
+public_call_limiter = RateLimiter(int(os.environ.get("PUBLIC_CALLS_PER_10MIN", "5")), 600,
+                                  max_keys=int(os.environ.get("STUDIO_RATE_LIMIT_MAX_KEYS", "10000")))
+public_case_limiter = RateLimiter(int(os.environ.get("PUBLIC_CASE_READS_PER_MIN", "30")), 60,
+                                  max_keys=int(os.environ.get("STUDIO_RATE_LIMIT_MAX_KEYS", "10000")))
 
 
 @app.exception_handler(HTTPException)
@@ -57,18 +72,31 @@ async def _security_headers(request: Request, call_next):
     return resp
 
 
-def seed() -> None:
+def seed(d: DB) -> None:
+    """Revision 1 of each built-in agent, on first open of a database (never at import)."""
     for a in SEED_AGENTS:
-        if db.one("SELECT 1 FROM agents WHERE id=?", (a["id"],)):
+        if d.one("SELECT 1 FROM agents WHERE id=?", (a["id"],)):
             continue
         t = now()
-        db.x("INSERT INTO agents(id, name, description, architecture, created_at) VALUES (?,?,?,?,?)",
-             (a["id"], a["name"], a["description"], a["config"]["architecture"], t))
-        db.x("INSERT INTO agent_versions(agent_id, revision, config, note, created_by, created_at) VALUES (?,?,?,?,?,?)",
-             (a["id"], 1, json.dumps(a["config"], ensure_ascii=False), "seed revision", "seed", t))
+        d.x("INSERT INTO agents(id, name, description, architecture, created_at) VALUES (?,?,?,?,?)",
+            (a["id"], a["name"], a["description"], a["config"]["architecture"], t))
+        pins = pinning.compute_pins(a["id"], 1, a["config"], current_release())
+        d.x("INSERT INTO agent_versions(agent_id, revision, config, note, created_by, created_at, pins) VALUES (?,?,?,?,?,?,?)",
+            (a["id"], 1, json.dumps(a["config"], ensure_ascii=False), "seed revision", "seed", t, json.dumps(pins)))
 
 
-seed()
+def release_ready() -> tuple[bool, str]:
+    try:
+        check_releasable(stage(), current_release())
+    except ReleaseRefused as e:
+        return False, str(e)
+    return True, ""
+
+
+def require_release() -> None:
+    ok, why = release_ready()
+    if not ok:
+        raise err(503, "release_refused", why)
 
 
 # ---------------- health ----------------
@@ -80,20 +108,28 @@ def healthz():
 
 @app.get("/readyz")
 def readyz():
+    from voice_runtime.studio_platform.studio.auth import load_tokens
+
     checks = {
         "db": bool(db.one("SELECT 1 AS ok")),
-        "operator_auth_configured": bool(os.environ.get("STUDIO_OPERATOR_TOKENS")),
+        "operator_auth_configured": bool(load_tokens()),
         "service_token_configured": len(os.environ.get("STUDIO_SERVICE_TOKEN", "")) >= 32,
         "livekit_configured": bool(os.environ.get("LIVEKIT_API_KEY") and os.environ.get("LIVEKIT_API_SECRET")),
-        "sarvam_key_present": bool(os.environ.get("SARVAM_API_KEY")),
+        "release_committed": release_ready()[0],
     }
-    ok = all(v for k, v in checks.items() if k != "sarvam_key_present")
-    return JSONResponse(status_code=200 if ok else 503, content={"ready": ok, "checks": checks})
+    ok = all(checks.values())
+    return JSONResponse(status_code=200 if ok else 503,
+                        content={"ready": ok, "stage": stage(), "release": current_release(), "checks": checks})
 
 
 @app.get("/v1/me")
-def me(p: Principal = Depends(require("viewer"))):
-    return {"role": p.role, "token_id": p.token_id}
+def me(p: Principal = Depends(require())):
+    return {"subject": p.subject, "roles": list(p.roles), "token_id": p.token_id}
+
+
+@app.get("/v1/release")
+def release(p: Principal = Depends(require())):
+    return {"release": current_release(), "stage": stage()}
 
 
 # ---------------- agents & versions ----------------
@@ -114,11 +150,12 @@ def version(agent_id: str, rev: int | None) -> dict[str, Any]:
         raise err(404, "not_found", f"no revision {rev} for {agent_id}")
     v["config"] = j(v["config"], {})
     v["gate"] = j(v["gate"], None)
+    v["pins"] = j(v["pins"], None)
     return v
 
 
 @app.get("/v1/agents")
-def list_agents(p: Principal = Depends(require("viewer"))):
+def list_agents(p: Principal = Depends(require())):
     items = []
     for a in db.q("SELECT * FROM agents ORDER BY created_at"):
         latest = db.one("SELECT MAX(revision) r FROM agent_versions WHERE agent_id=?", (a["id"],))["r"]
@@ -129,16 +166,17 @@ def list_agents(p: Principal = Depends(require("viewer"))):
 
 
 @app.get("/v1/agents/{agent_id}")
-def get_agent(agent_id: str, p: Principal = Depends(require("viewer"))):
+def get_agent(agent_id: str, p: Principal = Depends(require())):
     a = agent_row(agent_id)
     versions = db.q("SELECT revision, note, created_by, created_at, published_at, gate FROM agent_versions WHERE agent_id=? ORDER BY revision DESC", (agent_id,))
     for v in versions:
         v["gate"] = j(v["gate"], None)
-    return {**a, "versions": versions, "draft": version(agent_id, None)}
+    return {**a, "versions": versions, "draft": version(agent_id, None),
+            "editors": sorted(publishing.editors(db, agent_id, versions[0]["revision"])) if versions else []}
 
 
 @app.get("/v1/agents/{agent_id}/versions/{rev}")
-def get_version(agent_id: str, rev: int, p: Principal = Depends(require("viewer"))):
+def get_version(agent_id: str, rev: int, p: Principal = Depends(require())):
     return version(agent_id, rev)
 
 
@@ -164,28 +202,28 @@ def validate_config(cfg: dict[str, Any]) -> list[str]:
     it = t.get("interruption", {})
     if it and not (0 <= float(it.get("min_duration", 0.5)) <= 3):
         problems.append("turn.interruption.min_duration must be within 0..3 s")
-    if not cfg.get("eval_suites"):
-        problems.append("eval_suites must list at least one suite (the publish gate needs it)")
-    for s in cfg.get("eval_suites", []):
-        if not (PACKAGE / "studio_platform" / "evals" / "suites" / f"{s}.jsonl").exists():
-            problems.append(f"eval suite {s} does not exist")
+    problems += publishing.suite_problems(cfg.get("eval_suites") or [])
     if cfg.get("architecture") == "civic_flow" and cfg.get("turn", {}).get("preemptive_generation"):
         problems.append("civic_flow mutates case state per turn; preemptive generation would apply a turn twice")
+    problems += pinning.pack_problems(cfg.get("packs") or {}, stage())
     return problems
 
 
 @app.post("/v1/agents/{agent_id}/versions")
-def new_version(agent_id: str, body: NewVersion, p: Principal = Depends(require("operator"))):
+def new_version(agent_id: str, body: NewVersion, p: Principal = Depends(require(CREATOR))):
     a = agent_row(agent_id)
     if body.config.get("architecture") != a["architecture"]:
         raise err(422, "invalid_config", "architecture cannot change between revisions; create a new agent")
     problems = validate_config(body.config)
     if problems:
         raise err(422, "invalid_config", "; ".join(problems))
-    rev = db.one("SELECT MAX(revision) r FROM agent_versions WHERE agent_id=?", (agent_id,))["r"] + 1
-    db.x("INSERT INTO agent_versions(agent_id, revision, config, note, created_by, created_at) VALUES (?,?,?,?,?,?)",
-         (agent_id, rev, json.dumps(body.config, ensure_ascii=False), body.note, p.token_id, now()))
-    db.audit(p.token_id, p.role, "version.create", f"{agent_id}@{rev}", {"note": body.note})
+    with db.tx() as c:
+        rev = c.execute("SELECT MAX(revision) r FROM agent_versions WHERE agent_id=?", (agent_id,)).fetchone()["r"] + 1
+        pins = pinning.compute_pins(agent_id, rev, body.config, current_release())
+        c.execute("INSERT INTO agent_versions(agent_id, revision, config, note, created_by, created_at, pins) VALUES (?,?,?,?,?,?,?)",
+                  (agent_id, rev, json.dumps(body.config, ensure_ascii=False), body.note, p.subject, now(), json.dumps(pins)))
+    db.audit(p.subject, p.role, "version.create", f"{agent_id}@{rev}",
+             {"note": body.note, "definition_sha256": pins["definition"]["sha256"]})
     return version(agent_id, rev)
 
 
@@ -200,7 +238,7 @@ def _flatten(d: Any, prefix: str = "") -> dict[str, Any]:
 
 
 @app.get("/v1/agents/{agent_id}/diff")
-def diff(agent_id: str, a: int, b: int, p: Principal = Depends(require("viewer"))):
+def diff(agent_id: str, a: int, b: int, p: Principal = Depends(require())):
     fa, fb = _flatten(version(agent_id, a)["config"]), _flatten(version(agent_id, b)["config"])
     keys = sorted(set(fa) | set(fb))
     return {"a": a, "b": b, "changes": [{"key": k, "a": fa.get(k), "b": fb.get(k)} for k in keys if fa.get(k) != fb.get(k)]}
@@ -209,27 +247,23 @@ def diff(agent_id: str, a: int, b: int, p: Principal = Depends(require("viewer")
 def gate_for(agent_id: str, rev: int) -> dict[str, Any]:
     v = version(agent_id, rev)
     cfg = v["config"]
-    need = float(cfg.get("publish_gate", {}).get("min_pass_rate", 1.0))
     checks = []
     for suite in cfg.get("eval_suites", []):
-        run = db.one("SELECT id, pass_rate, report FROM eval_runs WHERE agent_id=? AND revision=? AND suite=? AND status='done'"
+        run = db.one("SELECT id, report, pins FROM eval_runs WHERE agent_id=? AND revision=? AND suite=? AND status='done'"
                      " ORDER BY finished_at DESC LIMIT 1", (agent_id, rev, suite))
         if not run:
             checks.append({"suite": suite, "ok": False, "reason": "no finished eval run for this revision"})
-            continue
-        rep = j(run["report"], {})
-        if not rep.get("scored"):
-            checks.append({"suite": suite, "ok": False, "run_id": run["id"], "reason": "every case skipped (missing key?)"})
-            continue
-        ok = (run["pass_rate"] or 0) >= need
-        checks.append({"suite": suite, "ok": ok, "run_id": run["id"], "pass_rate": run["pass_rate"], "need": need,
-                       "skipped": rep.get("skipped", 0)})
-    problems = validate_config(cfg)
-    return {"ok": all(c["ok"] for c in checks) and not problems and bool(checks), "checks": checks, "config_problems": problems}
+        elif j(run["pins"], None) != v["pins"]:
+            checks.append({"suite": suite, "ok": False, "run_id": run["id"], "reason": "the run was not made against this version's pins"})
+        else:
+            checks.append({"run_id": run["id"], **publishing.judge_suite(suite, j(run["report"], {}))})
+    problems = validate_config(cfg) + publishing.stage_pin_problems(v["pins"], stage())
+    return {"ok": bool(checks) and all(c["ok"] for c in checks) and not problems, "checks": checks,
+            "config_problems": problems, "pins": v["pins"]}
 
 
 @app.get("/v1/agents/{agent_id}/gate/{rev}")
-def get_gate(agent_id: str, rev: int, p: Principal = Depends(require("viewer"))):
+def get_gate(agent_id: str, rev: int, p: Principal = Depends(require())):
     return gate_for(agent_id, rev)
 
 
@@ -238,30 +272,64 @@ class Publish(BaseModel):
 
 
 @app.post("/v1/agents/{agent_id}/publish")
-def publish(agent_id: str, body: Publish, p: Principal = Depends(require("admin"))):
+def publish(agent_id: str, body: Publish, p: Principal = Depends(require(PUBLISHER))):
     agent_row(agent_id)
+    version(agent_id, body.revision)
+    editors = publishing.editors(db, agent_id, body.revision)
+    if p.subject in editors:
+        db.audit(p.subject, p.role, "publish.refused", f"{agent_id}@{body.revision}", {"reason": "publisher_edited"})
+        raise err(403, "publisher_edited",
+                  f"{p.subject} authored a revision since the last published version; another Publisher must publish it")
+    require_release()
     g = gate_for(agent_id, body.revision)
     if not g["ok"]:
-        db.audit(p.token_id, p.role, "publish.blocked", f"{agent_id}@{body.revision}", g)
+        db.audit(p.subject, p.role, "publish.blocked", f"{agent_id}@{body.revision}", g)
         raise err(409, "gate_failed", json.dumps(g, ensure_ascii=False))
-    db.x("UPDATE agent_versions SET published_at=?, gate=? WHERE agent_id=? AND revision=?",
-         (now(), json.dumps(g), agent_id, body.revision))
-    db.x("UPDATE agents SET published_revision=? WHERE id=?", (body.revision, agent_id))
-    db.audit(p.token_id, p.role, "publish", f"{agent_id}@{body.revision}", g)
+    with db.tx() as c:
+        c.execute("UPDATE agent_versions SET published_at=?, gate=? WHERE agent_id=? AND revision=?",
+                  (now(), json.dumps(g), agent_id, body.revision))
+        c.execute("UPDATE agents SET published_revision=? WHERE id=?", (body.revision, agent_id))
+    db.audit(p.subject, p.role, "publish", f"{agent_id}@{body.revision}", {"gate": g, "editors": sorted(editors)})
     return {"agent_id": agent_id, "published_revision": body.revision, "gate": g}
 
 
+class Rollback(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+    revision: int | None = None  # None: the last known-good approved version before the current one
+
+
 @app.post("/v1/agents/{agent_id}/rollback")
-def rollback(agent_id: str, body: Publish, p: Principal = Depends(require("admin"))):
-    v = version(agent_id, body.revision)
-    if not v["published_at"]:
+def rollback(agent_id: str, body: Rollback, p: Principal = Depends(require(OPERATIONS))):
+    """The only emergency lever (D029): new calls go back to an approved version; live calls keep their pins."""
+    if not body.reason.strip():
+        raise err(422, "reason_required", "say why you are rolling back")
+    current = agent_row(agent_id)["published_revision"]
+    target = body.revision if body.revision is not None else publishing.last_known_good(db, agent_id, current)
+    if target is None:
+        raise err(409, "no_known_good", "no earlier approved version to roll back to")
+    to = version(agent_id, target)
+    if not to["published_at"]:
         raise err(409, "never_published", "only a revision that once passed the gate can be rolled back to")
-    db.x("UPDATE agents SET published_revision=? WHERE id=?", (body.revision, agent_id))
-    db.audit(p.token_id, p.role, "rollback", f"{agent_id}@{body.revision}")
-    return {"agent_id": agent_id, "published_revision": body.revision}
+    frm = version(agent_id, current) if current else None
+    db.x("UPDATE agents SET published_revision=? WHERE id=?", (target, agent_id))
+    db.audit(p.subject, p.role, "rollback", f"{agent_id}@{target}",
+             {"reason": body.reason.strip(), "from_revision": current, "to_revision": target,
+              "from_pins": frm["pins"] if frm else None, "to_pins": to["pins"]})
+    return {"agent_id": agent_id, "published_revision": target, "from_revision": current}
 
 
 # ---------------- calls (session tokens are minted here, never by the client) ----------------
+
+_DIGIT_RUN = re.compile(r"\d{12}")
+
+
+def new_id(prefix: str) -> str:
+    """A random ID with no 12-digit run, so the reviewer redaction never mistakes it for an Aadhaar number."""
+    while True:
+        h = uuid.uuid4().hex[:16]
+        if not _DIGIT_RUN.search(h):
+            return f"{prefix}_{h}"
+
 
 class NewCall(BaseModel):
     agent_id: str
@@ -270,13 +338,14 @@ class NewCall(BaseModel):
 
 
 def _mint(call_id: str, room: str, identity: str) -> dict[str, Any]:
+    """A caller token on the configured LiveKit server: microphone audio plus data, nothing else."""
     from livekit import api as lk
 
     key, secret = os.environ.get("LIVEKIT_API_KEY", ""), os.environ.get("LIVEKIT_API_SECRET", "")
     if not key or len(secret) < 32:
         raise err(503, "livekit_not_configured", "LIVEKIT_API_KEY / LIVEKIT_API_SECRET (32+ chars) not set")
     tok = (lk.AccessToken(key, secret).with_identity(identity).with_name("caller")
-           .with_grants(lk.VideoGrants(room_join=True, room=room, can_publish=True, can_subscribe=True, can_publish_data=True))
+           .with_grants(caller_grants(room))
            .with_room_config(lk.RoomConfiguration(agents=[lk.RoomAgentDispatch(
                agent_name=os.environ.get("STUDIO_AGENT_NAME", "studio-runtime"), metadata=json.dumps({"call_id": call_id}))]))
            .with_ttl(timedelta(minutes=int(os.environ.get("CALL_TOKEN_TTL_MIN", "10")))))
@@ -284,28 +353,28 @@ def _mint(call_id: str, room: str, identity: str) -> dict[str, Any]:
 
 
 def _create_call(agent_id: str, rev: int | None, test: bool, actor: str, channel: str) -> dict[str, Any]:
+    """Freeze the version's config and pins on the call row: nothing published later reaches this call."""
+    require_release()
     a = agent_row(agent_id)
     if rev is None:
         rev = a["published_revision"] if not test else None
         if rev is None and not test:
             raise err(409, "not_published", "agent has no published revision")
     v = version(agent_id, rev)
-    call_id = f"call_{uuid.uuid4().hex[:16]}"
-    room = f"room_{uuid.uuid4().hex[:16]}"
-    db.x("INSERT INTO calls(id, agent_id, revision, snapshot, room, is_test, channel, status, created_at, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
-         (call_id, agent_id, v["revision"], json.dumps(v["config"], ensure_ascii=False), room, 1 if test else 0, channel, "created", now(), actor))
+    call_id, room = new_id("call"), new_id("room")
+    db.x("INSERT INTO calls(id, agent_id, revision, snapshot, room, is_test, channel, status, created_at, created_by, pins)"
+         " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+         (call_id, agent_id, v["revision"], json.dumps(v["config"], ensure_ascii=False), room, 1 if test else 0, channel,
+          "created", now(), actor, json.dumps(v["pins"])))
     creds = _mint(call_id, room, f"caller_{uuid.uuid4().hex[:8]}")
     return {"call_id": call_id, "room": room, "revision": v["revision"], **creds}
 
 
 @app.post("/v1/calls")
-def new_call(body: NewCall, p: Principal = Depends(require("operator"))):
-    out = _create_call(body.agent_id, body.revision, body.test, p.token_id, "studio_web")
-    db.audit(p.token_id, p.role, "call.create", out["call_id"], {"agent": body.agent_id, "revision": out["revision"]})
+def new_call(body: NewCall, p: Principal = Depends(require(CREATOR))):
+    out = _create_call(body.agent_id, body.revision, body.test, p.subject, "studio_web")
+    db.audit(p.subject, p.role, "call.create", out["call_id"], {"agent": body.agent_id, "revision": out["revision"]})
     return out
-
-
-_public_hits: dict[str, list[float]] = {}
 
 
 @app.post("/v1/public/calls")
@@ -313,11 +382,8 @@ def public_call(body: NewCall, request: Request):
     allowed = {x.strip() for x in os.environ.get("STUDIO_PUBLIC_AGENTS", "").split(",") if x.strip()}
     if body.agent_id not in allowed:
         raise err(404, "not_found", "no public agent with that id")
-    ip = request.client.host if request.client else "?"
-    hits = [t for t in _public_hits.get(ip, []) if t > time.time() - 600]
-    if len(hits) >= int(os.environ.get("PUBLIC_CALLS_PER_10MIN", "5")):
+    if not public_call_limiter.hit(client_key(request)):
         raise err(429, "rate_limited", "too many calls from this address; try again in a few minutes")
-    _public_hits[ip] = hits + [time.time()]
     return _create_call(body.agent_id, None, False, "public", "public_web")
 
 
@@ -336,11 +402,12 @@ def _call_out(c: dict[str, Any]) -> dict[str, Any]:
         "latency_p50_ms": round(statistics.median(e2e) * 1000) if e2e else None,
         "flags": j(qa["auto_tags"], []) if qa else [],
         "qa_sampled": bool(qa["sampled"]) if qa else None,
+        "release": (j(c["pins"], {}) or {}).get("release"),
     }
 
 
 @app.get("/v1/calls")
-def list_calls(status: str = "all", agent: str | None = None, limit: int = 50, p: Principal = Depends(require("viewer"))):
+def list_calls(status: str = "all", agent: str | None = None, limit: int = 50, p: Principal = Depends(require())):
     sql, args = "SELECT * FROM calls WHERE 1=1", []
     if status == "live":
         sql += " AND status='live'"
@@ -360,7 +427,7 @@ def call_row(call_id: str) -> dict[str, Any]:
 
 
 @app.get("/v1/calls/{call_id}")
-def get_call(call_id: str, p: Principal = Depends(require("viewer"))):
+def get_call(call_id: str, p: Principal = Depends(require())):
     c = call_row(call_id)
     return {**_call_out(c), "snapshot": j(c["snapshot"], {}), "providers": j(c["providers"], None),
             "cases": db.q("SELECT id, status, channel_id, sandbox, office_reference FROM cases WHERE call_id=?", (call_id,)),
@@ -371,7 +438,7 @@ def get_call(call_id: str, p: Principal = Depends(require("viewer"))):
 
 
 @app.get("/v1/calls/{call_id}/turns")
-def get_turns(call_id: str, p: Principal = Depends(require("viewer"))):
+def get_turns(call_id: str, p: Principal = Depends(require())):
     call_row(call_id)
     rows = db.q("SELECT * FROM turns WHERE call_id=? ORDER BY n", (call_id,))
     for r in rows:
@@ -382,7 +449,7 @@ def get_turns(call_id: str, p: Principal = Depends(require("viewer"))):
 
 
 @app.get("/v1/calls/{call_id}/events")
-def get_events(call_id: str, p: Principal = Depends(require("operator"))):
+def get_events(call_id: str, p: Principal = Depends(require())):
     call_row(call_id)
     return {"items": [{**e, "data": j(e["data"], {})} for e in db.q("SELECT * FROM call_events WHERE call_id=? ORDER BY seq", (call_id,))]}
 
@@ -393,9 +460,9 @@ class Flag(BaseModel):
 
 
 @app.post("/v1/calls/{call_id}/flag")
-def flag(call_id: str, body: Flag, p: Principal = Depends(require("operator"))):
+def flag(call_id: str, body: Flag, p: Principal = Depends(require(REVIEWER))):
     call_row(call_id)
-    db.x("INSERT INTO flags(call_id, turn, note, actor, at) VALUES (?,?,?,?,?)", (call_id, body.turn, body.note, p.token_id, now()))
+    db.x("INSERT INTO flags(call_id, turn, note, actor, at) VALUES (?,?,?,?,?)", (call_id, body.turn, body.note, p.subject, now()))
     return {"ok": True}
 
 
@@ -405,19 +472,19 @@ class QA(BaseModel):
 
 
 @app.get("/v1/qa/tags")
-def qa_tag_list(p: Principal = Depends(require("viewer"))):
+def qa_tag_list(p: Principal = Depends(require())):
     return {"tags": QA_TAGS}
 
 
 @app.post("/v1/calls/{call_id}/qa")
-def qa(call_id: str, body: QA, p: Principal = Depends(require("operator"))):
+def qa(call_id: str, body: QA, p: Principal = Depends(require(REVIEWER))):
     call_row(call_id)
     bad = [t for t in body.tags if t not in QA_TAGS]
     if bad:
         raise err(422, "bad_tags", f"unknown tags {bad}; allowed {QA_TAGS}")
     db.x("INSERT INTO qa_reviews(call_id, sampled, auto_tags, at) VALUES (?,0,'[]',?) ON CONFLICT(call_id) DO NOTHING", (call_id, now()))
     db.x("UPDATE qa_reviews SET human_tags=?, note=?, reviewer=?, at=? WHERE call_id=?",
-         (json.dumps(body.tags), body.note, p.token_id, now(), call_id))
+         (json.dumps(body.tags), body.note, p.subject, now(), call_id))
     return {"ok": True}
 
 
@@ -462,7 +529,7 @@ class TextTurn(BaseModel):
 
 
 @app.post("/v1/agents/{agent_id}/test-text")
-async def test_text(agent_id: str, body: TextTurn, p: Principal = Depends(require("operator"))):
+async def test_text(agent_id: str, body: TextTurn, p: Principal = Depends(require(CREATOR))):
     v = version(agent_id, body.revision)
     if not body.action and not body.text.strip():
         raise err(422, "empty", "text or action required")
@@ -476,7 +543,7 @@ class Replay(BaseModel):
 
 
 @app.post("/v1/calls/{call_id}/replay")
-async def replay(call_id: str, body: Replay, p: Principal = Depends(require("operator"))):
+async def replay(call_id: str, body: Replay, p: Principal = Depends(require(CREATOR))):
     """Prompt replay (Dograh pattern): feed a past call's caller turns to another revision, compare replies."""
     c = call_row(call_id)
     v = version(c["agent_id"], body.revision)
@@ -490,7 +557,7 @@ async def replay(call_id: str, body: Replay, p: Principal = Depends(require("ope
     rep = {"call_id": call_id, "from_revision": c["revision"], "to_revision": body.revision, "turns": rows,
            "changed": sum(1 for r in rows if not r["same"])}
     db.x("INSERT INTO replays(id, call_id, agent_id, revision, report, created_by, at) VALUES (?,?,?,?,?,?,?)",
-         (rid, call_id, c["agent_id"], body.revision, json.dumps(rep, ensure_ascii=False), p.token_id, now()))
+         (rid, call_id, c["agent_id"], body.revision, json.dumps(rep, ensure_ascii=False), p.subject, now()))
     return {"id": rid, **rep}
 
 
@@ -516,19 +583,19 @@ async def _run_eval(run_id: str, cfg: dict[str, Any], suite: str, repeat: int) -
 
 
 @app.post("/v1/evals/run")
-async def eval_run(body: EvalRun, p: Principal = Depends(require("operator"))):
+async def eval_run(body: EvalRun, p: Principal = Depends(require(CREATOR))):
     v = version(body.agent_id, body.revision)
     if body.suite not in v["config"].get("eval_suites", []):
         raise err(422, "unknown_suite", f"{body.suite} is not one of this agent's suites {v['config'].get('eval_suites')}")
     rid = f"evr_{uuid.uuid4().hex[:10]}"
-    db.x("INSERT INTO eval_runs(id, agent_id, revision, suite, repeat, status, created_by, created_at) VALUES (?,?,?,?,?,?,?,?)",
-         (rid, body.agent_id, v["revision"], body.suite, body.repeat, "running", p.token_id, now()))
+    db.x("INSERT INTO eval_runs(id, agent_id, revision, suite, repeat, status, created_by, created_at, pins) VALUES (?,?,?,?,?,?,?,?,?)",
+         (rid, body.agent_id, v["revision"], body.suite, body.repeat, "running", p.subject, now(), json.dumps(v["pins"])))
     asyncio.get_running_loop().create_task(_run_eval(rid, v["config"], body.suite, body.repeat))
     return {"run_id": rid, "status": "running", "revision": v["revision"]}
 
 
 @app.get("/v1/evals")
-def list_evals(agent: str | None = None, p: Principal = Depends(require("viewer"))):
+def list_evals(agent: str | None = None, p: Principal = Depends(require())):
     sql, args = "SELECT id, agent_id, revision, suite, repeat, status, pass_rate, created_at, finished_at FROM eval_runs", ()
     if agent:
         sql, args = sql + " WHERE agent_id=?", (agent,)
@@ -536,7 +603,7 @@ def list_evals(agent: str | None = None, p: Principal = Depends(require("viewer"
 
 
 @app.get("/v1/evals/{run_id}")
-def get_eval(run_id: str, p: Principal = Depends(require("viewer"))):
+def get_eval(run_id: str, p: Principal = Depends(require())):
     r = db.one("SELECT * FROM eval_runs WHERE id=?", (run_id,))
     if not r:
         raise err(404, "not_found", run_id)
@@ -545,12 +612,13 @@ def get_eval(run_id: str, p: Principal = Depends(require("viewer"))):
 
 
 @app.get("/v1/evals/suites/{agent_id}")
-def suites(agent_id: str, p: Principal = Depends(require("viewer"))):
+def suites(agent_id: str, p: Principal = Depends(require())):
     v = version(agent_id, None)
     out = []
     for s in v["config"].get("eval_suites", []):
-        path = PACKAGE / "studio_platform" / "evals" / "suites" / f"{s}.jsonl"
-        out.append({"suite": s, "cases": sum(1 for l in path.read_text(encoding="utf-8").splitlines() if l.strip())})
+        path = suite_format.suite_path(s)
+        cases = sum(1 for line in path.read_text(encoding="utf-8").splitlines()[1:] if line.strip()) if path.is_file() else 0
+        out.append({"suite": s, "cases": cases})
     return {"items": out}
 
 
@@ -569,7 +637,7 @@ STAGES = [("transcription_delay", "Speech-to-text final"), ("end_of_turn_delay",
 
 
 @app.get("/v1/overview")
-def overview(range: str = "7d", agent: str | None = None, include_tests: bool = True, p: Principal = Depends(require("viewer"))):
+def overview(range: str = "7d", agent: str | None = None, include_tests: bool = True, p: Principal = Depends(require())):
     since = time.time() - {"today": 86400, "7d": 7 * 86400, "30d": 30 * 86400}.get(range, 7 * 86400)
     sql, args = "SELECT * FROM calls WHERE created_at >= ?", [since]
     if agent:
@@ -702,11 +770,8 @@ def public_case(case_id: str, request: Request):
     The sandbox flag is always returned so the page can say plainly that nothing reached an office."""
     if not _CASE_ID.match(case_id or ""):
         raise err(404, "not_found", "no such case")
-    ip = request.client.host if request.client else "?"
-    hits = [t for t in _public_hits.get("case:" + ip, []) if t > time.time() - 60]
-    if len(hits) >= int(os.environ.get("PUBLIC_CASE_READS_PER_MIN", "30")):
+    if not public_case_limiter.hit(client_key(request)):
         raise err(429, "rate_limited", "too many status checks; try again in a minute")
-    _public_hits["case:" + ip] = hits + [time.time()]
     c = db.one("SELECT id, status, sandbox, office_reference, created_at, updated_at FROM cases WHERE id=?", (case_id,))
     if not c:
         raise err(404, "not_found", "no such case")
@@ -719,7 +784,7 @@ def public_case(case_id: str, request: Request):
 # ---------------- agent runtime facts (config panels) ----------------
 
 @app.get("/v1/agents/{agent_id}/runtime")
-def agent_runtime(agent_id: str, p: Principal = Depends(require("viewer"))):
+def agent_runtime(agent_id: str, p: Principal = Depends(require())):
     """What the agent's code enforces, read from the files it runs: hazard rules, tools, slots, redaction kinds.
     Not editable here: these ship with the image (versioning them per revision is open work)."""
     a = db.one("SELECT id FROM agents WHERE id=?", (agent_id,))
@@ -749,7 +814,7 @@ def agent_runtime(agent_id: str, p: Principal = Depends(require("viewer"))):
     else:
         from voice_runtime.voice.agents.helpline import HelplineKB
         kb = HelplineKB()
-        out["tools"] = [{"name": "retrieval", "detail": f"top {cfg.get('top_k', 2)} entries from runtime/knowledge/helplines.json ({len(kb.entries)} entries)"}]
+        out["tools"] = [{"name": "retrieval", "detail": f"top {cfg.get('top_k', 2)} entries from the helpline knowledge file ({len(kb.entries)} entries)"}]
         out["checks_before_speech"] = [{"name": "Number check", "detail": "every sentence is dropped unless each number in it appears in the retrieved entries"}]
         out["hazard_rules"] = []
     out["redaction_kinds"] = [{"kind": "phone", "example": "10-digit or 5+5 numbers"}, {"kind": "email", "example": "name@domain"},
@@ -763,7 +828,7 @@ class HazardTest(BaseModel):
 
 
 @app.post("/v1/agents/{agent_id}/hazard-test")
-def hazard_test(agent_id: str, body: HazardTest, p: Principal = Depends(require("operator"))):
+def hazard_test(agent_id: str, body: HazardTest, p: Principal = Depends(require(CREATOR))):
     """Run one sentence through the same deterministic hazard table the civic flow uses (no call, nothing stored)."""
     import yaml as _yaml
 
@@ -779,7 +844,7 @@ def hazard_test(agent_id: str, body: HazardTest, p: Principal = Depends(require(
 # ---------------- cases & outbox ----------------
 
 @app.get("/v1/cases")
-def list_cases(status: str | None = None, p: Principal = Depends(require("viewer"))):
+def list_cases(status: str | None = None, p: Principal = Depends(require())):
     sql, args = "SELECT id, call_id, agent_id, status, channel_id, sandbox, office_reference, created_at, updated_at FROM cases", ()
     if status:
         sql, args = sql + " WHERE status=?", (status,)
@@ -787,32 +852,35 @@ def list_cases(status: str | None = None, p: Principal = Depends(require("viewer
 
 
 @app.get("/v1/cases/{case_id}")
-def get_case(case_id: str, p: Principal = Depends(require("viewer"))):
+def get_case(case_id: str, p: Principal = Depends(require())):
     c = db.one("SELECT * FROM cases WHERE id=?", (case_id,))
     if not c:
         raise err(404, "not_found", case_id)
     from voice_runtime.workflow.postcall.engine import redact
 
-    c["slots"] = redact(j(c["slots"], {})) if p.role != "admin" else j(c["slots"], {})
+    personal = REVIEWER in p.roles
+    if personal:
+        db.audit(p.subject, p.role, "case.read", case_id)
+    c["slots"] = j(c["slots"], {}) if personal else redact(j(c["slots"], {}))
     c["transitions"] = db.q("SELECT from_status, to_status, actor, reason, at FROM case_transitions WHERE case_id=? ORDER BY id", (case_id,))
     c["outbox"] = db.q("SELECT id, kind, status, attempts, last_error, updated_at FROM outbox WHERE case_id=?", (case_id,))
     ob = [o["id"] for o in c["outbox"]]
     c["receipts"] = db.q(f"SELECT action, outcome, sandbox, external_reference, at FROM receipts WHERE outbox_id IN ({','.join('?' * len(ob))}) ORDER BY id", tuple(ob)) if ob else []
     raw = j(db.one("SELECT slots FROM cases WHERE id=?", (case_id,))["slots"], {})
     # routing evidence: which slots decided the office, with what the resolver derived (no personal fields)
-    c["routing"] = {k: raw.get(k) for k in ("category", "location_address", "ward", "zone", "jurisdiction", "target_agency", "duration") if raw.get(k)}         if p.role == "admin" else {k: raw.get(k) for k in ("category", "ward", "zone", "jurisdiction", "target_agency") if raw.get(k)}
-    if not c.get("petition") and p.role == "admin":
+    c["routing"] = {k: raw.get(k) for k in ("category", "location_address", "ward", "zone", "jurisdiction", "target_agency", "duration") if raw.get(k)} if personal else {k: raw.get(k) for k in ("category", "ward", "zone", "jurisdiction", "target_agency") if raw.get(k)}
+    if not c.get("petition") and personal:
         from voice_runtime.workflow.civic.draft import build_draft
         c["petition"] = build_draft(raw, case_id, 1, sealed=True)["text"]
-    elif p.role != "admin":
+    elif not personal:
         c["petition"] = None
-        c["petition_hidden"] = "the petition holds the caller's words; only the admin role can read it"
+        c["petition_hidden"] = "the petition holds the caller's words; only a Reviewer can read it"
     return c
 
 
 
 @app.get("/v1/outbox")
-def list_outbox(status: str | None = None, p: Principal = Depends(require("viewer"))):
+def list_outbox(status: str | None = None, p: Principal = Depends(require())):
     sql, args = "SELECT id, kind, call_id, case_id, status, attempts, max_attempts, last_error, next_attempt_at, updated_at FROM outbox", ()
     if status:
         sql, args = sql + " WHERE status=?", (status,)
@@ -821,39 +889,58 @@ def list_outbox(status: str | None = None, p: Principal = Depends(require("viewe
 
 
 @app.post("/v1/outbox/{outbox_id}/retry")
-def outbox_retry(outbox_id: str, p: Principal = Depends(require("admin"))):
+def outbox_retry(outbox_id: str, p: Principal = Depends(require(OPERATIONS))):
     if not retry_dead(db, outbox_id):
         raise err(409, "not_dead", "only dead-letter items can be retried")
-    db.audit(p.token_id, p.role, "outbox.retry", outbox_id)
+    db.audit(p.subject, p.role, "outbox.retry", outbox_id)
     return {"ok": True}
 
 
+@app.get("/v1/review/drafts")
+def review_queue(p: Principal = Depends(require(REVIEWER))):
+    """Stored drafts, newest first, with their call and versions; redacted before they leave the API."""
+    store = review.draft_store()
+    if store is None:
+        return {"items": [], "source": "no draft store configured (STUDIO_DRAFT_DB_PATH)"}
+    items = [d | {"call": db.one("SELECT agent_id, revision, created_at, status FROM calls WHERE id=?", (d["call_id"],))}
+             for d in review.list_drafts(store)]
+    return {"items": review.redact(items)}
+
+
+@app.get("/v1/review/drafts/{call_id}")
+def review_draft(call_id: str, p: Principal = Depends(require(REVIEWER))):
+    store = review.draft_store()
+    d = review.draft_summary(store, call_id) if store else None
+    if d is None:
+        raise err(404, "not_found", f"no stored draft for {call_id}")
+    db.audit(p.subject, p.role, "review.read", call_id)
+    c = db.one("SELECT * FROM calls WHERE id=?", (call_id,))
+    turns = db.q("SELECT n, user_text, agent_text, interrupted, decision, at FROM turns WHERE call_id=? ORDER BY n", (call_id,))
+    for t in turns:
+        t["decision"] = j(t["decision"], None)
+    pins = j(c["pins"], {}) if c else {}
+    agent_version = ({"agent_id": c["agent_id"], "revision": c["revision"], "release": (pins or {}).get("release")}
+                     if c else None)
+    return review.redact({**d, "turns": turns, "agent_version": agent_version})
+
+
+class Purge(BaseModel):
+    dry_run: bool = False
+
+
+@app.post("/v1/ops/retention/purge")
+def retention_purge(body: Purge, p: Principal = Depends(require(OPERATIONS))):
+    policy = load_policy()
+    if not policy:
+        raise err(503, "no_retention_policy", "retention.yaml is missing")
+    deleted = purge(db, now(), policy, dry_run=body.dry_run)
+    db.audit(p.subject, p.role, "retention.purge", "", {"deleted": deleted, "dry_run": body.dry_run})
+    return {"deleted": deleted, "dry_run": body.dry_run}
+
+
 @app.get("/v1/audit")
-def audit(p: Principal = Depends(require("admin"))):
-    return {"items": db.q("SELECT * FROM audit ORDER BY id DESC LIMIT 200")}
-
-
-# ---------------- blueprint coverage ----------------
-
-@app.get("/v1/coverage")
-def coverage(p: Principal = Depends(require("viewer"))):
-    if not BLUEPRINT.exists():
-        raise err(404, "no_blueprint", "docs/blueprint/BLUEPRINT.json missing")
-    bp = json.loads(BLUEPRINT.read_text(encoding="utf-8"))
-    cov = json.loads(COVERAGE.read_text(encoding="utf-8")) if COVERAGE.exists() else {"agents": {}, "shared": {}}
-    agents = [a["id"] for a in db.q("SELECT id FROM agents ORDER BY created_at")]
-    concepts = []
-    for c in bp["concepts"]:
-        row = {"id": c["id"], "layer": c["layer"], "layer_name": c["layer_name"], "title": c["title"], "criteria": c["criteria"],
-               "build5": c.get("build5_status"), "references": c.get("references", []), "per_agent": {}}
-        shared = cov.get("shared", {}).get(c["id"])
-        for a in agents:
-            entry = cov.get("agents", {}).get(a, {}).get(c["id"]) or shared
-            row["per_agent"][a] = entry or {"status": "U", "evidence": [], "note": "not assessed for v6"}
-        concepts.append(row)
-    return {"status_codes": {"M": "missing", "S": "stub or fake", "P": "partial", "B": "built, unverified", "V": "verified with evidence",
-                             "N": "not needed yet", "U": "not assessed"},
-            "layers": bp["layers"], "agents": agents, "concepts": concepts, "coverage_generated": cov.get("generated")}
+def audit(p: Principal = Depends(require(OPERATIONS))):
+    return {"items": [{**a, "detail": j(a["detail"], {})} for a in db.q("SELECT * FROM audit ORDER BY id DESC LIMIT 200")]}
 
 
 # ---------------- internal (worker -> API) ----------------
@@ -861,7 +948,8 @@ def coverage(p: Principal = Depends(require("viewer"))):
 @app.get("/internal/calls/{call_id}/snapshot", dependencies=[Depends(service)])
 def snapshot(call_id: str):
     c = call_row(call_id)
-    return {"call_id": call_id, "agent_id": c["agent_id"], "revision": c["revision"], "config": j(c["snapshot"], {})}
+    return {"call_id": call_id, "agent_id": c["agent_id"], "revision": c["revision"], "config": j(c["snapshot"], {}),
+            "pins": j(c["pins"], None)}
 
 
 class Events(BaseModel):

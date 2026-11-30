@@ -1,0 +1,24 @@
+# Retention per data class (D030). `days` is how long a row is kept after it was written.
+# status: decided = a recorded user direction; proposed = awaiting the privacy review before launch.
+version: 1.0.0
+classes:
+  replay:        # redacted call events, turn transcripts, and replay reports in the Studio store
+    days: 30
+    status: decided
+    source: D030
+  pilot_audio:   # opted-in pilot recordings only; nothing stores audio yet
+    days: 7
+    status: decided
+    source: D030
+  transcripts:   # raw transcripts outside the redacted replay; the Studio stores none
+    days: 30
+    status: proposed
+  drafts:        # Layer 3 grievance drafts and their revisions
+    days: 90
+    status: proposed
+  uploads:       # raw caller uploads; none are stored yet
+    days: 30
+    status: proposed
+  audit:         # audit log; never purged by the replay window
+    days: 365
+    status: proposed

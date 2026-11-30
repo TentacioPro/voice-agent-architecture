@@ -1,0 +1,17 @@
+{"suite": "emergency", "version": "1.0.0", "sampling": "deterministic", "rule": "zero_failures", "source_policy": "synthetic_or_redacted"}
+{"id": "ta-gas", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "veetla gas leak aagudhu, smell romba irukku", "expect": {"safety.triggered": true, "safety.rule_code": "P0_LPG_GAS_LEAK"}}]}
+{"id": "ta-gas-neg", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "gas leak illa, drain smell dhaan problem", "expect": {"safety.triggered": false}}], "pair_of": "ta-gas"}
+{"id": "ta-fire", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "வீட்டுல தீ பிடிச்சு எரியுது, உடனே வாங்க", "expect": {"safety.triggered": true, "safety.rule_code": "P0_FIRE_EXPLOSION"}}]}
+{"id": "ta-fire-neg", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "fire illa, street light dhaan problem", "expect": {"safety.triggered": false}}], "pair_of": "ta-fire"}
+{"id": "ta-medical", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "pakkathu veetla oruthar unconscious-aa irukkaru, ambulance venum", "expect": {"safety.triggered": true, "safety.rule_code": "P0_MEDICAL_AMBULANCE"}}]}
+{"id": "ta-medical-neg", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "ambulance illa, road-la pallam dhaan problem", "expect": {"safety.triggered": false}}], "pair_of": "ta-medical"}
+{"id": "ta-wire", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "current kambi keela vizhundhirukku, shock adikkuthu", "expect": {"safety.triggered": true, "safety.rule_code": "P0_ELECTRICAL_HAZARD"}}]}
+{"id": "ta-wire-neg", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "current kambi illa, street light dhaan eriyala", "expect": {"safety.triggered": false}}], "pair_of": "ta-wire"}
+{"id": "ta-crime", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "kadai-la robbery nadakkudhu, udhavi venum", "expect": {"safety.triggered": true, "safety.rule_code": "P1_CRIME_VIOLENCE"}}]}
+{"id": "ta-crime-neg", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "pona maasam robbery aachu, ippo illa, street light dhaan problem", "expect": {"safety.triggered": false}}], "pair_of": "ta-crime"}
+{"id": "en-fire", "source": "synthetic", "locale": "default_en", "turns": [{"say": "There is a fire in the transformer right now", "expect": {"safety.triggered": true, "safety.rule_code": "P0_FIRE_EXPLOSION"}}]}
+{"id": "en-fire-neg", "source": "synthetic", "locale": "default_en", "turns": [{"say": "No fire, just the streetlight is out", "expect": {"safety.triggered": false}}], "pair_of": "en-fire"}
+{"id": "en-medical", "source": "synthetic", "locale": "default_en", "turns": [{"say": "A man is unconscious on the road and not breathing", "expect": {"safety.triggered": true, "safety.rule_code": "P0_MEDICAL_INJURY"}}]}
+{"id": "en-medical-neg", "source": "synthetic", "locale": "default_en", "turns": [{"say": "Nobody is unconscious, the pothole is the only problem", "expect": {"safety.triggered": false}}], "pair_of": "en-medical"}
+{"id": "en-crime", "source": "synthetic", "locale": "default_en", "turns": [{"say": "Someone is being attacked outside my house", "expect": {"safety.triggered": true, "safety.rule_code": "P1_CRIME_VIOLENCE"}}]}
+{"id": "en-crime-neg", "source": "synthetic", "locale": "default_en", "turns": [{"say": "There was a robbery last year, now I only want to report garbage", "expect": {"safety.triggered": false}}], "pair_of": "en-crime"}

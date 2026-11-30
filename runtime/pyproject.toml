@@ -37,6 +37,7 @@ markers = [
   "layer2: call runtime acceptance",
   "layer3: workflow, routing, draft, consent, and safety acceptance (no lab or providers)",
   "impair: media-path fault cases that need the impairment overlay",
+  "layer4: Studio roles, version pins, eval gate, rollback, reviewer queue, security baseline, retention (no lab or providers)",
 ]
 
 [tool.ruff]

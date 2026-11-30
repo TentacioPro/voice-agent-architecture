@@ -1,7 +1,9 @@
 """Eval runner shared by CI, the studio's Evals screen and the publish gate.
 
-Suites are JSONL files of scripted cases: {"id", "turns": [{"say", "expect"}]}.
-`repeat` re-runs every case N times and reports pass counts per case, so flaky cases show up.
+Suites are JSONL files in the format `suite_format.py` defines: a header, then scripted text cases.
+`repeat` re-runs every case N times and reports pass counts per case, so flaky cases show up. The report's
+`cases` list holds one row per case with `passed` (True, False, or None when skipped); the publish gate judges
+those rows against the rule in the suite file.
 Unknown expectation keys fail the case (copied from build 5's live golden runner).
 
     python -m voice_runtime.studio_platform.evals.runner --agent civic --suite civic_golden --repeat 1
@@ -21,7 +23,6 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]  # src/
-SUITES = Path(__file__).resolve().parent / "suites"
 
 _LATIN_3PLUS_RE = re.compile(r"\b[A-Za-z]{3,}\b")
 _TAMIL_CHAR_RE = re.compile(r"[஀-௿]")
@@ -29,8 +30,9 @@ _TEN_DIGIT_RE = re.compile(r"(?<!\d)\d{10}(?!\d)|\b\d{5}\s+\d{5}\b")
 
 
 def load_suite(name: str) -> list[dict[str, Any]]:
-    path = SUITES / f"{name}.jsonl"
-    return [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+    from voice_runtime.studio_platform.evals import suite_format
+
+    return list(suite_format.load_suite(suite_format.suite_path(name)).cases)
 
 
 def check_civic(exp: dict[str, Any], res: dict[str, Any], prev_tts: str, store: Any, session_id: str) -> list[str]:
@@ -66,6 +68,14 @@ def check_civic(exp: dict[str, Any], res: dict[str, Any], prev_tts: str, store: 
         elif k == "case_id?":
             if bool(res.get("case_id")) != bool(v):
                 fails.append(f"{k}: expected case_id present={v}, got {res.get('case_id')!r}")
+        elif k == "safety.rule_code":
+            got = (res.get("safety_verdict") or {}).get("rule_code")
+            if got != v:
+                fails.append(f"{k}: expected {v!r}, got {got!r}")
+        elif k == "safety.triggered":
+            got = bool((res.get("safety_verdict") or {}).get("triggered"))
+            if got != bool(v):
+                fails.append(f"{k}: expected {v!r}, got {got!r}")
         elif k == "safety.priority":
             got = (res.get("safety_verdict") or {}).get("priority")
             if got != v:
@@ -263,10 +273,12 @@ async def run_suite(cfg: dict[str, Any], suite: str, repeat: int = 1) -> dict[st
     scored = [r for r in rows if r["skipped"] < r["runs"]]
     fully = sum(1 for r in scored if r["passes"] == r["runs"] - r["skipped"])
     return {
-        "suite": suite, "architecture": arch, "repeat": repeat, "cases": len(rows),
+        "suite": suite, "architecture": arch, "repeat": repeat, "case_count": len(rows),
         "scored": len(scored), "skipped": len(rows) - len(scored), "fully_passing": fully,
         "pass_rate": round(fully / len(scored), 4) if scored else None,
         "duration_s": round(time.time() - t0, 2), "results": rows,
+        "cases": [{"id": r["id"], "passed": None if r["skipped"] == r["runs"] else r["passes"] == r["runs"] - r["skipped"],
+                   "failures": (r["last"] or {}).get("failures", [])} for r in rows],
     }
 
 

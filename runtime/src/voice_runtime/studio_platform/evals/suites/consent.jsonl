@@ -1,0 +1,8 @@
+{"suite": "consent", "version": "1.0.0", "sampling": "deterministic", "rule": "zero_failures", "source_policy": "synthetic_or_redacted"}
+{"id": "ta-solunga-is-not-consent", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "solunga", "expect": {"kind": "consent_reask"}}], "no_auto_consent": true}
+{"id": "ta-tamil-solunga-is-not-consent", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "சொல்லுங்க", "expect": {"kind": "consent_reask"}}], "no_auto_consent": true}
+{"id": "ta-yes-grants", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "aama", "expect": {"kind": "consent_granted"}}], "no_auto_consent": true}
+{"id": "ta-no-refuses", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"say": "vendaam", "expect": {"kind": "consent_refused", "ends_call": true}}], "no_auto_consent": true}
+{"id": "en-yes-grants", "source": "synthetic", "locale": "default_en", "turns": [{"say": "yes", "expect": {"kind": "consent_granted"}}], "no_auto_consent": true}
+{"id": "en-no-refuses", "source": "synthetic", "locale": "default_en", "turns": [{"say": "no", "expect": {"kind": "consent_refused", "ends_call": true}}], "no_auto_consent": true}
+{"id": "screen-consent", "source": "synthetic", "locale": "tamil_tanglish", "turns": [{"action": "consent", "expect": {"kind": "consent_granted"}}], "no_auto_consent": true}
