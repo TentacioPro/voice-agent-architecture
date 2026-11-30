@@ -1,0 +1,674 @@
+{
+ "joined": {
+  "Ambasamudram Municipality (Grade II)": {
+   "id": "lgd:ulb:253014",
+   "lgd_code": "253014",
+   "method": "district + kind + place-name key"
+  },
+  "Ambur Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252391",
+   "lgd_code": "252391",
+   "method": "district + kind + place-name key"
+  },
+  "Arakkonam Municipality (Grade I)": {
+   "id": "lgd:ulb:252367",
+   "lgd_code": "252367",
+   "method": "district + kind + place-name key"
+  },
+  "Arani Municipality (Grade I)": {
+   "id": "lgd:ulb:252422",
+   "lgd_code": "252422",
+   "method": "district + kind + place-name key"
+  },
+  "Aranthangi Municipality (Grade I)": {
+   "id": "lgd:ulb:252854",
+   "lgd_code": "252854",
+   "method": "district + kind + place-name key"
+  },
+  "Arcot Municipality (Grade I)": {
+   "id": "lgd:ulb:252373",
+   "lgd_code": "252373",
+   "method": "district + kind + place-name key"
+  },
+  "Ariyalur Municipality (Grade II)": {
+   "id": "lgd:ulb:252767",
+   "lgd_code": "252767",
+   "method": "district + kind + place-name key"
+  },
+  "Aruppukottai Municipality (Grade I)": {
+   "id": "lgd:ulb:252947",
+   "lgd_code": "252947",
+   "method": "district + kind + place-name key"
+  },
+  "Attur Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252491",
+   "lgd_code": "252491",
+   "method": "district + kind + place-name key"
+  },
+  "Avadi City Municipal Corporation": {
+   "id": "lgd:ulb:252276",
+   "lgd_code": "252276",
+   "method": "district + kind + place-name key"
+  },
+  "Bhavani Municipality (Grade II)": {
+   "id": "lgd:ulb:252539",
+   "lgd_code": "252539",
+   "method": "district + kind + place-name key"
+  },
+  "Bodinayakanur Municipality (Grade I)": {
+   "id": "lgd:ulb:252897",
+   "lgd_code": "252897",
+   "method": "district + kind + place-name key"
+  },
+  "Chengalpattu Municipality (Grade I)": {
+   "id": "lgd:ulb:252333",
+   "lgd_code": "252333",
+   "method": "district + kind + place-name key"
+  },
+  "Chidambaram Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252781",
+   "lgd_code": "252781",
+   "method": "district + kind + place-name key"
+  },
+  "Chinnamanur Municipality (Grade II)": {
+   "id": "lgd:ulb:252913",
+   "lgd_code": "252913",
+   "method": "district + kind + place-name key"
+  },
+  "Coimbatore City Municipal Corporation": {
+   "id": "lgd:ulb:252653",
+   "lgd_code": "252653",
+   "method": "district + kind + place-name key"
+  },
+  "Colachel Municipality (Grade I)": {
+   "id": "lgd:ulb:253068",
+   "lgd_code": "253068",
+   "method": "district + kind + place-name key"
+  },
+  "Coonoor Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252605",
+   "lgd_code": "252605",
+   "method": "district + kind + place-name key"
+  },
+  "Cuddalore City Municipal Corporation": {
+   "id": "lgd:ulb:252773",
+   "lgd_code": "252773",
+   "method": "district + kind + place-name key"
+  },
+  "Cumbum Municipality (Grade I)": {
+   "id": "lgd:ulb:252918",
+   "lgd_code": "252918",
+   "method": "district + kind + place-name key"
+  },
+  "Devakottai Municipality (Grade I)": {
+   "id": "lgd:ulb:252864",
+   "lgd_code": "252864",
+   "method": "district + kind + place-name key"
+  },
+  "Dharapuram Municipality (Grade I)": {
+   "id": "lgd:ulb:252592",
+   "lgd_code": "252592",
+   "method": "district + kind + place-name key"
+  },
+  "Dharmapuri Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252417",
+   "lgd_code": "252417",
+   "method": "district + kind + place-name key"
+  },
+  "Dindigul City Municipal Corporation": {
+   "id": "lgd:ulb:252707",
+   "lgd_code": "252707",
+   "method": "district + kind + place-name key"
+  },
+  "Edanganasalai Municipality (Grade II)": {
+   "id": "lgd:ulb:252470",
+   "lgd_code": "252470",
+   "method": "district + kind + place-name key"
+  },
+  "Erode City Municipal Corporation": {
+   "id": "lgd:ulb:252568",
+   "lgd_code": "252568",
+   "method": "district + kind + place-name key"
+  },
+  "Gobichettipalayam Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252547",
+   "lgd_code": "252547",
+   "method": "district + kind + place-name key"
+  },
+  "Greater Chennai Corporation": {
+   "id": "lgd:ulb:252294",
+   "lgd_code": "252294",
+   "method": "district + kind + place-name key"
+  },
+  "Gudalur Municipality (Grade II)": {
+   "id": "lgd:ulb:252596",
+   "lgd_code": "252596",
+   "method": "district + kind + place-name key"
+  },
+  "Gudiyatham Municipality (Grade I)": {
+   "id": "lgd:ulb:252351",
+   "lgd_code": "252351",
+   "method": "district + kind + place-name key"
+  },
+  "Hosur City Municipal Corporation": {
+   "id": "lgd:ulb:252399",
+   "lgd_code": "252399",
+   "method": "district + kind + place-name key"
+  },
+  "Jayankondam Municipality (Grade II)": {
+   "id": "lgd:ulb:252765",
+   "lgd_code": "252765",
+   "method": "district + kind + place-name key"
+  },
+  "Jolarpet Municipality (Grade II)": {
+   "id": "lgd:ulb:252397",
+   "lgd_code": "252397",
+   "method": "district + kind + place-name key"
+  },
+  "Kadayanallur Municipality (Grade I)": {
+   "id": "lgd:ulb:252994",
+   "lgd_code": "252994",
+   "method": "district + kind + place-name key"
+  },
+  "Kalakadu Municipality (Grade II)": {
+   "id": "lgd:ulb:300593",
+   "lgd_code": "300593",
+   "method": "district + kind + place-name key"
+  },
+  "Kallakurichi Municipality (Grade I)": {
+   "id": "lgd:ulb:252451",
+   "lgd_code": "252451",
+   "method": "district + kind + place-name key"
+  },
+  "Kancheepuram City Municipal Corporation": {
+   "id": "lgd:ulb:252336",
+   "lgd_code": "252336",
+   "method": "district + kind + place-name key"
+  },
+  "Kangeyam Municipality (Grade II)": {
+   "id": "lgd:ulb:290455",
+   "lgd_code": "290455",
+   "method": "district + kind + place-name key"
+  },
+  "Karaikudi City Municipal Corporation": {
+   "id": "lgd:ulb:252863",
+   "lgd_code": "252863",
+   "method": "district + kind + place-name key"
+  },
+  "Karamadai Municipality (Grade II)": {
+   "id": "lgd:ulb:252613",
+   "lgd_code": "252613",
+   "method": "district + kind + place-name key"
+  },
+  "Karumathampatti Municipality (Grade II)": {
+   "id": "lgd:ulb:252628",
+   "lgd_code": "252628",
+   "method": "district + kind + place-name key"
+  },
+  "Karur City Municipal Corporation": {
+   "id": "lgd:ulb:252725",
+   "lgd_code": "252725",
+   "method": "district + kind + place-name key"
+  },
+  "Kayalpattinam Municipality (Grade II)": {
+   "id": "lgd:ulb:252980",
+   "lgd_code": "252980",
+   "method": "district + kind + place-name key"
+  },
+  "Keelakarai Municipality (Grade II)": {
+   "id": "lgd:ulb:252958",
+   "lgd_code": "252958",
+   "method": "district + kind + place-name key"
+  },
+  "Kodaikanal Municipality (Special Grade)": {
+   "id": "lgd:ulb:252713",
+   "lgd_code": "252713",
+   "method": "district + kind + place-name key"
+  },
+  "Komarapalayam Municipality (Grade I)": {
+   "id": "lgd:ulb:252499",
+   "lgd_code": "252499",
+   "method": "district + kind + place-name key"
+  },
+  "Koothanallur Municipality (Grade II)": {
+   "id": "lgd:ulb:252810",
+   "lgd_code": "252810",
+   "method": "district + kind + place-name key"
+  },
+  "Kottakuppam Municipality (Grade II)": {
+   "id": "lgd:ulb:252440",
+   "lgd_code": "252440",
+   "method": "district + kind + place-name key"
+  },
+  "Kovilpatti Municipality (Special Grade)": {
+   "id": "lgd:ulb:252962",
+   "lgd_code": "252962",
+   "method": "district + kind + place-name key"
+  },
+  "Krishnagiri Municipality (Grade I)": {
+   "id": "lgd:ulb:252402",
+   "lgd_code": "252402",
+   "method": "district + kind + place-name key"
+  },
+  "Kulithalai Municipality (Grade II)": {
+   "id": "lgd:ulb:252731",
+   "lgd_code": "252731",
+   "method": "district + kind + place-name key"
+  },
+  "Kumbakonam City Municipal Corporation": {
+   "id": "lgd:ulb:252823",
+   "lgd_code": "252823",
+   "method": "district + kind + place-name key"
+  },
+  "Kundrathur Municipality (Grade II)": {
+   "id": "lgd:ulb:252298",
+   "lgd_code": "252298",
+   "method": "district + kind + place-name key"
+  },
+  "Kuzhithurai Municipality (Grade II)": {
+   "id": "lgd:ulb:253038",
+   "lgd_code": "253038",
+   "method": "district + kind + place-name key"
+  },
+  "Madhukarai Municipality (Grade II)": {
+   "id": "lgd:ulb:252665",
+   "lgd_code": "252665",
+   "method": "district + kind + place-name key"
+  },
+  "Madurai City Municipal Corporation": {
+   "id": "lgd:ulb:252889",
+   "lgd_code": "252889",
+   "method": "district + kind + place-name key"
+  },
+  "Manapparai Municipality (Grade I)": {
+   "id": "lgd:ulb:252757",
+   "lgd_code": "252757",
+   "method": "district + kind + place-name key"
+  },
+  "Mangadu Municipality (Grade II)": {
+   "id": "lgd:ulb:252295",
+   "lgd_code": "252295",
+   "method": "district + kind + place-name key"
+  },
+  "Mannargudi Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252811",
+   "lgd_code": "252811",
+   "method": "district + kind + place-name key"
+  },
+  "Maraimalainagar Municipality (Special Grade)": {
+   "id": "lgd:ulb:252330",
+   "lgd_code": "252330",
+   "method": "district + kind + place-name key"
+  },
+  "Mayiladuthurai Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252794",
+   "lgd_code": "252794",
+   "method": "district + kind + place-name key"
+  },
+  "Melur Municipality (Grade II)": {
+   "id": "lgd:ulb:252871",
+   "lgd_code": "252871",
+   "method": "district + kind + place-name key"
+  },
+  "Melvisharam Municipality (Grade II)": {
+   "id": "lgd:ulb:252366",
+   "lgd_code": "252366",
+   "method": "district + kind + place-name key"
+  },
+  "Mettupalayam Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252612",
+   "lgd_code": "252612",
+   "method": "district + kind + place-name key"
+  },
+  "Mettur Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252457",
+   "lgd_code": "252457",
+   "method": "district + kind + place-name key"
+  },
+  "Musiri Municipality (Grade II)": {
+   "id": "lgd:ulb:252738",
+   "lgd_code": "252738",
+   "method": "district + kind + place-name key"
+  },
+  "Nagapattinam Municipality (Selection Grade)": {
+   "id": "lgd:ulb:299500",
+   "lgd_code": "299500",
+   "method": "district + kind + place-name key"
+  },
+  "Nagercoil City Municipal Corporation": {
+   "id": "lgd:ulb:253079",
+   "lgd_code": "253079",
+   "method": "district + kind + place-name key"
+  },
+  "Narasingapuram Municipality (Grade II)": {
+   "id": "lgd:ulb:252363",
+   "lgd_code": "252363",
+   "method": "district + kind + place-name key"
+  },
+  "Nellikuppam Municipality (Grade II)": {
+   "id": "lgd:ulb:252769",
+   "lgd_code": "252769",
+   "method": "district + kind + place-name key"
+  },
+  "Nelliyalam Municipality (Grade II)": {
+   "id": "lgd:ulb:252594",
+   "lgd_code": "252594",
+   "method": "district + kind + place-name key"
+  },
+  "Oddanchatram Municipality (Grade II)": {
+   "id": "lgd:ulb:252695",
+   "lgd_code": "252695",
+   "method": "district + kind + place-name key"
+  },
+  "Padmanabhapuram Municipality (Grade II)": {
+   "id": "lgd:ulb:253061",
+   "lgd_code": "253061",
+   "method": "district + kind + place-name key"
+  },
+  "Palani Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252692",
+   "lgd_code": "252692",
+   "method": "district + kind + place-name key"
+  },
+  "Palladam Municipality (Grade I)": {
+   "id": "lgd:ulb:252636",
+   "lgd_code": "252636",
+   "method": "district + kind + place-name key"
+  },
+  "Pallapatti Municipality (Grade II)": {
+   "id": "lgd:ulb:252720",
+   "lgd_code": "252720",
+   "method": "district + kind + place-name key"
+  },
+  "Pallipalayam Municipality (Grade II)": {
+   "id": "lgd:ulb:252506",
+   "lgd_code": "252506",
+   "method": "district + kind + place-name key"
+  },
+  "Panruti Municipality (Grade I)": {
+   "id": "lgd:ulb:252770",
+   "lgd_code": "252770",
+   "method": "district + kind + place-name key"
+  },
+  "Paramakudi Municipality (Grade I)": {
+   "id": "lgd:ulb:252952",
+   "lgd_code": "252952",
+   "method": "district + kind + place-name key"
+  },
+  "Pattukottai Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252839",
+   "lgd_code": "252839",
+   "method": "district + kind + place-name key"
+  },
+  "Perambalur Municipality (Grade II)": {
+   "id": "lgd:ulb:252762",
+   "lgd_code": "252762",
+   "method": "district + kind + place-name key"
+  },
+  "Periyakulam Municipality (Grade II)": {
+   "id": "lgd:ulb:252902",
+   "lgd_code": "252902",
+   "method": "district + kind + place-name key"
+  },
+  "Pollachi Municipality (Special Grade)": {
+   "id": "lgd:ulb:252674",
+   "lgd_code": "252674",
+   "method": "district + kind + place-name key"
+  },
+  "Ponneri Municipality (Grade II)": {
+   "id": "lgd:ulb:252264",
+   "lgd_code": "252264",
+   "method": "district + kind + place-name key"
+  },
+  "Poonamallee Municipality (Grade I)": {
+   "id": "lgd:ulb:252278",
+   "lgd_code": "252278",
+   "method": "district + kind + place-name key"
+  },
+  "Pudukkottai City Municipal Corporation": {
+   "id": "lgd:ulb:252848",
+   "lgd_code": "252848",
+   "method": "district + kind + place-name key"
+  },
+  "Pugallur Municipality (Grade II)": {
+   "id": "lgd:ulb:300381",
+   "lgd_code": "300381",
+   "method": "district + kind + place-name key"
+  },
+  "Rajapalayam Municipality (Special Grade)": {
+   "id": "lgd:ulb:252923",
+   "lgd_code": "252923",
+   "method": "district + kind + place-name key"
+  },
+  "Ramanathapuram Municipality (Grade I)": {
+   "id": "lgd:ulb:252957",
+   "lgd_code": "252957",
+   "method": "district + kind + place-name key"
+  },
+  "Rameswaram Municipality (Grade II)": {
+   "id": "lgd:ulb:290447",
+   "lgd_code": "290447",
+   "method": "district + kind + place-name key"
+  },
+  "Rasipuram Municipality (Grade I)": {
+   "id": "lgd:ulb:252512",
+   "lgd_code": "252512",
+   "method": "district + kind + place-name key"
+  },
+  "Salem City Municipal Corporation": {
+   "id": "lgd:ulb:252474",
+   "lgd_code": "252474",
+   "method": "district + kind + place-name key"
+  },
+  "Sathyamangalam Municipality (Grade I)": {
+   "id": "lgd:ulb:252528",
+   "lgd_code": "252528",
+   "method": "district + kind + place-name key"
+  },
+  "Sattur Municipality (Grade II)": {
+   "id": "lgd:ulb:252948",
+   "lgd_code": "252948",
+   "method": "district + kind + place-name key"
+  },
+  "Sengottai Municipality (Grade II)": {
+   "id": "lgd:ulb:253006",
+   "lgd_code": "253006",
+   "method": "district + kind + place-name key"
+  },
+  "Sivagangai Municipality (Grade I)": {
+   "id": "lgd:ulb:252866",
+   "lgd_code": "252866",
+   "method": "district + kind + place-name key"
+  },
+  "Sivakasi City Municipal Corporation": {
+   "id": "lgd:ulb:252938",
+   "lgd_code": "252938",
+   "method": "district + kind + place-name key"
+  },
+  "Srivilliputhur Municipality (Grade I)": {
+   "id": "lgd:ulb:252932",
+   "lgd_code": "252932",
+   "method": "district + kind + place-name key"
+  },
+  "Surandai Municipality (Grade II)": {
+   "id": "lgd:ulb:252993",
+   "lgd_code": "252993",
+   "method": "district + kind + place-name key"
+  },
+  "Tambaram City Municipal Corporation": {
+   "id": "lgd:ulb:252319",
+   "lgd_code": "252319",
+   "method": "district + kind + place-name key"
+  },
+  "Tenkasi Municipality (Grade I)": {
+   "id": "lgd:ulb:252997",
+   "lgd_code": "252997",
+   "method": "district + kind + place-name key"
+  },
+  "Thaaramangalam Municipality (Grade II)": {
+   "id": "lgd:ulb:252466",
+   "lgd_code": "252466",
+   "method": "district + kind + place-name key"
+  },
+  "Thanjavur City Municipal Corporation": {
+   "id": "lgd:ulb:252833",
+   "lgd_code": "252833",
+   "method": "district + kind + place-name key"
+  },
+  "Thiruchendur Municipality (Grade II)": {
+   "id": "lgd:ulb:252984",
+   "lgd_code": "252984",
+   "method": "district + kind + place-name key"
+  },
+  "Thirumuruganpoondi Municipality (Grade II)": {
+   "id": "lgd:ulb:252616",
+   "lgd_code": "252616",
+   "method": "district + kind + place-name key"
+  },
+  "Thiruthani Municipality (Grade II)": {
+   "id": "lgd:ulb:252269",
+   "lgd_code": "252269",
+   "method": "district + kind + place-name key"
+  },
+  "Thiruthuraipoondi Municipality (Grade II)": {
+   "id": "lgd:ulb:252812",
+   "lgd_code": "252812",
+   "method": "district + kind + place-name key"
+  },
+  "Thiruvarur Municipality (Grade I)": {
+   "id": "lgd:ulb:252808",
+   "lgd_code": "252808",
+   "method": "district + kind + place-name key"
+  },
+  "Thiruvathipuram Municipality (Grade II)": {
+   "id": "lgd:ulb:252424",
+   "lgd_code": "252424",
+   "method": "district + kind + place-name key"
+  },
+  "Thiruverkadu Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252277",
+   "lgd_code": "252277",
+   "method": "district + kind + place-name key"
+  },
+  "Thittakudi Municipality (Grade II)": {
+   "id": "lgd:ulb:252789",
+   "lgd_code": "252789",
+   "method": "district + kind + place-name key"
+  },
+  "Thoothukudi City Municipal Corporation": {
+   "id": "lgd:ulb:252970",
+   "lgd_code": "252970",
+   "method": "district + kind + place-name key"
+  },
+  "Thuraiyur Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252741",
+   "lgd_code": "252741",
+   "method": "district + kind + place-name key"
+  },
+  "Thuvakudi Municipality (Grade II)": {
+   "id": "lgd:ulb:252754",
+   "lgd_code": "252754",
+   "method": "district + kind + place-name key"
+  },
+  "Tindivanam Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252438",
+   "lgd_code": "252438",
+   "method": "district + kind + place-name key"
+  },
+  "Tiruchengode Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252502",
+   "lgd_code": "252502",
+   "method": "district + kind + place-name key"
+  },
+  "Tiruchirappalli City Municipal Corporation": {
+   "id": "lgd:ulb:252749",
+   "lgd_code": "252749",
+   "method": "district + kind + place-name key"
+  },
+  "Tirumangalam Municipality (Grade I)": {
+   "id": "lgd:ulb:252888",
+   "lgd_code": "252888",
+   "method": "district + kind + place-name key"
+  },
+  "Tirunelveli City Municipal Corporation": {
+   "id": "lgd:ulb:253011",
+   "lgd_code": "253011",
+   "method": "district + kind + place-name key"
+  },
+  "Tirupathur Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252398",
+   "lgd_code": "252398",
+   "method": "district + kind + place-name key"
+  },
+  "Tiruppur City Municipal Corporation": {
+   "id": "lgd:ulb:252621",
+   "lgd_code": "252621",
+   "method": "district + kind + place-name key"
+  },
+  "Tiruvallur Municipality (Grade I)": {
+   "id": "lgd:ulb:252273",
+   "lgd_code": "252273",
+   "method": "district + kind + place-name key"
+  },
+  "Udhagamandalam Municipality (Special Grade)": {
+   "id": "lgd:ulb:252600",
+   "lgd_code": "252600",
+   "method": "district + kind + place-name key"
+  },
+  "Usilampatti Municipality (Grade II)": {
+   "id": "lgd:ulb:252884",
+   "lgd_code": "252884",
+   "method": "district + kind + place-name key"
+  },
+  "Vadalur Municipality (Grade II)": {
+   "id": "lgd:ulb:252776",
+   "lgd_code": "252776",
+   "method": "district + kind + place-name key"
+  },
+  "Valparai Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252689",
+   "lgd_code": "252689",
+   "method": "district + kind + place-name key"
+  },
+  "Vandavasi Municipality (Grade II)": {
+   "id": "lgd:ulb:252426",
+   "lgd_code": "252426",
+   "method": "district + kind + place-name key"
+  },
+  "Vaniyambadi Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252394",
+   "lgd_code": "252394",
+   "method": "district + kind + place-name key"
+  },
+  "Vedaranyam Municipality (Grade II)": {
+   "id": "lgd:ulb:252802",
+   "lgd_code": "252802",
+   "method": "district + kind + place-name key"
+  },
+  "Vellore City Municipal Corporation": {
+   "id": "lgd:ulb:252381",
+   "lgd_code": "252381",
+   "method": "district + kind + place-name key"
+  },
+  "Villuppuram Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252442",
+   "lgd_code": "252442",
+   "method": "district + kind + place-name key"
+  },
+  "Virudhachalam Municipality (Grade I)": {
+   "id": "lgd:ulb:252787",
+   "lgd_code": "252787",
+   "method": "district + kind + place-name key"
+  },
+  "Virudhunagar Municipality (Selection Grade)": {
+   "id": "lgd:ulb:252943",
+   "lgd_code": "252943",
+   "method": "district + kind + place-name key"
+  },
+  "Walajapet Municipality (Grade II)": {
+   "id": "lgd:ulb:252365",
+   "lgd_code": "252365",
+   "method": "district + kind + place-name key"
+  }
+ }
+}

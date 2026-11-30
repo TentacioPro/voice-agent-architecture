@@ -1,0 +1,702 @@
+{
+ "Adirampattinam Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252840",
+    "name": "Adiramapattinam",
+    "similarity": 0.96
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252340",
+    "name": "Ayyampettai",
+    "similarity": 0.55
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252816",
+    "name": "Thirupuvanam",
+    "similarity": 0.5
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Thanjavur",
+   "level": "municipality",
+   "place_name": "Adirampattinam"
+  }
+ },
+ "Gudalur(Nilgiris) Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252639",
+    "name": "Gudalur",
+    "similarity": 0.61
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252601",
+    "name": "Kotagiri",
+    "similarity": 0.42
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252607",
+    "name": "Adikaratti",
+    "similarity": 0.32
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Nilgiris",
+   "level": "municipality",
+   "place_name": "Gudalur(Nilgiris)"
+  }
+ },
+ "Idappadi Municipality (Grade I)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252468",
+    "name": "Edappadi",
+    "similarity": 0.86
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252488",
+    "name": "Vazhapadi",
+    "similarity": 0.67
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252463",
+    "name": "Kadayampatti",
+    "similarity": 0.56
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Salem",
+   "level": "municipality",
+   "place_name": "Idappadi"
+  }
+ },
+ "Kollankodu Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "253042",
+    "name": "Kollancode",
+    "similarity": 0.78
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "253053",
+    "name": "Kothanallur",
+    "similarity": 0.56
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "253070",
+    "name": "Mandaikadu",
+    "similarity": 0.53
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Kanniyakumari",
+   "level": "municipality",
+   "place_name": "Kollankodu"
+  }
+ },
+ "Lalkudi Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252747",
+    "name": "Lalgudi",
+    "similarity": 0.86
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252744",
+    "name": "Kallakudi",
+    "similarity": 0.8
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252754",
+    "name": "Thuvakudi",
+    "similarity": 0.67
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Tiruchirappalli",
+   "level": "municipality",
+   "place_name": "Lalkudi"
+  }
+ },
+ "Madhuranthagam Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252347",
+    "name": "Madurantakam",
+    "similarity": 0.92
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252330",
+    "name": "Maraimalainagar",
+    "similarity": 0.59
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252344",
+    "name": "Mamallapuram",
+    "similarity": 0.52
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Chengalpattu",
+   "level": "municipality",
+   "place_name": "Madhuranthagam"
+  }
+ },
+ "Manamathurai Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252868",
+    "name": "Manamadurai",
+    "similarity": 0.91
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252859",
+    "name": "Pallathur",
+    "similarity": 0.56
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252858",
+    "name": "Kanadukathan",
+    "similarity": 0.55
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Sivaganga",
+   "level": "municipality",
+   "place_name": "Manamathurai"
+  }
+ },
+ "Namakkal City Municipal Corporation": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252518",
+    "name": "Namakkal",
+    "similarity": 1.0
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252525",
+    "name": "Pandamangalam",
+    "similarity": 0.6
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252517",
+    "name": "Senthamangalam",
+    "similarity": 0.6
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Namakkal",
+   "level": "corporation",
+   "place_name": "Namakkal"
+  }
+ },
+ "Nandhivaram Gunduvancheri Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252329",
+    "name": "Nandivaram - Guduvancheri",
+    "similarity": 0.98
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252330",
+    "name": "Maraimalainagar",
+    "similarity": 0.36
+   },
+   {
+    "kind": "corporation",
+    "lgd_code": "252319",
+    "name": "Tambaram",
+    "similarity": 0.31
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Chengalpattu",
+   "level": "municipality",
+   "place_name": "Nandhivaram Gunduvancheri"
+  }
+ },
+ "Pernampattu Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252350",
+    "name": "Pernambut",
+    "similarity": 0.74
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252388",
+    "name": "Pennathur",
+    "similarity": 0.71
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252389",
+    "name": "Odugathur",
+    "similarity": 0.33
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Vellore",
+   "level": "municipality",
+   "place_name": "Pernampattu"
+  }
+ },
+ "Puliyangudi Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252990",
+    "name": "Puliangudi",
+    "similarity": 0.95
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252996",
+    "name": "Aygudi",
+    "similarity": 0.59
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252993",
+    "name": "Surandai",
+    "similarity": 0.53
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Tenkasi",
+   "level": "municipality",
+   "place_name": "Puliyangudi"
+  }
+ },
+ "Punjai Puliampatti Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252531",
+    "name": "Punjaipuliampatti",
+    "similarity": 0.97
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252555",
+    "name": "Nallampatti",
+    "similarity": 0.69
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252545",
+    "name": "Lakkampatti",
+    "similarity": 0.54
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Erode",
+   "level": "municipality",
+   "place_name": "Punjai Puliampatti"
+  }
+ },
+ "Ranipettai Municipality (Selection Grade)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252364",
+    "name": "Ranipet",
+    "similarity": 0.88
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252367",
+    "name": "Arakkonam",
+    "similarity": 0.47
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252365",
+    "name": "Walajapet",
+    "similarity": 0.44
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Ranipet",
+   "level": "municipality",
+   "place_name": "Ranipettai"
+  }
+ },
+ "Regional Director of Municipal Administration (escalation)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252330",
+    "name": "Maraimalainagar",
+    "similarity": 0.25
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252347",
+    "name": "Madurantakam",
+    "similarity": 0.24
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252343",
+    "name": "Tirukalukundram",
+    "similarity": 0.23
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Chengalpattu",
+   "level": "municipality",
+   "place_name": null
+  }
+ },
+ "Sankarankoil Municipality (Grade I)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252992",
+    "name": "Sankarankovil",
+    "similarity": 0.96
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252993",
+    "name": "Surandai",
+    "similarity": 0.5
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "253003",
+    "name": "Vadakarai Keezhpadugai",
+    "similarity": 0.5
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Tenkasi",
+   "level": "municipality",
+   "place_name": "Sankarankoil"
+  }
+ },
+ "Sirkali Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252800",
+    "name": "Velankanni",
+    "similarity": 0.38
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252801",
+    "name": "Thalainayar",
+    "similarity": 0.35
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252799",
+    "name": "Kilvelur",
+    "similarity": 0.27
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Nagapattinam",
+   "level": "municipality",
+   "place_name": "Sirkali"
+  }
+ },
+ "Solingar Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252360",
+    "name": "Sholingur",
+    "similarity": 0.88
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252370",
+    "name": "Thakkolam",
+    "similarity": 0.4
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252366",
+    "name": "Melvisharam",
+    "similarity": 0.33
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Ranipet",
+   "level": "municipality",
+   "place_name": "Solingar"
+  }
+ },
+ "Theni-Allinagaram Municipality (Selection Grade)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252905",
+    "name": "Theni-Allinagaram",
+    "similarity": 1.0
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252908",
+    "name": "Thevaram",
+    "similarity": 0.55
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252903",
+    "name": "Thenkarai",
+    "similarity": 0.52
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Theni",
+   "level": "municipality",
+   "place_name": "Theni-Allinagaram"
+  }
+ },
+ "Thirukovillur Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252446",
+    "name": "Tirukkoyilur",
+    "similarity": 0.91
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252451",
+    "name": "Kallakurichi",
+    "similarity": 0.36
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252450",
+    "name": "Thiagadurgam",
+    "similarity": 0.36
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Kallakurichi",
+   "level": "municipality",
+   "place_name": "Thirukovillur"
+  }
+ },
+ "Thiruninravur Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252275",
+    "name": "Thirunindravur",
+    "similarity": 0.96
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252273",
+    "name": "Tiruvallur",
+    "similarity": 0.67
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252277",
+    "name": "Thiruverkadu",
+    "similarity": 0.61
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Tiruvallur",
+   "level": "municipality",
+   "place_name": "Thiruninravur"
+  }
+ },
+ "Tiruvannamalai City Municipal Corporation": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252434",
+    "name": "Thiruvannamalai",
+    "similarity": 1.0
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252424",
+    "name": "Thiruvathipuram",
+    "similarity": 0.62
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252425",
+    "name": "Peranamallur",
+    "similarity": 0.58
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Tiruvannamalai",
+   "level": "corporation",
+   "place_name": "Tiruvannamalai"
+  }
+ },
+ "Udumalaipettai Municipality (Selection Grade)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252683",
+    "name": "Udumalpet",
+    "similarity": 0.82
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252630",
+    "name": "Samalapuram",
+    "similarity": 0.5
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252688",
+    "name": "Dhali",
+    "similarity": 0.47
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Tiruppur",
+   "level": "municipality",
+   "place_name": "Udumalaipettai"
+  }
+ },
+ "Ulunthuropettai Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252453",
+    "name": "Ulundurpettai",
+    "similarity": 0.88
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252444",
+    "name": "Manalurpet",
+    "similarity": 0.52
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252451",
+    "name": "Kallakurichi",
+    "similarity": 0.33
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Kallakurichi",
+   "level": "municipality",
+   "place_name": "Ulunthuropettai"
+  }
+ },
+ "Vellakovil Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "252587",
+    "name": "Vellakoil",
+    "similarity": 0.94
+   },
+   {
+    "kind": "municipality",
+    "lgd_code": "252615",
+    "name": "Avinashi",
+    "similarity": 0.38
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "252705",
+    "name": "Kannivadi",
+    "similarity": 0.35
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Tiruppur",
+   "level": "municipality",
+   "place_name": "Vellakovil"
+  }
+ },
+ "Vickramasingapuram Municipality (Grade II)": {
+  "nearest": [
+   {
+    "kind": "municipality",
+    "lgd_code": "253015",
+    "name": "Vikramasingapuram",
+    "similarity": 0.97
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "253018",
+    "name": "Veeravanallur",
+    "similarity": 0.62
+   },
+   {
+    "kind": "town_panchayat",
+    "lgd_code": "253010",
+    "name": "Naranammalpuram",
+    "similarity": 0.56
+   }
+  ],
+  "reason": "0 candidates by district, kind, and place-name key",
+  "research": {
+   "district": "Tirunelveli",
+   "level": "municipality",
+   "place_name": "Vickramasingapuram"
+  }
+ }
+}
