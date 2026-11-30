@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-02-runtime
-version: 4
-content_sha256: 3d9b914924da57570eda3c5ed923964fe14dfc39e067e6b1ac88a226d1c40ae7
+version: 5
+content_sha256: eaea322c291eb7338f1a5a8074287f98ac8f4293c6d01875ef291766d39b6401
 type: layer
 title: Layer 2 — Call runtime and voice engines
 description: Streaming cascade, speech-native challenger, turn-taking, and controlled playback.
@@ -26,7 +26,7 @@ sections:
 
 **Status** — Standalone hosted-cascade worker and executable local media regressions. The launch decisions below are planned, not implemented. Hosted-provider calls, controlled workflow integration, the filing guard, and pinned agent configuration still require implementation and acceptance. The speech-native challenger is post-launch.
 
-[Runtime and test commands](runtime/README.md) · [Worker](runtime/src/voice_runtime/worker.py) · [Media integration tests](runtime/tests/test_media_call.py)
+[Runtime and test commands](runtime/README.md) · [Worker](runtime/src/voice_runtime/voice/worker.py) · [Studio worker](runtime/src/voice_runtime/voice/studio_worker.py) · [Media integration tests](runtime/tests/test_media_call.py)
 
 ## Scope and voice engines
 
@@ -219,3 +219,5 @@ PASS worker configuration validation
 ```
 
 The 141 ms result is one local interrupt-to-replacement measurement. The 500 ms p95 target needs hosted-provider calls and caller-side measurements. The hosted cascade worker is wired for Deepgram, OpenAI, and Cartesia. Production credentials and staging measurements are pending. The speech-native engine and the cross-layer booking fixture remain unimplemented.
+
+The [studio port](DECISIONS.md#d035--reuse-the-nammakural-studio-code) added a second worker, `voice/studio_worker.py`, with its factory, recorder, and civic and helpline agents on Sarvam. The two workers merge into one in the redesign. Open from the port: `voice/factory.py:79` still reports the old class path `runtime.agents.code_only_llm.CodeOnlyLLM` in the provider summary, and the ported agents use httpx while the cascade worker uses aiohttp. Unverified, because the prototype's tests were not ported: both civic agents' turn behavior, and the studio worker and recorder on a live Sarvam call ([E016](TEST-EVIDENCE.md#e016--studio-code-port-verification)).

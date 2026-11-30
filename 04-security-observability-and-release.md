@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-04-governance
-version: 3
-content_sha256: e2695518ad6fa954362b05e0a9ece05919a65488245b5dec00166935a29be740
+version: 4
+content_sha256: 70453224a0b8e3aadcba86a33027df0a3759db607736d850fd56272546f8600b
 type: layer
 title: Layer 4 — Security, observability and release
 description: Identity, data handling, traces, operator studio, the agent platform, and release gates.
@@ -23,7 +23,7 @@ sections:
 
 [Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 3](03-shared-context-workflow-and-actions.md)
 
-**Status** — The staging React console has role-scoped manual controls, live media diagnostics, and call trace export. The agent platform, Studio, roles, retention, alerting, canary, and security baseline were planned on 2026-11-30. Production identity, durable telemetry, alerting, Studio, and release operations remain open implementation work.
+**Status** — The staging React console has role-scoped manual controls, live media diagnostics, and call trace export. The agent platform, Studio, roles, retention, alerting, canary, and security baseline were planned on 2026-11-30. Production identity, durable telemetry, alerting, Studio, and release operations remain open implementation work. The [studio port](DECISIONS.md#d035--reuse-the-nammakural-studio-code) added the prototype's Studio API and UI, unverified.
 
 ## Security and privacy
 
@@ -67,6 +67,7 @@ The product is an agent platform. [D023](DECISIONS.md#d023--build-a-versioned-ag
 - **Operations view.** Show call health, the two pinned versions, and the reason an alert fired, with short in-app steps for replay, incident review, and rollback.
 - **Publish check.** Every publish validates approved voices, models, interruption presets, languages, tool permissions, and prompt size, and runs that agent's deterministic fixtures. A hosted latency and quality run is required when a change can affect timing or behavior, including knowledge and connector changes. Record evidence against the runtime release and agent version pair.
 - **Platform acceptance.** Create two distinct agents from configuration with different prompts, voices, and workflow permissions, and run them on the same worker deployment. Publish a change to one agent, then verify that its new calls pick it up and both agents' active calls keep their pinned settings. Also test agent rollback, rejection of unapproved tools or voices, cross-agent access denial, and rejection of a deliberately slow configuration.
+- **Ported Studio, open items.** The prototype's Studio API is in `runtime/src/voice_runtime/studio_platform/` and its UI in `runtime/studio/`. Publishing is blocked, because the publish check requires eval suites that were not ported. `scripts/studio/init_env.py` writes `runtime/.env`, the file the console and worker settings use, and replaces it with `--force`. The Studio caller token allows data publishing from any source, while the console's allows only the microphone. Importing the API creates its SQLite database at a path relative to the working directory. One tool detail string still names `runtime/knowledge/helplines.json`. Studio and the console mint LiveKit tokens separately. Unverified: the API's routes beyond five static and config routes, the evals runner, and the Studio UI in a browser ([E016](TEST-EVIDENCE.md#e016--studio-code-port-verification)).
 
 ## Roles and publishing
 

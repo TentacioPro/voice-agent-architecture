@@ -1,7 +1,7 @@
 ---
 id: voice-agent.runtime.runbook
-version: 9
-content_sha256: c482c67de64d80f67c53c5ee5a3a54455d7daf7f2fc50a18f6e4498a1a3c258f
+version: 10
+content_sha256: 4e2beb17b7f577b1691db05cfa935214f92bacde72bb9c0eeb27eeb99afb7489
 type: runbook
 title: Standalone voice runtime
 description: Commands and prerequisites for the local media lab and hosted cascade worker.

@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-03-context
-version: 2
-content_sha256: ac0323b1a81310d95007b80be309b3bcfcf75eb531d0a34a444fa17c0f637896
+version: 3
+content_sha256: 9d1a916e7a1d91a989eed9a272755481bb61d986684b3d5a17cfd383e703d2e9
 type: layer
 title: Layer 3 — Shared context, workflow and actions
 description: Typed speech evidence, conversation memory, workflow policy, durable actions, and the civic grievance launch workflow.
@@ -20,7 +20,7 @@ sections:
 
 [Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 2](02-call-runtime-and-voice-engines.md) · [Layer 4](04-security-observability-and-release.md)
 
-**Status:** Design only. The civic grievance launch workflow, emergency path, caller access rules, and retrieval design were planned on 2026-11-30. The typed context service, workflow authorization, draft store, and durable tool ledger remain open implementation work.
+**Status:** Design only. The civic grievance launch workflow, emergency path, caller access rules, and retrieval design were planned on 2026-11-30. The typed context service, workflow authorization, draft store, and durable tool ledger remain open implementation work. The [studio port](DECISIONS.md#d035--reuse-the-nammakural-studio-code) added the prototype's civic core, petition draft, safety guard, privacy firewall, and post-call outbox under `runtime/src/voice_runtime/workflow/`, unchanged and not yet aligned with this design.
 
 ## Context shared by both engines
 
@@ -100,3 +100,5 @@ Emergencies interrupt the draft flow. [D026](DECISIONS.md#d026--emergencies-bypa
 
 - **First workflow fixture.** A Tamil–English grievance with a spoken location correction and a supporting photo. The correction replaces the earlier value, conflicting evidence is surfaced, the route is justified by a versioned source, and an unexpected hang-up leaves exactly one recoverable draft.
 - **Combined fixture.** A Tamil–English caller reports an immediate danger mid-grievance, reconnects after 6 s, and uploads a photo whose GPS conflicts with the spoken location. The emergency guidance plays immediately, the reconnect preserves exactly one draft, and the location conflict remains visible for review. The closing message gives the internal draft reference and explains the next step. The cross-layer checks are in the [Layer 4 combined acceptance gate](04-security-observability-and-release.md#combined-acceptance-gate).
+- **Open from the studio port.** `workflow/postcall/` imports the Studio database and case transitions from `studio_platform/studio/`, a Layer 3 to Layer 4 dependency. Move the case store into `workflow/` in the redesign. Post-call outbox delivery, retries, and the sweeper are unverified ([E016](TEST-EVIDENCE.md#e016--studio-code-port-verification)).
+- **Next data.** In the redesign phase, the Tamil Nadu research data on NammaKural branch `voice/grievance-e2e-flow-v1` becomes versioned Layer 3 data and seed acceptance checks: the intent routing draft at `b532d8c`, the channel directory at `d6a7928`, and the routing golden cases at `194ab94`.

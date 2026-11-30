@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 9
-content_sha256: 772b3e4f75eb53a79f5f7caf71c5c70a563b587685242de2d30b3b6ddaf6cc45
+version: 10
+content_sha256: 015a7aa90de2674a715b8b0a88ea2f8c0f12798778cef1e259ea7e1bcbb70436
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -40,6 +40,8 @@ sections:
   d032--review-codebase-health-after-each-layer-stage: The codebase-health skill and the pinned Python and console linters.
   d033--run-one-lab-at-a-time: The lab refuses to start while another session's stack is running.
   d034--pinned-shaping-profiles-and-in-order-replies: Fixed netem profiles on the caller's media and a hard in-order reply check.
+  d035--reuse-the-nammakural-studio-code: Port the studio prototype into the layer packages, revising D001's exclusion.
+  d036--pin-and-lint-exceptions-for-the-ported-code: Sarvam 1.9.0, locked pyyaml and pydantic, and the scoped ruff ignores.
 ---
 
 # Decision log
@@ -53,6 +55,8 @@ Append new entries with a date. Keep prior entries when a later decision changes
 **User direction** · 2026-11-30
 
 Build a production-grade voice agent using open-source infrastructure and existing code where possible. Use a hosted LLM. Exclude NammaKural and NammaKural Studio. Keep the conversation concise and use the layer files to retain context.
+
+Revised by [D035](#d035--reuse-the-nammakural-studio-code): the NammaKural Studio prototype's code is now reused.
 
 ## D002 — Focus on Layer 1 before advancing Layer 2
 
@@ -251,3 +255,15 @@ The lab uses one Compose project, `voice-layer12`, with fixed ports, so only one
 **Implementation choice** · 2026-11-30
 
 The impair gate shapes only the caller's media, with three pinned `netem` profiles applied in both directions. `bandwidth` is a 64 kbit/s cap with a 50-packet queue. `jitter` is 60 ms delay with 40 ms normal jitter. `burst-loss` is the Gilbert-Elliott model at 1.7% and 33%. Each reply must be decoded after the responder heard its marker and started replying. Any other order fails the case, because it means the caller heard audio from an earlier exchange. The bandwidth case stays an expected, non-strict failure until a supported minimum link bandwidth is chosen. That threshold is a product choice that remains open. [E015](TEST-EVIDENCE.md#e015--shaped-caller-media-bandwidth-jitter-and-burst-loss)
+
+## D035 — Reuse the NammaKural Studio code
+
+**User direction** · 2026-11-30
+
+Reuse the nammakural-studio prototype's code. This revises the exclusion in [D001](#d001--standalone-scope-and-no-local-llm). The code comes from commit `58a8f0f` only, and that repository is read, never changed. It is arranged by layer under `runtime/src/voice_runtime/`: `media/` for Layer 1, `voice/` for Layer 2, `workflow/` for Layer 3, and `studio_platform/` for Layer 4, with the Studio UI in `runtime/studio/`. The first port is structural: files were copied and moved and imports rewritten, with no logic changes. A flow-driven conversational redesign follows. The prototype's tests and eval suites were deliberately not ported, because they assert the finite-state flow's wording and turn order, which the redesign replaces. Publishing stays blocked until new suites exist. `runtime/NOTICE` carries the Dograh BSD-2 credit. [E016](TEST-EVIDENCE.md#e016--studio-code-port-verification)
+
+## D036 — Pin and lint exceptions for the ported code
+
+**User direction** · 2026-11-30
+
+Three pins are exceptions to the two-week rule in [D032](#d032--review-codebase-health-after-each-layer-stage). `livekit-plugins-sarvam` 1.9.0, released 2026-11-25, requires `livekit-agents` 1.9.0, which the runtime already pins. `pyyaml` 6.0.4 and `pydantic` 2.14.4 stay at the versions already locked. The other new pins were all released before 2026-11-16: `fastapi` 0.163.1, `uvicorn` 0.54.0, `httpx` 0.28.1, and the `uv_build` 0.13.8 backend, which installs `voice_runtime` into the environment. In the ported folders, ruff ignores UP042, E741, B033, B007, UP041, and UP012 until a later cleanup clears them. UP042 stays unapplied because `StrEnum` changes `str()` output. B008 allows `fastapi.Depends` and the Studio's `auth.require` dependency factory. The UP006, UP035, and UP045 annotation fixes were applied as a separate commit. [Ruff settings](runtime/pyproject.toml)

@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-01-media
-version: 9
-content_sha256: 22dbdf7f6980c896e1b45f42f47383f944fc3626859f1a9719330ffbfa2cf9e2
+version: 10
+content_sha256: 17853569bca332c8b4047489ac19e0d6891af64d9b55ac54ae15f683bf518414
 type: layer
 title: Layer 1 — Media and audio front end
 description: Browser and SIP transport, audio frames, track lifecycle, and media acceptance.
@@ -160,3 +160,5 @@ The joint media run added a standalone SDK caller and responder case. Both recei
 `./scripts/run-lab.ps1 -Gate impair` adds caller-only media faults behind the React Call button. An 8 s outage recovers with two-way audio in 320–450 ms after the link returns, and one track per direction remains. With the watchdog, the caller sees **Reconnecting audio** within 3.4 s, and a link that never returns ends the call with a retry message after about 20 s. Before the watchdog, the UI showed **Connected** over 17–45+ s of dead air. One of 24 earlier link-drop runs replayed a 100 ms burst of the previous reply after recovery. It has not recurred since, and its cause is unconfirmed. See [E011](TEST-EVIDENCE.md#e011--react-call-link-drop-before-the-watchdog) and [E012](TEST-EVIDENCE.md#e012--react-call-media-watchdog).
 
 The same gate shapes the caller's media in both directions with pinned `netem` profiles and splits each round trip into legs. Under 60 ± 40 ms jitter, round trips took 260–610 ms. Under about 4.9% burst loss, they took 90–170 ms until the caller-to-agent leg rose to about 0.9 s on later exchanges. At a 64 kbit/s cap, the agent-to-caller leg settled at 1.16–1.21 s. The [exit criteria](#launch-exit-criteria) give both media legs one shared 200 ms p95 budget. Jitter and the 64 kbit/s cap miss it on every shaped exchange, and burst loss misses it once the delay rises. These figures include marker detection at each receiver, so they bound the media legs from above rather than splitting the budget. See [E015](TEST-EVIDENCE.md#e015--shaped-caller-media-bandwidth-jitter-and-burst-loss).
+
+The [studio port](DECISIONS.md#d035--reuse-the-nammakural-studio-code) moved the probe and the console server to `runtime/src/voice_runtime/media/` with no logic change, and the default gate passed afterward ([E016](TEST-EVIDENCE.md#e016--studio-code-port-verification)). Two Layer 1 items are open from the port. `media/console.py` imports the trace filter from `studio_platform/console_trace.py`, a Layer 1 to Layer 4 dependency that ends when Studio auth replaces the console's access-code handlers. The Studio UI vendors livekit-client 2.15.8, while the console uses 2.25.0. Converge on one client in the redesign.

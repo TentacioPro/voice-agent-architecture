@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 13
-content_sha256: aa8c90798e7ec4c2eb6f00b2f3e273eba8c290c26c45ba20ef2e0714b83298b9
+version: 14
+content_sha256: 6f4a214c559d213994e631769ebc47bfcb574fee56d00a90973cf7844a6bf00a
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -21,6 +21,7 @@ sections:
   e013--lint-gate-and-console-hooks-fix: Ruff and ESLint results, the React hooks fixes, and the Layer 1 lab rerun.
   e014--lab-in-use-refusal: The lab script refusing to start against another session's running stack.
   e015--shaped-caller-media-bandwidth-jitter-and-burst-loss: Pinned netem profiles on the caller's media, per-direction delay, and two open findings.
+  e016--studio-code-port-verification: Lint, imports, relocated data paths, and the Layer 1 gate after the studio port.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -222,6 +223,18 @@ Open findings:
 Two harness defects surfaced and are fixed. With a 1 s reply, the responder counted the tail of the previous caller marker as a new marker and fell out of step. From exchange 2 on, it now needs 200 ms of quiet first. Separately, the responder left the room right after its last reply while that reply was still queued at 64 kbit/s, so the test now keeps one spare exchange. The joint media gate passed after the responder change: `10 passed, 7 deselected in 30.02s`. Three earlier gate attempts were refused because this session's own hand-started lab stack was still running ([D033](DECISIONS.md#d033--run-one-lab-at-a-time)).
 
 Not covered here: forced TURN/TLS, Wi-Fi-to-mobile handoff, physical devices, the shortened 10 s retry state, and the hosted cascade.
+
+## E016 — Studio code port verification
+
+**2026-11-30** · Ported nammakural-studio `58a8f0f` on branch `port/studio-code` in two commits: `5e9b794` for the structure and `4feee8a` for the annotation syntax. [D035](DECISIONS.md#d035--reuse-the-nammakural-studio-code) · [D036](DECISIONS.md#d036--pin-and-lint-exceptions-for-the-ported-code)
+
+- **Lint.** `uv run --locked ruff check` passed after each change set, and `npm --prefix runtime/web run lint` passed.
+- **Imports.** All 48 `voice_runtime` modules imported, with `STUDIO_DB_PATH` pointed at a scratch folder. The relocated data resolved: the civic engine loaded its config, the resolver read 38 districts, and the helpline knowledge base loaded 7 entries. Through FastAPI's test client, the Studio API returned 200 for `/`, `/call`, `/assets/app.js`, `/studio-config.json`, and `/v1/openapi.json`.
+- **Source diff.** Before the annotation commit, the ported Python differed from `58a8f0f` only in imports, path constants, and run-line docstrings. The Studio UI and data files are byte-identical. The unused golden-case file was left out.
+- **Layer 1 lab.** `./scripts/run-lab.ps1 -Gate layer1` gave `8 passed, 6 skipped, 3 deselected in 22.93s`. The skipped cases are the impair cases, which need the overlay. The run included the React caller and operator call through the moved `media/console.py`.
+- **Worker image.** The image built, and the entrypoint at `voice/worker.py` started and stopped on missing configuration, as expected without secrets.
+
+Not verified, because the prototype's tests were not ported: the Studio API's other routes, including auth, versions, the publish check's other rules, calls, snapshots, cases, and audit; post-call outbox delivery, retries, and the sweeper; both civic agents' turn behavior; the studio worker and recorder on a live Sarvam call; the evals runner, which has no suites; and the Studio UI in a browser. The impair gate did not run, because no media or watchdog logic changed.
 
 ## Record the next run
 
