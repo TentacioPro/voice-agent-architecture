@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-03-context
-version: 7
-content_sha256: 791cb3d883b9722e32826f1fd601c0c84de9603e5f8c912537de25304ea44939
+version: 8
+content_sha256: 8766d256bac660f8e0869492444378bed169bd49926613017d8334db511dfce9
 type: layer
 title: Layer 3 — Shared context, workflow and actions
 description: Typed speech evidence, conversation memory, workflow policy, durable actions, and the civic grievance launch workflow.
@@ -10,6 +10,7 @@ sections:
   workflow-and-tool-policy: Permissions, exact confirmations, idempotency, and reconciliation.
   regression-targets: Stale lookups, uncertain writes, bilingual data, and handoff.
   layer-3-state-api: GrievanceSession, the snapshot Layer 2 reads, its routing data, and how to run its checks.
+  vocabulary-sources: The planned open-dataset pipeline for keyterms, aliases, and pronunciations, its licences, and its gate.
   civic-grievance-launch-workflow: Language profiles, routing, typed fields, location, uploads, draft saving, and the closing receipt.
   emergency-path: Emergency button, detection, prerecorded guidance, and caller control.
   caller-access-and-data-rules: Service identity, adult pilot, sign-in, consent, Aadhaar, and third-party data.
@@ -88,6 +89,27 @@ Re-import the research data from a local NammaKural clone, which is only read:
 ```powershell
 uv run --locked python scripts/import_tn_research.py --repo D:/NammaKural
 ```
+
+## Vocabulary sources
+
+Planned under [D048](DECISIONS.md#d048--open-dataset-vocabulary-pipeline); nothing is built yet. An offline builder turns open datasets and the project's own calls into **candidate** vocabulary packs. A candidate becomes a versioned pack only through the gate below ([D045](DECISIONS.md#d045--vocabulary-as-versioned-data), [D046](DECISIONS.md#d046--gated-improvement-loop)).
+
+| Source | What it gives | Licence |
+|---|---|---|
+| LGD (Local Government Directory) | Official codes for districts, local bodies, and villages, and their names. This fills `lgd_code` and lets routing report a real jurisdiction check. | Government open data; confirm the terms before import |
+| Wikidata | Labels and aliases for places, departments, and schemes, in Tamil and English | CC0 |
+| AI4Bharat Aksharantar | Word pairs for transliterating between Tamil script and romanized Tamil | Confirm before import |
+| Google Dakshina | Tamil romanization pairs, as a second transliteration source | Confirm before import |
+| AI4Bharat IndicVoices | Tamil speech for WER sets and spoken variants of place and issue words | Confirm before import |
+| The project's own calls | Misheard words, reviewer corrections, and failures, through the [D046](DECISIONS.md#d046--gated-improvement-loop) loop | Project data under the privacy rules; redacted |
+
+OpenStreetMap-derived data is ODbL share-alike, so it stays in a separate pack and is never merged into the others.
+
+- **Provenance.** Every entry records its source, licence, version or retrieval date, and how it was transformed, as in the research data's manifest.
+- **Uses.** Packs feed three things: per-call speech-to-text keyterms for the current goal, entity aliases for the router, and TTS pronunciations for place and office names.
+- **Role.** Understanding stays LLM first. A pack only adds candidates and hints. It never blocks a field, a place, or a route, and safety lists stay recall first and escalate only.
+- **Gate.** A pack ships only when its paired tests pass and a WER comparison on held-out speech shows a gain with no new false matches. It is then pinned per agent version, and the snapshot's `versions` records it.
+- **Order.** LGD comes first, because it closes the jurisdiction-code gap. Wikidata aliases and transliteration follow, then IndicVoices WER sets, then call-derived candidates.
 
 ## Civic grievance launch workflow
 

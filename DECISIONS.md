@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 14
-content_sha256: c776f8f439a2e4c2699634808b8ff97e04bb77601a38f4c84575977225fe5a73
+version: 15
+content_sha256: cfaf5c271e4fab7e2feed74cd287401045b07ec66b44317ceed6c7befc52e914
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -53,6 +53,7 @@ sections:
   d045--vocabulary-as-versioned-data: Per-profile vocabulary with paired checks and recall-first safety lists.
   d046--gated-improvement-loop: Failures and corrections become versioned candidates behind the publish gate.
   d047--audit-corrections-to-the-layer-3-seam: Emergency wording, consent, frozen seals, and the seam's shape.
+  d048--open-dataset-vocabulary-pipeline: Offline candidate packs from LGD, Wikidata, Aksharantar, Dakshina, IndicVoices, and calls.
 ---
 
 # Decision log
@@ -375,3 +376,21 @@ Failures from calls, reviewer corrections, and misheard words become candidate f
 - **Seam shape.** Goals carry `speech` and `template_id`. Snapshots carry `turn_id`, `agent_version`, `language`, and versions, which are also stored in the draft. Speakable facts carry per-language labels from data and a `grounding` flag, which is false for the caller's raw words. `fallback_prompt` renders from a per-language template table (`assets/config/prompts/civic_prompts.yaml`).
 - **Concurrency and time.** `apply()` serializes turns with a per-session lock and checks the revision again after the classifier. Grace deadlines use wall-clock time.
 - **Smaller fixes.** The spoken location starts after the intent's words. `voice/recorder.py` scrubs with the locale's number words. The locale is version 2.2.0, with the near-miss seal spellings removed. `hot_reload_vocab` and `_oov_diffs` were deleted from the orchestrator.
+
+## D048 — Open-dataset vocabulary pipeline
+
+**User direction** · 2026-11-30 · Planned; not built.
+
+An offline builder produces candidate vocabulary packs from open datasets and the project's own calls. Packs feed three things: per-call speech-to-text keyterms, entity aliases, and TTS pronunciations. Understanding stays LLM first. Vocabulary assists and never gatekeeps, so a word missing from a pack never blocks a field or a route.
+
+- **Sources.** The builder draws on five sources:
+  - **LGD**, for official jurisdiction codes. This closes the `lgd_code` gap from [D041](#d041--the-layer-3-state-api-and-the-rules-it-owns).
+  - **Wikidata**, for CC0 labels and aliases.
+  - **AI4Bharat Aksharantar** and **Google Dakshina**, for transliteration between Tamil and romanized Tamil.
+  - **AI4Bharat IndicVoices**, for WER sets and spoken variants.
+  - **The project's own calls**, through the improvement loop in [D046](#d046--gated-improvement-loop).
+- **Licences.** Every entry records its source and licence. Check each dataset's terms before import. Keep OpenStreetMap-derived data separate, because ODbL is share-alike.
+- **Gate.** A pack ships only after its paired tests and a WER comparison show a gain with no new false matches. It is then pinned per agent version ([D045](#d045--vocabulary-as-versioned-data), [D046](#d046--gated-improvement-loop)).
+- **Order.** This is the next Layer 3 follow-up, LGD first.
+
+[Vocabulary sources](03-shared-context-workflow-and-actions.md#vocabulary-sources)
