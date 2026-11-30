@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 11
-content_sha256: 3d6899afce317e5a1b45c4a9a0f94aa2e5587e66671feb92641abb5464c82028
+version: 14
+content_sha256: c776f8f439a2e4c2699634808b8ff97e04bb77601a38f4c84575977225fe5a73
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -46,6 +46,13 @@ sections:
   d038--sarvam-as-the-provider-baseline: Sarvam STT, LLM, and TTS replace the earlier vendor candidates for the Tamil launch.
   d039--tamil-nadu-research-data-as-layer-3-data: Provenance, review status, and which golden-case expectations carry over.
   d040--layer-order-cycle-and-completion-levels: Layer 3, 2, 4 order, the per-layer cycle, gate tiers, and built, lab-complete, and production-complete.
+  d041--the-layer-3-state-api-and-the-rules-it-owns: GrievanceSession owns consent, revisions, confirmations, routing, and the emergency verdict.
+  d042--layer-3-implementation-choices: Legacy mode, general review, the data crosswalk and overlay, and the prune.
+  d043--conversation-level: Scripted, guided, or open wording; exact speech always templated.
+  d044--engine-and-definition-split: A domain-neutral session engine with the civic workflow as a plug-in.
+  d045--vocabulary-as-versioned-data: Per-profile vocabulary with paired checks and recall-first safety lists.
+  d046--gated-improvement-loop: Failures and corrections become versioned candidates behind the publish gate.
+  d047--audit-corrections-to-the-layer-3-seam: Emergency wording, consent, frozen seals, and the seam's shape.
 ---
 
 # Decision log
@@ -305,3 +312,66 @@ Bring the research data from NammaKural branch `voice/grievance-e2e-flow-v1` in 
 **User direction** · 2026-11-30
 
 Work the layers in the order 3, 2, 4, then the remaining Layer 1 pieces and the cross-layer flows. Layer 3 needs no lab or providers, the research data feeds it, and the Layer 2 turn contract depends on it. Each layer goes through one cycle: prune what the design drops, reshape to the layer's seams, write red-first gates that are proven to fail on their bug, implement until green, then close with the codebase-health review, Update md file system, and a commit. Gates follow Layer 1's four tiers: every change, lab, staging, and human. A layer is **built** when its launch section exists in code, **lab-complete** when every deterministic and lab gate is green and stable over 10 runs with a clean health review, and **production-complete** when its staging and human gates are met on the pinned build with the required sample sizes. The demo and deck need every layer lab-complete plus a hosted run of each flow. Launch needs production-complete. [Completion status](STATE.md#layer-completion)
+
+## D041 — The Layer 3 state API and the rules it owns
+
+**User direction** · 2026-11-30
+
+Layer 3 exposes one revisioned state API, `GrievanceSession` in `workflow/civic/session.py`, and it is the only owner of a call's state. Layer 2 sends text and checked slot readings to `apply(evidence, expected_revision)` and reads an immutable snapshot: the draft revision, field status (missing, ambiguous, tentative, valid, confirmed), the next goal, place candidates, the facts allowed in speech, the routing result with its source, and the emergency verdict. A write against an older revision raises `StaleRevision` and changes nothing. The ported orchestrator delegates to it so today's callers keep working, with no other orchestrator refactor this cycle.
+
+- **Consent** belongs to the session: pending, granted, or refused. Nothing is recorded before consent. “சொல்லுங்க” (go ahead) is not consent, an ambiguous answer asks again, and a refusal wipes the session and its draft.
+- **Confirmation** is `confirm(revision, source)` with source `screen` or `spoken`. At most one screen confirmation counts per revision, so a seal always needs at least one spoken confirmation. This rule moves from `voice/agents/civic.py` to Layer 3.
+- **Jurisdiction.** `lgd_code` stays `None` because the research data has no official jurisdiction codes, and routing reports `jurisdiction_check: not_available`. Routing never claims a jurisdiction check it cannot do.
+- **Store.** SQLite sits behind a `DraftStore` interface until Postgres arrives with Layer 4.
+- **Checks.** The acceptance checks live under `runtime/tests/acceptance/layer3/` with the `layer3` marker. An approved check is not edited without asking.
+
+This applies [D025](#d025--tamil-nadu-civic-grievance-launch-workflow), [D026](#d026--emergencies-bypass-the-agent), [D027](#d027--caller-access-consent-and-honest-closing), [D037](#d037--flow-driven-conversational-turns), and [D039](#d039--tamil-nadu-research-data-as-layer-3-data). [Layer 3 state API](03-shared-context-workflow-and-actions.md#layer-3-state-api) · [E019](TEST-EVIDENCE.md#e019--layer-3-checks-red-on-the-ported-code) · [E020](TEST-EVIDENCE.md#e020--layer-3-checks-green)
+
+## D042 — Layer 3 implementation choices
+
+**Implementation choice** · 2026-11-30 · Proposed in this cycle; open to review.
+
+- **Legacy mode.** The orchestrator's sessions run in `legacy` mode: the ported declarative flow still picks the next goal, while consent, the revision, the confirmation ledger, the emergency verdict, Aadhaar redaction, and draft storage go through the session. The emergency hold applies only on the new seam, because the legacy flow speaks its own guidance and has no hold step. Layer 2's cycle moves callers to the seam and removes legacy mode.
+- **General review.** An issue outside the 17 maintained schemas is kept as `general_review` with the caller's words, asks only for location and detail, and routes to review ([D025](#d025--tamil-nadu-civic-grievance-launch-workflow)).
+- **Next field.** With an intent known, the next field follows its research schema: a required identifier for the selected channel first (for example the EB service connection number), then a landmark when only the town was named and no identifier locates the premises, then the remaining required slots. Aadhaar is never asked.
+- **Data crosswalk.** Each route channel ID maps to one directory row, so a route acts only through a confirmed, unflagged row. `nhai_1033` and `mtc_whatsapp` have no row and resolve from their contract as tell-the-citizen. Contracts prefixed `gcc_`, `cmwssb_`, and `ccmc_` apply only to their own local body.
+- **Overlay.** Layer 3 keeps its own additions in `tn_research/layer3_overlay.json`, apart from the imported files: extra keywords (for example “pallam” for a pothole), generic landmarks, road-name and road-class phrases, district and village qualifiers, and locative words.
+- **Emergency keywords.** Six Tanglish electrical-hazard phrases were added to `P0_ELECTRICAL_HAZARD`, such as “current kambi” and “shock adikkuthu”. They were approved on 2026-11-30 as locale vocabulary, each with a paired check ([D045](#d045--vocabulary-as-versioned-data)).
+- **Prune.** `turn_coordinator.py`, `mcp_and_tools.py`, and `tool_engine.py` were removed. The two lookups are now direct calls. `TurnResult`'s audio-era fields and `KeytermSink` stay until Layer 2's cycle, to keep the delegation thin.
+- **Ignored data.** `runtime/.gitignore` ignored every `data/` folder, so the ported `workflow/civic/assets/data/` files were never tracked, and a fresh clone's resolver would have abstained. The pattern is now `/data/`. `runtime/.gitattributes` marks `tn_research/**` as `-text`, so the manifest's hashes hold on Windows clones with `core.autocrlf`.
+
+## D043 — Conversation level
+
+**User direction** · 2026-11-30
+
+Each published agent sets a conversation level: **scripted** (every reply from templates), **guided** (the default: the LLM words routine replies and clarifications under the turn contract), or **open** (wider wording within the same contract). At every level, exact speech is templated: consent, read-back, the seal step, the receipt, and emergency and safety prompts. The seal stays in code. Studio exposes the level, and the publish gate evaluates the agent at its level. In the Layer 3 seam, each goal says whether its speech is `template` or `llm` and names its `template_id`. [D037](#d037--flow-driven-conversational-turns) · [Layer 3 state API](03-shared-context-workflow-and-actions.md#layer-3-state-api)
+
+## D044 — Engine and definition split
+
+**User direction** · 2026-11-30
+
+The workflow runtime separates a domain-neutral engine from the agent's definition. The engine owns consent, revisions, the confirmation ledger, emergency handling, redaction, storage, and scripted speech. A domain plug-in supplies how an utterance is read, the field schema, and routing. `workflow/protocol.py` defines `SessionProtocol` and `DomainPlugin` now, with the civic grievance workflow as the first plug-in (`research.CivicPlugin`). The full split of the engine from the civic code lands with Layer 2.
+
+## D045 — Vocabulary as versioned data
+
+**User direction** · 2026-11-30
+
+Vocabulary is versioned data per language profile: keywords, consent words, emergency rules, the negation and tense wording, seal phrases, labels, and templates. Each addition to an emergency or consent list ships with a paired check: it must fire on a real case and must not fire on a sentence that uses the same words without that meaning. Safety lists are recall first and escalate only: suppression wording must be narrow, a suppressed mention asks whether there is danger now, and with no suppression wording nothing is suppressed. The six Tanglish electrical-hazard phrases from [D042](#d042--layer-3-implementation-choices) are approved on this basis. Each snapshot and stored draft records the locale, vocabulary, research data, overlay, and prompt versions that produced it.
+
+## D046 — Gated improvement loop
+
+**User direction** · 2026-11-30
+
+Failures from calls, reviewer corrections, and misheard words become candidate fixtures or vocabulary additions. They ship only as new versions through the publish gate, with their paired checks. Nothing changes a live agent or a running call. [D045](#d045--vocabulary-as-versioned-data) · [Layer 4 platform](04-security-observability-and-release.md#agent-platform-and-studio)
+
+## D047 — Audit corrections to the Layer 3 seam
+
+**User direction** · 2026-11-30 · From a read-only architecture audit of the Layer 3 cycle.
+
+- **Emergency wording.** A negator counts only next to the hazard word, and a doubled negator (“no no”) is an interjection. Bare “was”, “were”, “had”, and “is out” are no longer markers. A past marker must share the hit's clause. An over marker may sit in that clause or the next one; the next-clause allowance keeps the approved past-tense checks, where “it was put out” follows in a second clause. A suppressed mention sets a `check_danger` goal that asks whether there is danger now. A yes triggers the emergency and a no clears it. The wording lives in the locale's `emergency_language`.
+- **Emergency state.** The verdict carries `new_this_turn`. Continuing after guidance clears the trigger. `answer_consent` runs the deterministic rules first, and an emergency hold or a danger check comes before the consent question.
+- **Consent.** Go-ahead and hesitation words (“சரி சொல்லுங்க”, “ok sollunga”, “sari pannunga”, “hmm ok”) ask again. The yes, no, and go-ahead lists moved to the locale's `consent_words`. “go ahead”, “pannunga”, and “பண்ணுங்க” left `affirmative_phrases`. The lists in `voice/agents/civic.py` stay open for Layer 2.
+- **Sealed drafts.** After the seal, a turn without a correction word changes nothing. A vaguer mention never replaces a precise, valid location. The seal is recorded only after its save succeeds; a failed save raises `DraftSaveFailed` and leaves the draft at the confirm step.
+- **Seam shape.** Goals carry `speech` and `template_id`. Snapshots carry `turn_id`, `agent_version`, `language`, and versions, which are also stored in the draft. Speakable facts carry per-language labels from data and a `grounding` flag, which is false for the caller's raw words. `fallback_prompt` renders from a per-language template table (`assets/config/prompts/civic_prompts.yaml`).
+- **Concurrency and time.** `apply()` serializes turns with a per-session lock and checks the revision again after the classifier. Grace deadlines use wall-clock time.
+- **Smaller fixes.** The spoken location starts after the intent's words. `voice/recorder.py` scrubs with the locale's number words. The locale is version 2.2.0, with the near-miss seal spellings removed. `hot_reload_vocab` and `_oov_diffs` were deleted from the orchestrator.

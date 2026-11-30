@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 15
-content_sha256: ce51acaa2ca68ce751b568613b9f3fe807b2f465c229e155b18a520afdebe74b
+version: 17
+content_sha256: 956914d8a87b39f75270465ed8decfc551a665a4c022ca457f96048343f7486d
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -24,6 +24,9 @@ sections:
   e016--studio-code-port-verification: Lint, imports, relocated data paths, and the Layer 1 gate after the studio port.
   e017--prototype-review-of-nammakural-studio: The prototype's own tests, evals, and an emergency-rule probe before the port.
   e018--main-after-merging-the-port: Fast-forward merges into main and the checks run there.
+  e019--layer-3-checks-red-on-the-ported-code: The Layer 3 acceptance checks failing on the ported code, by bug.
+  e020--layer-3-checks-green: Layer 3 checks, import, today's callers, lint, and the Layer 1 gate after the cycle.
+  e021--layer-3-audit-corrections: The audit's red checks, then green, with lint and the Layer 1 gate.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -252,6 +255,45 @@ These results describe the prototype's code before the port, not this repository
 ## E018 — Main after merging the port
 
 **2026-11-30** · Fast-forwarded `main` from `6648744` to `b8de45c` (`layer1-impairment-watchdog`) and then to `4ecf827` (`port/studio-code`), both with `--ff-only` and no conflicts. On `main`: `notebook_versions.py` checked 12 documents with no updates, ruff passed, ESLint passed, and `run-lab.ps1 -Gate layer1` gave `8 passed, 6 skipped, 3 deselected in 35.65s`. The 6 skipped cases are the impair cases, 3 more than before because `b8de45c` added the shaping profiles. The `impair` gate was not rerun on `main`.
+
+## E019 — Layer 3 checks red on the ported code
+
+**2026-11-30** · Branch `layer3-workflow` from `main` at `90a3f15`. The acceptance checks under `runtime/tests/acceptance/layer3/` ran against thin wrappers over the ported code: the session over the orchestrator, a store with one draft per session object that finalizes on disconnect, and no imported research data. Command: `uv run --locked pytest -q -m layer3 tests/acceptance/layer3`. Result: `56 failed, 34 passed, 12 errors in 1.26s`. [D041](DECISIONS.md#d041--the-layer-3-state-api-and-the-rules-it-owns)
+
+- **Emergency.** Negated and past mentions triggered P0 fire (`fire illa, street light dhaan problem`, `pona vaaram fire aachu, ippo illa`). The Tanglish live wire did not trigger. The classifier could not escalate past a suppression.
+- **Consent.** `சொல்லுங்க` and `solunga` granted consent. A refusal left the state `pending`. A turn before consent stored a draft.
+- **Lifecycle.** A disconnect finalized at once instead of starting the grace window. A second session for the same call created a second draft.
+- **Confirmation.** The draft reached the seal step without confirmations, and no `StaleRevision` existed.
+- **Routing.** 14 of 16 cases failed on local body, department, channel, level, or next slot. Route-06 and route-16 passed by coincidence.
+- **Aadhaar.** Redaction was labelled `gov_id` or `phone_spoken`, not Aadhaar. The service connection number was not kept as a field.
+- **Research data.** The 12 errors were the missing data files.
+
+These failures describe the ported code before this cycle.
+
+## E020 — Layer 3 checks green
+
+**2026-11-30** · The same branch, uncommitted, after the implementation. [D041](DECISIONS.md#d041--the-layer-3-state-api-and-the-rules-it-owns) · [D042](DECISIONS.md#d042--layer-3-implementation-choices)
+
+- **Layer 3 checks.** `102 passed` in 0.95–1.21 s, on all 10 of 10 consecutive runs and once more after the health-review fix. The 7 files cover the 16 routing cases, the lifecycle under a fake clock, confirmation, the emergency rules, Aadhaar, consent, and the research data.
+- **Import.** `scripts/import_tn_research.py --repo D:/NammaKural` verified the source SHA-256 at `b532d8c` and `d6a7928` and wrote identical files on a second run. The NammaKural working tree stayed clean.
+- **Today's callers.** All 8 modules that import the changed code imported cleanly. `pytest --collect-only` collected 119 tests. A scripted `CivicEngine` call (consent, streetlight, Tower Park, read-back, two `உறுதி`) reached `APPROVED` with one draft in the store. An emergency turn returned its verdict, and a withdrawal wiped the draft.
+- **Health-review fix.** On that legacy path, a seal after an earlier emergency raised `NotReady`, because the new emergency hold applied in legacy mode. The hold now applies only on the new seam. The same scripted call then reached `APPROVED`.
+- **Lint.** `uv run --locked ruff check` and `npm --prefix web run lint` both passed.
+- **Layer 1 gate.** `./scripts/run-lab.ps1 -Gate layer1` gave `1 failed, 7 passed, 6 skipped, 105 deselected` on two runs. Both times the failure was `test_layer_one_four_isolated_calls_carry_distinct_audio`, a tone timeout. Run alone against the lab three times, it passed twice and failed once. Its code path (`media/probe.py`, `tests/test_media_call.py`, compose, `uv.lock`) is unchanged from `main`, so this is recorded as an intermittent lab failure on this host and is not attributed to the change. On a scratch worktree of `main` at `90a3f15`, the same case failed 3 of 3 runs (`1 failed, 16 deselected` each), so the failure predates this branch. The 6 skipped cases are the impair cases.
+
+Not verified: the live LiveKit path through `voice/agents/civic.py`, which still decides consent and screen confirmations itself; the Studio API's case views on drafts written by the session; resuming a legacy-mode session in a new worker, which restores slots and the revision but not the old flow's other flags; Postgres; and the six Tanglish emergency keywords' false-positive rate on real calls.
+
+## E021 — Layer 3 audit corrections
+
+**2026-11-30** · Branch `layer3-workflow`, before the commit. [D043](DECISIONS.md#d043--conversation-level) through [D047](DECISIONS.md#d047--audit-corrections-to-the-layer-3-seam)
+
+- **Red first.** New check files `test_emergency_wording.py`, `test_sealed_draft.py`, `test_fallback_prompts.py`, `test_seam_contract.py`, and `test_recorder_redaction.py`, plus two new cases in `test_consent.py`. No approved check was edited. Against the code from E020, with only the new names stubbed: `37 failed, 114 passed`. The live-danger wordings were suppressed. Go-ahead phrases granted consent. A vague mention after the seal unsealed the draft. A failed save still sealed. Two overlapping turns both wrote. Intent words entered the spoken location. The recorder missed Tamil and Tanglish spoken Aadhaar. Templates, labels, versions, and the plug-in protocol did not exist. Five of the six paired hazard phrases already passed; “kambi keela” failed until “sari pannitanga” became an over marker.
+- **Green.** `uv run --locked pytest -q -m layer3 tests/acceptance/layer3`: `151 passed` on all 10 of 10 runs, in 1.2–2.0 s.
+- **Today's callers.** All 8 importing modules loaded. The scripted `CivicEngine` call reached `APPROVED`, and so did a seal after an earlier emergency.
+- **Lint.** `uv run --locked ruff check` and `npm --prefix web run lint` passed.
+- **Layer 1 gate.** `./scripts/run-lab.ps1 -Gate layer1`: `1 failed, 7 passed, 6 skipped, 154 deselected in 34.67s`. The one failure is again `test_layer_one_four_isolated_calls_carry_distinct_audio`, which also fails on `main` on this host ([E020](#e020--layer-3-checks-green)). The 6 skipped cases are the impair cases.
+
+Not verified: the live path through `voice/agents/civic.py`, which still uses its own consent list and sends screen confirmations as a spoken “உறுதி”; the classifier on `answer_consent`, which runs only the deterministic rules because it is synchronous; the prompt templates' wording with a Tamil reviewer; and the danger-check reply words on real calls.
 
 ## Record the next run
 

@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-03-context
-version: 4
-content_sha256: 40673743070bb283c1766df6d4f1ad76c66dc8e7e85064bcfd1b5d38460eb65e
+version: 7
+content_sha256: 791cb3d883b9722e32826f1fd601c0c84de9603e5f8c912537de25304ea44939
 type: layer
 title: Layer 3 — Shared context, workflow and actions
 description: Typed speech evidence, conversation memory, workflow policy, durable actions, and the civic grievance launch workflow.
@@ -9,6 +9,7 @@ sections:
   context-shared-by-both-engines: Transcript evidence, normalization, validation, and memory.
   workflow-and-tool-policy: Permissions, exact confirmations, idempotency, and reconciliation.
   regression-targets: Stale lookups, uncertain writes, bilingual data, and handoff.
+  layer-3-state-api: GrievanceSession, the snapshot Layer 2 reads, its routing data, and how to run its checks.
   civic-grievance-launch-workflow: Language profiles, routing, typed fields, location, uploads, draft saving, and the closing receipt.
   emergency-path: Emergency button, detection, prerecorded guidance, and caller control.
   caller-access-and-data-rules: Service identity, adult pilot, sign-in, consent, Aadhaar, and third-party data.
@@ -22,7 +23,7 @@ sections:
 
 [Notebook home](README.md) · [Current state](STATE.md) · [Architecture diagram](../voice-agent-architecture.html) · [Layer 2](02-call-runtime-and-voice-engines.md) · [Layer 4](04-security-observability-and-release.md)
 
-**Status:** Design only. The civic grievance launch workflow, emergency path, caller access rules, and retrieval design were planned on 2026-11-30. The typed context service, workflow authorization, draft store, and durable tool ledger remain open implementation work. The [studio port](DECISIONS.md#d035--reuse-the-nammakural-studio-code) added the prototype's civic core, petition draft, safety guard, privacy firewall, and post-call outbox under `runtime/src/voice_runtime/workflow/`, unchanged and not yet aligned with this design.
+**Status:** Built, with its deterministic checks green on branch `layer3-workflow`, 2026-11-30. The [Layer 3 state API](#layer-3-state-api) owns consent, typed fields, the draft revision, confirmations, routing from the imported research data, the emergency verdict, and Aadhaar redaction. Drafts sit in SQLite behind a store interface, and the ported orchestrator delegates to the API. Still open: uploads and document extraction, retrieval, location conflicts from photo GPS, the durable tool ledger, Postgres, and the post-call outbox's dependency on Layer 4. [D041](DECISIONS.md#d041--the-layer-3-state-api-and-the-rules-it-owns) · [E020](TEST-EVIDENCE.md#e020--layer-3-checks-green)
 
 ## Context shared by both engines
 
@@ -50,6 +51,43 @@ Permit approved knowledge lookups and read-only browsing. Treat retrieved conten
 - **Duplicate or uncertain write.** Simulate a timeout after commit. Reconcile and prove the action occurred at most once.
 - **Bilingual data quality.** Exercise dates, names, numbers, and negation across scripts, accents, and mid-sentence language changes. Score critical fields separately from transcript WER.
 - **Failed lookup or authorization.** Give the caller an accurate next step. Carry verified context into a human handoff when available.
+
+## Layer 3 state API
+
+`GrievanceSession` (`runtime/src/voice_runtime/workflow/civic/session.py`) is the only owner of a call's state. [D041](DECISIONS.md#d041--the-layer-3-state-api-and-the-rules-it-owns) · [D042](DECISIONS.md#d042--layer-3-implementation-choices)
+
+```text
+Layer 2 ── apply(TurnEvidence, expected_revision) ──▶ GrievanceSession ──▶ Snapshot
+           confirm(revision, screen|spoken)            │  consent, fields, revision, ledger
+           answer_consent / withdraw_consent           │  routing (research.py), emergency
+           continue_after_emergency                    ▼
+                                         DraftStore (SQLite now, Postgres with Layer 4)
+                                         DraftLifecycle: disconnect → 10 s grace → finalize once
+```
+
+- **Snapshot.** Draft ID and revision; consent (pending, granted, refused); each field's status and source; the next goal (consent, emergency hold, ask a field, disambiguate, confirm, closing); place candidates; the facts allowed in speech, which leave out phone, name, and any redacted value; the routing result with its data references; the emergency verdict, including why a mention was suppressed; the confirmation count for the current revision; the lifecycle; and the redactions applied on the last turn.
+- **Revisions.** Any change of field values bumps the revision. A reading or confirmation for an older revision raises `StaleRevision`. Confirmations are kept per revision, so a correction leaves the new revision unconfirmed. A seal needs two confirmations of one revision, at most one from the screen.
+- **Consent.** Nothing is stored before consent. Only a short, clear yes grants it. “சொல்லுங்க” and “பண்ணுங்க” ask again, and so does an answer with both a yes and a no. A refusal deletes the draft and its revisions. Emergency rules still run before consent and after a refusal.
+- **Lifecycle.** The draft row is unique per call. A disconnect starts the 10 s grace window once. A reconnect, or a new worker opening the same call, resumes the same draft and cancels finalization. **End call** finalizes at once. Finalizing is idempotent and records `ready_for_review` for a sealed draft, otherwise `incomplete`.
+- **Routing.** `research.py` reads the utterance into an intent, a place, the spoken location, whether that location is more precise than a town, and the road class. Places are chosen local-body names first, then district names, then sub-areas, then by earliest mention. A route is `resolved` only when the intent route is confirmed and a confirmed, unflagged channel backs it; otherwise it is `review`. No result has an LGD code, and every result reports `jurisdiction_check: not_available`.
+- **Next field.** A required identifier for the selected channel comes first, then a landmark when only the town was named, then the schema's other required slots. An issue with no maintained schema goes to general review.
+- **Emergency.** Rules match on word boundaries and run first on every turn and every consent answer. A hit is suppressed as `negated` only when a negator sits next to the hazard word. It is suppressed as `past` only when a past marker shares its clause and an over marker sits in that clause or the next. A suppressed hit asks whether there is danger now (`check_danger`). A classifier can escalate but never suppress. A trigger holds the draft until the caller chooses to continue, which clears it. The wording is locale data ([D045](DECISIONS.md#d045--vocabulary-as-versioned-data)).
+- **Speech.** Each goal says whether its speech is `template` or `llm` and names its `template_id` ([D043](DECISIONS.md#d043--conversation-level)). `fallback_prompt(goal)` renders that template from `assets/config/prompts/civic_prompts.yaml` in the call's language profile, filling the read-back from the session's own labels. It is the exact speech for consent, read-back, the receipt, and safety, and Layer 2's fallback when the LLM misses its deadline ([D037](DECISIONS.md#d037--flow-driven-conversational-turns)). Speakable facts carry per-language labels and a `grounding` flag, which is false for the caller's raw words.
+- **Sealed drafts.** After the seal, a turn without a correction word changes nothing, and the seal exists only once it is saved ([D047](DECISIONS.md#d047--audit-corrections-to-the-layer-3-seam)).
+- **Provenance.** Each snapshot and stored draft carries `turn_id`, `agent_version`, and the locale, vocabulary, research data, overlay, and prompt versions ([D045](DECISIONS.md#d045--vocabulary-as-versioned-data)). `workflow/protocol.py` defines the generic `SessionProtocol` and `DomainPlugin`, with the civic workflow as the first plug-in ([D044](DECISIONS.md#d044--engine-and-definition-split)).
+- **Legacy mode.** The orchestrator's sessions keep the ported flow's goals until Layer 2 moves to the seam. Layer 2 still decides consent with its own word list and still sends a screen confirmation as the spoken word “உறுதி”. So the consent and screen rules hold on the live path only after that move.
+
+Run the checks from `runtime/`. They need no lab or providers:
+
+```powershell
+uv run --locked pytest -q -m layer3 tests/acceptance/layer3
+```
+
+Re-import the research data from a local NammaKural clone, which is only read:
+
+```powershell
+uv run --locked python scripts/import_tn_research.py --repo D:/NammaKural
+```
 
 ## Civic grievance launch workflow
 
@@ -102,12 +140,16 @@ Emergencies interrupt the draft flow. [D026](DECISIONS.md#d026--emergencies-bypa
 
 - **First workflow fixture.** A Tamil–English grievance with a spoken location correction and a supporting photo. The correction replaces the earlier value, conflicting evidence is surfaced, the route is justified by a versioned source, and an unexpected hang-up leaves exactly one recoverable draft.
 - **Combined fixture.** A Tamil–English caller reports an immediate danger mid-grievance, reconnects after 6 s, and uploads a photo whose GPS conflicts with the spoken location. The emergency guidance plays immediately, the reconnect preserves exactly one draft, and the location conflict remains visible for review. The closing message gives the internal draft reference and explains the next step. The cross-layer checks are in the [Layer 4 combined acceptance gate](04-security-observability-and-release.md#combined-acceptance-gate).
+- **Layer 3 acceptance checks.** `runtime/tests/acceptance/layer3/` covers the 16 routing cases, the draft lifecycle under a fake clock, revision-bound confirmation, the emergency rules in Tamil, English, and Tanglish, Aadhaar redaction, consent, and the research data's provenance. Each file's docstring names the bug it catches. [E019](TEST-EVIDENCE.md#e019--layer-3-checks-red-on-the-ported-code) · [E020](TEST-EVIDENCE.md#e020--layer-3-checks-green)
 - **Open from the studio port.** `workflow/postcall/` imports the Studio database and case transitions from `studio_platform/studio/`, a Layer 3 to Layer 4 dependency. Move the case store into `workflow/` in the redesign. Post-call outbox delivery, retries, and the sweeper are unverified ([E016](TEST-EVIDENCE.md#e016--studio-code-port-verification)).
-- **Next data.** The Tamil Nadu research data becomes versioned Layer 3 data and seed acceptance checks. See [Tamil Nadu research data](#tamil-nadu-research-data).
+- **Research data.** Imported on 2026-11-30 into `assets/data/tn_research/2026-11-29/` with `MANIFEST.json`. See [Tamil Nadu research data](#tamil-nadu-research-data).
 
 ## Tamil Nadu research data
 
-From NammaKural branch `voice/grievance-e2e-flow-v1`, assessed on 2026-11-30. Import it with provenance and keep it under the directory owner's review. [D039](DECISIONS.md#d039--tamil-nadu-research-data-as-layer-3-data)
+From NammaKural branch `voice/grievance-e2e-flow-v1`, assessed and imported on 2026-11-30 by `runtime/scripts/import_tn_research.py`. The manifest records each file's repository, commit, path, source and output SHA-256, `checked_on` date, and transforms. The data stays under the directory owner's review. [D039](DECISIONS.md#d039--tamil-nadu-research-data-as-layer-3-data) · [D042](DECISIONS.md#d042--layer-3-implementation-choices)
+
+- **Districts.** The 47 spellings map to the 38 district names, and each row keeps `district_raw`. Theni-Allinagaram is a municipality's name; its 6 rows map to Theni. The 4 Tiruppattur rows are Ambur, Jolarpet, Tirupathur, and Vaniyambadi, all in Tirupathur district. The 44 statewide rows have no district.
+- **Review.** The 35 unconfirmed channels and 17 unconfirmed routes go to review. The road-damage split turns the draft's 85 routes into 95. 26 of the 35 unconfirmed channels are district “Monday grievance day” rows that cite `tiruvallur.nic.in` for districts other than Tiruvallur; they are also flagged `source_mismatch`. The 60 of 132 form fields with no known `required` flag stay `unknown`.
 
 | File | Contents | Quality | Use |
 |---|---|---|---|
@@ -121,5 +163,5 @@ From NammaKural branch `voice/grievance-e2e-flow-v1`, assessed on 2026-11-30. Im
 
 Observed in the prototype before the port ([E017](TEST-EVIDENCE.md#e017--prototype-review-of-nammakural-studio)), so they apply to the ported `workflow/civic` code until fixed:
 
-- The emergency rules match keywords on word boundaries without negation or tense. A past fire that is now out and “fire illa, street light dhaan problem” both trigger P0 fire. The acceptance checks need negated and past-tense cases in every language profile.
-- The consent word list accepts “சொல்லுங்க” (go ahead) as a yes. Consent needs an unambiguous answer.
+- The emergency rules matched keywords on word boundaries without negation or tense, so a past fire that is now out and “fire illa, street light dhaan problem” both triggered P0 fire. Layer 3 fixed this on 2026-11-30, with negated and past-tense checks in Tamil, English, and Tanglish ([E020](TEST-EVIDENCE.md#e020--layer-3-checks-green)).
+- The consent word list accepted “சொல்லுங்க” (go ahead) as a yes. Layer 3's consent no longer does. Layer 2's own list still does until Layer 2 calls the session.
