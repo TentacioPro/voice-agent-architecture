@@ -1,0 +1,13 @@
+<section id="turndetector" class="c">
+<p class="eyebrow">01 · Our own Tamil turn detector</p>
+<h2>Knowing when a Tamil speaker has finished</h2>
+<p class="lede" style="width:1600px">LiveKit’s turn detector has no Tamil. We trained our own on Smart Turn, a Whisper-encoder classifier exported to INT8 ONNX, then audited it before trusting it.</p>
+<table class="tbl" style="margin-top:44px">
+<tr class="head"><th style="width:12%">Version</th><th style="width:44%">What we measured</th><th style="width:44%">What we decided</th></tr>
+<tr><td>v1</td><td>tamil-eot telephony audio: dev AUC 0.93, but about 13% of mid-turn pauses cut</td><td>Shadow scoring only</td></tr>
+<tr><td>v2</td><td>0.98 AUC on 180 IndicVoices clips, 106 ms p95 on 2 CPU threads. Audit: speakers leak across splits, a fade gives away the label, the noise is non-commercial. FLEURS 0.73 AUC; 64% of three-pause turns cut.</td><td>No decisions. The agent uses speech-to-text endpointing today.</td></tr>
+<tr><td>v2.1</td><td>Speaker-disjoint splits, no fade, right-aligned input, commercial-safe noise</td><td>Allowed to decide only after ≤10% false interruptions and ≤10% missed turns on our own Tamil and Tanglish test set, and only to extend a wait</td></tr>
+</table>
+<div class="foot"><p>Model: huggingface.co/abizhek/tamil-turn-detector-ckpt (private) · audit 30 Nov 2026</p><p class="pg"></p></div>
+<aside>We'd rather show the numbers that didn't hold up than ship a model that interrupts people.</aside>
+</section>

@@ -75,7 +75,7 @@ section { box-sizing: border-box !important; }
 <p class="eyebrow">01 · What runs today</p>
 <h2>A working Tamil voice loop, tested end to end</h2>
 <div class="grid g4" style="margin-top:56px">
-<div class="rise" style="--i:0"><p class="num">388</p><p class="numlabel">automated checks passing, each shown failing before its fix</p></div>
+<div class="rise" style="--i:0"><p class="num">391</p><p class="numlabel">automated checks passing, each shown failing before its fix</p></div>
 <div class="rise" style="--i:1"><p class="num">4</p><p class="numlabel">layers, each owning its own checks: media, call runtime, workflow and Studio</p></div>
 <div class="rise" style="--i:2"><p class="num">13,221</p><p class="numlabel">Tamil Nadu local bodies routable by official LGD code</p></div>
 <div class="rise" style="--i:3"><p class="num">0</p><p class="numlabel">government logins, OTPs or CAPTCHAs automated</p></div>
@@ -86,6 +86,20 @@ section { box-sizing: border-box !important; }
 </div>
 <div class="foot"><p>Test run: 30 Nov 2026, pytest on the submitted branch, plus a synthetic Tamil voice caller through the Docker stack</p><p class="pg"></p></div>
 <aside>These numbers were re-run on 29 November, not copied from earlier logs. The golden gate replays 35 multi-turn conversations, including Tamil script, transliterated Tamil, multi-ward areas and a live electrical hazard. We are explicit about what isn’t built: we don’t file for the citizen yet; we hand them a ready filing for an official channel.</aside>
+</section>
+
+<section id="turndetector" class="c">
+<p class="eyebrow">01 · Our own Tamil turn detector</p>
+<h2>Knowing when a Tamil speaker has finished</h2>
+<p class="lede" style="width:1600px">LiveKit’s turn detector has no Tamil. We trained our own on Smart Turn, a Whisper-encoder classifier exported to INT8 ONNX, then audited it before trusting it.</p>
+<table class="tbl" style="margin-top:44px">
+<tr class="head"><th style="width:12%">Version</th><th style="width:44%">What we measured</th><th style="width:44%">What we decided</th></tr>
+<tr><td>v1</td><td>tamil-eot telephony audio: dev AUC 0.93, but about 13% of mid-turn pauses cut</td><td>Shadow scoring only</td></tr>
+<tr><td>v2</td><td>0.98 AUC on 180 IndicVoices clips, 106 ms p95 on 2 CPU threads. Audit: speakers leak across splits, a fade gives away the label, the noise is non-commercial. FLEURS 0.73 AUC; 64% of three-pause turns cut.</td><td>No decisions. The agent uses speech-to-text endpointing today.</td></tr>
+<tr><td>v2.1</td><td>Speaker-disjoint splits, no fade, right-aligned input, commercial-safe noise</td><td>Allowed to decide only after ≤10% false interruptions and ≤10% missed turns on our own Tamil and Tanglish test set, and only to extend a wait</td></tr>
+</table>
+<div class="foot"><p>Model: huggingface.co/abizhek/tamil-turn-detector-ckpt (private) · audit 30 Nov 2026</p><p class="pg"></p></div>
+<aside>We'd rather show the numbers that didn't hold up than ship a model that interrupts people.</aside>
 </section>
 
 <section id="who" class="c alt">
@@ -169,6 +183,24 @@ section { box-sizing: border-box !important; }
 <p class="lede" style="width:1560px; margin-top:56px">Each step starts only when the previous one meets the quality gates on the next slide.</p>
 <div class="foot"><p>NammaKural · Round 2</p><p class="pg"></p></div>
 <aside>The pilot is deliberately narrow: one ward, one issue type, one open portal, so every claim can be checked. Chennai comes next because GCC’s form is open. Statewide rollout needs district data and the other departments’ public channels. Real scale comes from a government partner API, which removes the copy-and-paste step and lets us report status back to the citizen.</aside>
+</section>
+
+<section id="finale" class="c alt">
+<p class="eyebrow">04 · Status and road to the finale</p>
+<h2>Where it stands today, and what lands by 13 December</h2>
+<div class="grid g2" style="margin-top:44px; gap:40px">
+<div class="card"><h3>Today · 30 Nov</h3><p class="body">One Docker command, no keys to start. A Tamil voice call runs end to end with Sarvam: consent, understanding, LGD routing, follow-up questions and a live draft card. 391 checks pass. Runs locally, with no real callers yet.</p></div>
+<div class="card"><h3>Open now</h3><p class="body">Role-separated Studio with eval suites and a reviewer queue (built, on a branch). Studio’s trace views on the new events. Public deployment. Turn detector v2.1.</p></div>
+</div>
+<table class="tbl" style="margin-top:40px">
+<tr class="head"><th style="width:14%">By</th><th>Step</th></tr>
+<tr><td>3 Dec</td><td>Merge Layer 2’s seam work and Layer 4 Phase B. The publish gate runs on real evaluations.</td></tr>
+<tr><td>6 Dec</td><td>Seven end-to-end scenarios (water, Tanglish garbage, streetlight, a correction, fire, declined consent, reconnect), first with fake providers, then with Sarvam</td></tr>
+<tr><td>9 Dec</td><td>Staging in Mumbai: a GCP VM and LiveKit Cloud India, with a public link, tested on real phones</td></tr>
+<tr><td>11 Dec</td><td>Turn detector v2.1 in shadow mode. Tamil review of prompts and emergency clips. Calls from consenting test speakers.</td></tr>
+<tr><td>13 Dec</td><td>Finale: a hosted demo with measured numbers</td></tr>
+</table>
+<div class="foot"><p>NammaKural Voice · github.com/TentacioPro/voice-agent-architecture</p><p class="pg"></p></div>
 </section>
 
 <section id="metrics" class="c">
