@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-01-media
-version: 10
-content_sha256: 17853569bca332c8b4047489ac19e0d6891af64d9b55ac54ae15f683bf518414
+version: 11
+content_sha256: 5fdb056723371b660f2ad35c46e6859907325655b1145d329eac0fdfbd4fd901
 type: layer
 title: Layer 1 — Media and audio front end
 description: Browser and SIP transport, audio frames, track lifecycle, and media acceptance.
@@ -135,6 +135,7 @@ Planning for Layer 1 production acceptance closed on 2026-11-30. The plan does n
 - Production access uses short-lived, room-scoped tokens from the signed-in app identity. Reject cross-room joins and rate-limit the token endpoint.
 - Restrictive networks need TURN over TLS and TCP on port 443 proven from outside the staging network, including UDP-blocked and carrier-grade NAT mobile networks. The UDP-then-relay fallback may threaten the 5 s setup target there.
 - Production needs a live one-way-audio check, for example the client publishing while the agent hears no audio energy for several seconds. It alerts with a trace slice.
+- The Emergency view ([D026](DECISIONS.md#d026--emergencies-bypass-the-agent)) is not built. The ported Studio caller page shows a hazard screen only after the agent detects an emergency, so it depends on media, ASR, and the agent ([E017](TEST-EVIDENCE.md#e017--prototype-review-of-nammakural-studio)).
 - SDK, LiveKit, and browser upgrades rerun the deterministic gates. Active probes run in production. The load gates rerun when a traffic forecast (peak calls starting per minute × average call duration, plus burst headroom) replaces the provisional 50 calls.
 
 ## Next steps for app calling

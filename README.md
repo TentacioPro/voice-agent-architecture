@@ -1,7 +1,7 @@
 ---
 id: voice-agent.notebook
-version: 12
-content_sha256: 19c3fa267684b10fcb853ef38c4e34561db10f97cee153a274ce017e6af529fe
+version: 13
+content_sha256: 22196e2eec7b3d79de2f35f4a535e69342526f3240d6418cbbc33f531345e3ad
 type: index
 title: Voice agent project notebook
 description: Entry point for resuming and updating the fixed project notebook.
@@ -16,7 +16,7 @@ sections:
 
 # Voice agent project notebook
 
-Start with [Current state](STATE.md). The active work is **Layer 1 acceptance for the Tamil Nadu civic grievance app launch**. All four layers are planned. React calls survive a caller-only link drop in the lab, and the console reports dead air. Next, add bandwidth, jitter, burst loss, TURN/TLS, and the 10 s retry state to the impair gate, then qualify physical mobile audio and the hosted agent. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk)
+Start with [Current state](STATE.md). The active work is the **Layer 3 cycle for the Tamil Nadu civic grievance launch**, alongside the open Layer 1 gates. All four layers are planned, the nammakural-studio code is ported into the layer packages, and the agent design is flow-driven and conversational on Sarvam. React calls survive link drop, jitter, and burst loss in the lab. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk)
 
 [Architecture diagram](../voice-agent-architecture.html) · [Folder picture](../voice-agent-architecture-folder.png) · [Runtime and test commands](runtime/README.md)
 

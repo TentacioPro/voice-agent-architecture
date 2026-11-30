@@ -1,7 +1,7 @@
 ---
 id: voice-agent.decisions
-version: 10
-content_sha256: 015a7aa90de2674a715b8b0a88ea2f8c0f12798778cef1e259ea7e1bcbb70436
+version: 11
+content_sha256: 3d6899afce317e5a1b45c4a9a0f94aa2e5587e66671feb92641abb5464c82028
 type: decision-log
 title: Decision log
 description: Numbered user directions, design choices, and implementation choices.
@@ -42,6 +42,10 @@ sections:
   d034--pinned-shaping-profiles-and-in-order-replies: Fixed netem profiles on the caller's media and a hard in-order reply check.
   d035--reuse-the-nammakural-studio-code: Port the studio prototype into the layer packages, revising D001's exclusion.
   d036--pin-and-lint-exceptions-for-the-ported-code: Sarvam 1.9.0, locked pyyaml and pydantic, and the scoped ruff ignores.
+  d037--flow-driven-conversational-turns: The flow decides what happens; the LLM words routine replies inside a per-turn contract.
+  d038--sarvam-as-the-provider-baseline: Sarvam STT, LLM, and TTS replace the earlier vendor candidates for the Tamil launch.
+  d039--tamil-nadu-research-data-as-layer-3-data: Provenance, review status, and which golden-case expectations carry over.
+  d040--layer-order-cycle-and-completion-levels: Layer 3, 2, 4 order, the per-layer cycle, gate tiers, and built, lab-complete, and production-complete.
 ---
 
 # Decision log
@@ -267,3 +271,37 @@ Reuse the nammakural-studio prototype's code. This revises the exclusion in [D00
 **User direction** · 2026-11-30
 
 Three pins are exceptions to the two-week rule in [D032](#d032--review-codebase-health-after-each-layer-stage). `livekit-plugins-sarvam` 1.9.0, released 2026-11-25, requires `livekit-agents` 1.9.0, which the runtime already pins. `pyyaml` 6.0.4 and `pydantic` 2.14.4 stay at the versions already locked. The other new pins were all released before 2026-11-16: `fastapi` 0.163.1, `uvicorn` 0.54.0, `httpx` 0.28.1, and the `uv_build` 0.13.8 backend, which installs `voice_runtime` into the environment. In the ported folders, ruff ignores UP042, E741, B033, B007, UP041, and UP012 until a later cleanup clears them. UP042 stays unapplied because `StrEnum` changes `str()` output. B008 allows `fastapi.Depends` and the Studio's `auth.require` dependency factory. The UP006, UP035, and UP045 annotation fixes were applied as a separate commit. [Ruff settings](runtime/pyproject.toml)
+
+## D037 — Flow-driven conversational turns
+
+**User direction** · 2026-11-30
+
+The flow decides what happens; the LLM decides how to say it. The prototype wrote every reply in code. The launch agent instead lets the LLM word routine replies and clarifications, so it can take several details in one answer, follow code-switching, and sound natural. Code keeps every state decision. Each turn runs in this order:
+
+1. The safety guard runs in code. A hit plays prerecorded guidance with no LLM.
+2. The LLM reading and the deterministic NLU, gazetteer, and validators update revisioned typed state in Layer 3.
+3. The flow builds a turn contract: the goal, the facts the reply may mention, the language mix, a length cap, and forbidden claims.
+4. Routine replies and clarifications come from the LLM under that contract. Consent, read-back, the seal step, the receipt, and emergency guidance come from fixed templates with exact values.
+5. The filing-claim guard and a grounding check run before TTS. Any place, number, or office named must exist in state.
+6. The seal stays in code: two confirmations bound to the same draft revision.
+7. If the LLM misses its 400 ms deadline, the flow's scripted prompt for the same goal plays. The prototype's scripted prompts survive only as this fallback.
+
+This narrows the prototype's rule that no LLM writes civic replies, and builds on [D022](#d022--interruption-stage-timeouts-and-failure-behavior) and [D028](#d028--guard-filing-claims-before-speech). Calling the LLM on most turns is the main latency risk. [Layer 2 design](02-call-runtime-and-voice-engines.md#flow-driven-conversational-turns)
+
+## D038 — Sarvam as the provider baseline
+
+**User direction** · 2026-11-30
+
+Use Sarvam for speech-to-text (`saaras`), the LLM (`sarvam-105b`), and text-to-speech (`bulbul`), as the prototype does. It answers the open question of Tamil support that the earlier candidates left. Deepgram, OpenAI, and Cartesia drop to alternatives. This revises the candidate list in [D008](#d008--treat-provider-choices-as-candidates) and [D020](#d020--two-latency-gates-and-a-mumbai-cascade). The Mumbai worker, the latency gates, and the data-handling checks still apply. The prototype's own measurements are prior evidence only: server-side reply p50 707 ms and p90 1,359 ms over 28 turns, 1.2 to 1.4 s on turns that call the LLM, and barge-in about 850 ms. Short Tamil words such as “உறுதி” are often misheard, so the seal leans on the screen tap plus one spoken word. [Prior evidence](02-call-runtime-and-voice-engines.md#prior-evidence-from-the-prototype)
+
+## D039 — Tamil Nadu research data as Layer 3 data
+
+**User direction** · 2026-11-30
+
+Bring the research data from NammaKural branch `voice/grievance-e2e-flow-v1` in as versioned Layer 3 data with provenance (repository, commit, path, and `checked_on`): the intent routing draft at `b532d8c`, the channel directory at `d6a7928`, and the routing golden cases at `194ab94`. Treat it as a 29 Nov draft under the directory owner from [D025](#d025--tamil-nadu-civic-grievance-launch-workflow). Unconfirmed routes and channels go to review and are never acted on. Normalize district names to Tamil Nadu's 38. From the golden cases, carry only route and slot expectations. Their `fsm_state` and spoken-text assertions stay behind, for the same reason the prototype's suites did in [D035](#d035--reuse-the-nammakural-studio-code). [Assessment](03-shared-context-workflow-and-actions.md#tamil-nadu-research-data)
+
+## D040 — Layer order, cycle and completion levels
+
+**User direction** · 2026-11-30
+
+Work the layers in the order 3, 2, 4, then the remaining Layer 1 pieces and the cross-layer flows. Layer 3 needs no lab or providers, the research data feeds it, and the Layer 2 turn contract depends on it. Each layer goes through one cycle: prune what the design drops, reshape to the layer's seams, write red-first gates that are proven to fail on their bug, implement until green, then close with the codebase-health review, Update md file system, and a commit. Gates follow Layer 1's four tiers: every change, lab, staging, and human. A layer is **built** when its launch section exists in code, **lab-complete** when every deterministic and lab gate is green and stable over 10 runs with a clean health review, and **production-complete** when its staging and human gates are met on the pinned build with the required sample sizes. The demo and deck need every layer lab-complete plus a hosted run of each flow. Launch needs production-complete. [Completion status](STATE.md#layer-completion)

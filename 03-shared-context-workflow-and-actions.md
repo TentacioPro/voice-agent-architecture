@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-03-context
-version: 3
-content_sha256: 9d1a916e7a1d91a989eed9a272755481bb61d986684b3d5a17cfd383e703d2e9
+version: 4
+content_sha256: 40673743070bb283c1766df6d4f1ad76c66dc8e7e85064bcfd1b5d38460eb65e
 type: layer
 title: Layer 3 — Shared context, workflow and actions
 description: Typed speech evidence, conversation memory, workflow policy, durable actions, and the civic grievance launch workflow.
@@ -14,6 +14,8 @@ sections:
   caller-access-and-data-rules: Service identity, adult pilot, sign-in, consent, Aadhaar, and third-party data.
   knowledge-and-retrieval: Source modes, pinned and live knowledge, the 150 ms lookup, pgvector, aliases, and untrusted text.
   acceptance-fixtures: The first workflow fixture and the combined emergency, reconnect, and location-conflict fixture.
+  tamil-nadu-research-data: What the research data holds, its quality, and how each file is used.
+  findings-from-the-prototype: Emergency false positives and the consent word list.
 ---
 
 # Layer 3 — Shared context, workflow and actions
@@ -101,4 +103,23 @@ Emergencies interrupt the draft flow. [D026](DECISIONS.md#d026--emergencies-bypa
 - **First workflow fixture.** A Tamil–English grievance with a spoken location correction and a supporting photo. The correction replaces the earlier value, conflicting evidence is surfaced, the route is justified by a versioned source, and an unexpected hang-up leaves exactly one recoverable draft.
 - **Combined fixture.** A Tamil–English caller reports an immediate danger mid-grievance, reconnects after 6 s, and uploads a photo whose GPS conflicts with the spoken location. The emergency guidance plays immediately, the reconnect preserves exactly one draft, and the location conflict remains visible for review. The closing message gives the internal draft reference and explains the next step. The cross-layer checks are in the [Layer 4 combined acceptance gate](04-security-observability-and-release.md#combined-acceptance-gate).
 - **Open from the studio port.** `workflow/postcall/` imports the Studio database and case transitions from `studio_platform/studio/`, a Layer 3 to Layer 4 dependency. Move the case store into `workflow/` in the redesign. Post-call outbox delivery, retries, and the sweeper are unverified ([E016](TEST-EVIDENCE.md#e016--studio-code-port-verification)).
-- **Next data.** In the redesign phase, the Tamil Nadu research data on NammaKural branch `voice/grievance-e2e-flow-v1` becomes versioned Layer 3 data and seed acceptance checks: the intent routing draft at `b532d8c`, the channel directory at `d6a7928`, and the routing golden cases at `194ab94`.
+- **Next data.** The Tamil Nadu research data becomes versioned Layer 3 data and seed acceptance checks. See [Tamil Nadu research data](#tamil-nadu-research-data).
+
+## Tamil Nadu research data
+
+From NammaKural branch `voice/grievance-e2e-flow-v1`, assessed on 2026-11-30. Import it with provenance and keep it under the directory owner's review. [D039](DECISIONS.md#d039--tamil-nadu-research-data-as-layer-3-data)
+
+| File | Contents | Quality | Use |
+|---|---|---|---|
+| Intent routing draft (`b532d8c`) | 17 intents with Tamil and English keywords; routes per local-body type (GCC, corporation, municipality, town and village panchayat); per-intent slot asks with `required_for` per channel; 19 channel contracts with 132 form fields | 17 of 85 routes are marked UNCONFIRMED. 60 of 132 fields have an unknown `required` flag. One intent, `live_wire_fallen_pole`, is P0. | Complaint schemas, routing rules, and the turn contract's next field to ask |
+| Channel directory (`d6a7928`) | 358 public channels with source URL, `checked_on`, `open_without_login`, and `agent_use` (221 submit with mandate, 117 tell the citizen, 20 prefilled handoff) | 323 confirmed and 35 not. The district field has 47 distinct values for 38 districts, so names need normalizing. | The versioned routing directory and the honest closing |
+| Routing golden cases (`194ab94`) | 16 cases, for example Madurai garbage is not Chennai, Hosur is a corporation, Tambaram is not GCC, no invented ward for a village, a live wire in Trichy is P0, and a ration complaint asks for no Aadhaar | They assert routes and slots, not wording | Seed acceptance checks |
+| Live golden cases (20) and analytics golden cases (35) | Utterances from earlier calls | Slot and district expectations are reusable; `fsm_state` and spoken-text assertions are not | Utterances and slot expectations only |
+| Telemetry events (2,129) | Redacted timing events from older builds | Partial build attribution | A latency baseline only |
+
+## Findings from the prototype
+
+Observed in the prototype before the port ([E017](TEST-EVIDENCE.md#e017--prototype-review-of-nammakural-studio)), so they apply to the ported `workflow/civic` code until fixed:
+
+- The emergency rules match keywords on word boundaries without negation or tense. A past fire that is now out and “fire illa, street light dhaan problem” both trigger P0 fire. The acceptance checks need negated and past-tense cases in every language profile.
+- The consent word list accepts “சொல்லுங்க” (go ahead) as a yes. Consent needs an unambiguous answer.

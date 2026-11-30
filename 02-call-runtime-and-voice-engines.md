@@ -1,13 +1,15 @@
 ---
 id: voice-agent.layer-02-runtime
-version: 5
-content_sha256: eaea322c291eb7338f1a5a8074287f98ac8f4293c6d01875ef291766d39b6401
+version: 6
+content_sha256: 5db216d4de41a9437c255e55a16035afb42323933810af4a6d862bed28361805
 type: layer
 title: Layer 2 — Call runtime and voice engines
 description: Streaming cascade, speech-native challenger, turn-taking, and controlled playback.
 sections:
   scope-and-voice-engines: Responsibilities and the three speech paths.
   launch-decisions: Latency gates, cascade budget, provider routes, interruption, stage timeouts, failure behavior, filing guard, and pinned agent configuration.
+  flow-driven-conversational-turns: The per-turn order, the turn contract, reply classes, guards, and the scripted fallback.
+  prior-evidence-from-the-prototype: Sarvam latency, barge-in, and recognition measured by the prototype, with their limits.
   code-to-reuse: SDK hooks, VAD, provider adapters, and reference code.
   integration-contract: Layer boundaries and hosted engine admission criteria.
   runtime-invariants: Turn ownership, playback cancellation, confirmation, and stale work.
@@ -44,7 +46,7 @@ Planned on 2026-11-30 for the India app launch. [D020](DECISIONS.md#d020--two-la
 |---|---|
 | **Latency gates** | 500 ms p95 from the caller's last word to the first useful audible response, and 900 ms p95 to the start of the substantive answer on ordinary turns. An approved acknowledgment counts for the first gate only when it says what is actually happening, such as “I'll check Tuesday's availability”, and plays when the tool gateway confirms the lookup started. A model proposal alone does not trigger it. Generic “one moment” and listening sounds such as “mm-hmm” do not count. Tool-dependent results have their own workflow deadline. Release acceptance uses caller-side fixtures. Production monitors estimated speech-to-playback timing. Timeouts count as misses. |
 | **Cascade allowance** | Plan on about 300 ms for turn detection, remaining ASR, LLM time to the first speakable phrase, and TTS first audio until the acoustic media measurements return. Attribute each part on one caller-side trace. The stages must overlap: streaming ASR, semantic turn detection tuned on launch-language fixtures, and cancellable generation from stable partials. Keep workers and supported provider connections warm and report cold first turns separately. Stage p95s do not add up to the end-to-end p95. |
-| **Region and providers** | Run the worker in LiveKit Cloud's India agent region, `ap-south` (Mumbai). Prefer India endpoints for ASR, LLM, and TTS. Deepgram, OpenAI, and Cartesia remain candidates until each configured route passes measured latency and data-handling requirements, including verified zero-retention terms. An endpoint outside India qualifies only if policy permits it and the full cascade meets its gates under load. [Turn-taking tuning](https://docs.livekit.io/agents/logic/turns/tuning/) |
+| **Region and providers** | Run the worker in LiveKit Cloud's India agent region, `ap-south` (Mumbai). Prefer India endpoints for ASR, LLM, and TTS. Sarvam is the provider baseline ([D038](DECISIONS.md#d038--sarvam-as-the-provider-baseline)). Each configured route still has to pass measured latency and data-handling requirements, including verified zero-retention terms. Deepgram, OpenAI, and Cartesia are alternatives. An endpoint outside India qualifies only if policy permits it and the full cascade meets its gates under load. [Turn-taking tuning](https://docs.livekit.io/agents/logic/turns/tuning/) |
 | **Engines** | Ship the cascade first. Keep hosted speech-to-speech as a post-launch challenger, compared on the same receiver-side tests for latency, interruption, exact readbacks, and tool correctness before agent creators can select it. |
 | **Interruption** | 200 ms p95 from genuine caller speech onset to the pause or clear command. With Layer 1's 150 ms clear-to-silence gate, measure onset-to-audible-stop directly against about 350 ms. Pause early, then classify. Resume the same reply for a backchannel when safe. Cancel it for a correction and block late LLM text and TTS chunks. Include Tamil–English clips with “aama”, “seri”, and “illa”. |
 | **Stage timeouts** | ASR finalization 300 ms, LLM first speakable phrase 400 ms, and TTS first audio 200 ms. These are safety ceilings, and hitting one is a stage failure. They sum to the 900 ms substantive gate, so typical stage p95s must sit well below them. Measure the 500 ms and 900 ms gates independently. |
@@ -53,6 +55,31 @@ Planned on 2026-11-30 for the India app launch. [D020](DECISIONS.md#d020--two-la
 | **Emergency priority** | Approved prerecorded emergency guidance takes priority over the current reply at the playback gate. It needs no retrieval, LLM, or live TTS. Layer 3 owns detection. |
 | **Agent configuration** | Resolve and pin the published agent version and the runtime release at call start. Enforce deadlines, playback cancellation, permissions, and confirmation rules the same way for every configuration. Render tables, URLs, abbreviations, and numbers for speech. Layer 3 keeps the exact typed values. |
 | **Retrieval on the voice path** | Start one scoped lookup from a stable partial transcript in parallel with turn detection, under a 150 ms hard deadline that includes query embedding. Cancel it when the caller corrects themselves. Layer 3 owns sources and scope. |
+
+## Flow-driven conversational turns
+
+The flow decides what happens; the LLM decides how to say it. [D037](DECISIONS.md#d037--flow-driven-conversational-turns)
+
+| Step | Owner | What happens |
+|---|---|---|
+| 1. Safety | Layer 3 code | The safety guard checks the turn. A hit plays prerecorded guidance at the playback gate with no LLM. |
+| 2. Understand | Layer 3 | The LLM reading and the deterministic NLU, gazetteer, and validators update revisioned typed state. |
+| 3. Contract | Layer 3 flow | The goal (ask for a field, disambiguate places, answer a help question, read back, close), the facts the reply may mention, the language mix, a length cap, and forbidden claims. |
+| 4. Word the reply | Layer 2 | Routine replies and clarifications come from the LLM under the contract. Consent, read-back, the seal step, the receipt, and emergency guidance use fixed templates with exact values. |
+| 5. Guard | Layer 2 | The filing-claim guard and a grounding check: any place, number, or office named must exist in state, as the prototype's helpline number check does. |
+| 6. Seal | Layer 3 code | Two confirmations bound to the same draft revision. |
+| 7. Fallback | Layer 2 | When the LLM misses its 400 ms first-phrase deadline, play the flow's scripted prompt for the same goal. |
+
+To keep step 4 inside the latency gates: stream the first clause, keep the contract prompt short and cacheable, and measure a faster model early. The first end-to-end flow decides whether this design holds.
+
+## Prior evidence from the prototype
+
+The prototype measured these on its self-hosted stack with a synthetic caller. They are planning inputs, not evidence for this repository. [D038](DECISIONS.md#d038--sarvam-as-the-provider-baseline)
+
+- Server-side reply time, from user stop to agent speech: p50 707 ms and p90 1,359 ms over 28 turns. On civic turns, 500 ms of it is the fixed end-of-turn wait. Turns that call `sarvam-105b` took 1.2 to 1.4 s. The clock is the server's, not the caller's.
+- Barge-in: agent audio stopped 859 ms (civic) and 828 ms (helpline) after the caller started talking over it with `min_words: 0`, and 1,828 to 3,390 ms with `min_words: 1`. The target here is about 350 ms from speech onset to audible stop.
+- No Tamil turn-detection model exists, so end of turn is Sarvam's endpointing plus a fixed 0.5 s, and backchannels can interrupt in VAD mode.
+- Short Tamil words are weak: “உறுதி” was misheard in most synthetic tries.
 
 ## Code to reuse
 

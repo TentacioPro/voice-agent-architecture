@@ -1,17 +1,18 @@
 ---
 id: voice-agent.state
-version: 14
-content_sha256: c6d0fe168fa68016a74823de9e4da4c350eb84b1beb44dd531ae9756fdf00d20
+version: 15
+content_sha256: db674989b6c50a1361e5df3b1152d43d1787b2a9c0227ac1d389165bf3bf2145
 type: checkpoint
 title: Current state
 description: Active scope and the first open gate for the next session.
-active_scope: Layer 1 acceptance for the Tamil Nadu civic grievance app launch
-checkpoint: All four layers are planned for the civic grievance agent platform. React calls survive link drop, jitter, and burst loss in the lab. A 64 kbit/s cap and burst loss show open delay findings. TURN/TLS, devices, the 10 s retry state, and the hosted agent are open. The nammakural-studio code is ported into the layer packages unchanged, and publishing is blocked until new eval suites exist.
+active_scope: Layer 3 cycle for the civic grievance workflow, alongside the open Layer 1 gates
+checkpoint: All four layers are planned for the civic grievance agent platform. React calls survive link drop, jitter, and burst loss in the lab. A 64 kbit/s cap and burst loss show open delay findings. TURN/TLS, devices, the 10 s retry state, and the hosted agent are open. The nammakural-studio code is ported into the layer packages on main, and publishing is blocked until new eval suites exist. The flow-driven conversational design and Sarvam baseline are decided; the Layer 3 cycle is next.
 read_first: where-to-resume
 sections:
   where-to-resume: Latest result, staging gates, blockers, and next action.
   open-choices: What launch planning settled and the choices that remain open.
   other-layers: Implementation and verification status outside the active scope.
+  layer-completion: Each layer's level: built, lab-complete, or production-complete.
   constraints-to-carry-forward: User directions that still apply.
 ---
 
@@ -31,7 +32,7 @@ The impair gate now also shapes the caller's media with pinned bandwidth, jitter
 
 The first open gate is to shorten the watchdog's lost-call threshold so **Retry** or **End call** appears by 10 s, then run the same cases over direct WebRTC and forced TURN/TLS. Alongside it, choose a supported minimum link bandwidth, and test whether dropping RED or capping the Opus bitrate removes the 64 kbit/s queue. Collect receiver jitter-buffer statistics from the Python RTC SDK to confirm or rule out the burst-loss delay, which would add directly to agent turn latency. The lab has no TURN server yet, so this needs one or a staging route. Keep the unexplained stale-reply burst from E011 under watch with inbound retransmission evidence. Then repeat the device and acoustic cases on physical iOS Safari and Android Chrome behind staging HTTPS, and confirm the watchdog thresholds on mobile links. Rerun the same faults with the hosted ASR, LLM, and TTS cascade to separate transport silence from provider or playback silence. [Architecture crosswalk](01-media-and-audio-front-end.md#architecture-diagram-crosswalk) · [Readiness matrix](01-media-and-audio-front-end.md#app-calling-production-readiness)
 
-The nammakural-studio prototype's code from commit `58a8f0f` now sits in the layer packages on branch `port/studio-code`, unchanged apart from imports and paths. Its tests and eval suites were not ported, so the Studio publish check blocks every publish until new suites exist. Lint, imports, and the default Layer 1 gate pass after the port. The Studio API, post-call outbox, civic agents, studio worker, and Studio UI are unverified. Each layer file lists its open items from the port. The next phase is the flow-driven conversational redesign. In that phase, the Tamil Nadu research data on NammaKural branch `voice/grievance-e2e-flow-v1` becomes versioned Layer 3 data and seed acceptance checks. See [D035](DECISIONS.md#d035--reuse-the-nammakural-studio-code), [D036](DECISIONS.md#d036--pin-and-lint-exceptions-for-the-ported-code), and [E016](TEST-EVIDENCE.md#e016--studio-code-port-verification).
+The nammakural-studio prototype's code from commit `58a8f0f` now sits in the layer packages on `main` (`4ecf827`, [E018](TEST-EVIDENCE.md#e018--main-after-merging-the-port)), unchanged apart from imports and paths. Its tests and eval suites were not ported, so the Studio publish check blocks every publish until new suites exist. Lint, imports, and the default Layer 1 gate pass after the port. The Studio API, post-call outbox, civic agents, studio worker, and Studio UI are unverified. Each layer file lists its open items from the port. The next phase is the Layer 3 cycle on a fresh branch from `main`: prune the FSM-only code, import the Tamil Nadu research data with provenance, write red-first routing, draft, confirmation, emergency, and redaction checks, then implement until green. Layer 2's flow-driven conversational turns follow, then Layer 4. See [D037](DECISIONS.md#d037--flow-driven-conversational-turns) through [D040](DECISIONS.md#d040--layer-order-cycle-and-completion-levels). The demo target is 5 to 9 recorded flows, which needs every layer lab-complete plus a hosted run of each flow. See [D035](DECISIONS.md#d035--reuse-the-nammakural-studio-code), [D036](DECISIONS.md#d036--pin-and-lint-exceptions-for-the-ported-code), and [E016](TEST-EVIDENCE.md#e016--studio-code-port-verification).
 
 Repository tooling: run the `codebase-health` skill after each layer stage and before a commit. Ruff and ESLint must exit clean, and the lab runs for one session at a time. See [D032](DECISIONS.md#d032--review-codebase-health-after-each-layer-stage), [D033](DECISIONS.md#d033--run-one-lab-at-a-time), [E013](TEST-EVIDENCE.md#e013--lint-gate-and-console-hooks-fix), and [E014](TEST-EVIDENCE.md#e014--lab-in-use-refusal). The console's Vite 7.3.6 dev-server advisory is open, with 7.3.8 as the fix.
 
@@ -71,6 +72,17 @@ Still open:
 | [Layer 2](02-call-runtime-and-voice-engines.md) | Earlier work left a hosted-cascade worker and lab coverage for controlled playback and a spoken correction with scripted STT. Launch decisions are planned: two latency gates, the Mumbai worker, stage ceilings, interruption timing, the filing guard, and pinned agent configuration. Hosted provider calls and all of these rules remain unimplemented. The studio port added a second worker on Sarvam with the civic and helpline agents, unverified, and the two workers merge in the redesign. The speech-native challenger is post-launch. |
 | [Layer 3](03-shared-context-workflow-and-actions.md) | Design only. The civic grievance workflow, emergency path, caller access rules, and retrieval design are planned. The typed context service, draft store, retrieval index, workflow authorization, and durable tool ledger are open implementation work. The studio port added the prototype's civic core and post-call outbox, not yet aligned with this design. |
 | [Layer 4](04-security-observability-and-release.md) | The staging console has role access codes, media diagnostics, and bounded in-memory trace export. Studio, the four roles, retention, alerting, canary, and the security baseline are planned. Production identity, durable telemetry, Studio, alerting, canary, and rollback remain open. The studio port added the prototype's Studio API and UI, unverified, and publishing is blocked until new eval suites exist. |
+
+## Layer completion
+
+Levels are defined in [D040](DECISIONS.md#d040--layer-order-cycle-and-completion-levels).
+
+| Layer | Level | What is missing for the next level |
+|---|---|---|
+| 1 Media | Close to lab-complete | The 10 s retry state, TURN in the lab, the Emergency view, and the draft card. Production-complete needs devices, staging, and sample sizes. |
+| 2 Voice | Partly built, unverified | The merged worker, flow-driven turns, guards, the fallback, and their gates |
+| 3 Workflow | Ported, unverified | The research data, the revisioned state API, emergency negation, and red-first checks |
+| 4 Platform | Ported, unverified | Publisher separation, eval suites for the publish gate, Postgres, trusted proxy and bounded rate limit, and its gates |
 
 ## Constraints to carry forward
 

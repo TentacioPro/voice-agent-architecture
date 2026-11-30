@@ -1,7 +1,7 @@
 ---
 id: voice-agent.test-evidence
-version: 14
-content_sha256: 6f4a214c559d213994e631769ebc47bfcb574fee56d00a90973cf7844a6bf00a
+version: 15
+content_sha256: ce51acaa2ca68ce751b568613b9f3fe807b2f465c229e155b18a520afdebe74b
 type: test-evidence
 title: Test evidence
 description: Observed test runs with commands, conditions, and verification limits.
@@ -22,6 +22,8 @@ sections:
   e014--lab-in-use-refusal: The lab script refusing to start against another session's running stack.
   e015--shaped-caller-media-bandwidth-jitter-and-burst-loss: Pinned netem profiles on the caller's media, per-direction delay, and two open findings.
   e016--studio-code-port-verification: Lint, imports, relocated data paths, and the Layer 1 gate after the studio port.
+  e017--prototype-review-of-nammakural-studio: The prototype's own tests, evals, and an emergency-rule probe before the port.
+  e018--main-after-merging-the-port: Fast-forward merges into main and the checks run there.
   record-the-next-run: Required evidence fields for a new test result.
 ---
 
@@ -235,6 +237,21 @@ Not covered here: forced TURN/TLS, Wi-Fi-to-mobile handoff, physical devices, th
 - **Worker image.** The image built, and the entrypoint at `voice/worker.py` started and stopped on missing configuration, as expected without secrets.
 
 Not verified, because the prototype's tests were not ported: the Studio API's other routes, including auth, versions, the publish check's other rules, calls, snapshots, cases, and audit; post-call outbox delivery, retries, and the sweeper; both civic agents' turn behavior; the studio worker and recorder on a live Sarvam call; the evals runner, which has no suites; and the Studio UI in a browser. The impair gate did not run, because no media or watchdog logic changed.
+
+## E017 — Prototype review of nammakural-studio
+
+**2026-11-30** · Read-only review of `D:\nammakural-studio` at `58a8f0f`, with its 16 uncommitted files present, using its own virtual environment and no `SARVAM_API_KEY`. [D035](DECISIONS.md#d035--reuse-the-nammakural-studio-code)
+
+- `python -m pytest`: `29 passed in 4.89s`. `scripts/dead_code.py`: 0 problems.
+- Evals with `--repeat 1`: `civic_golden` 22/22, `civic_e2e` 6/6, `civic_consent` 6/6, none skipped. These assert the finite-state flow, which the redesign replaces.
+- Emergency rule probe against the Tamil–Tanglish locale. Live danger triggered correctly: a fallen live wire (P0 electrical), an unconscious neighbour (P0 medical). “தீர்த்து வைங்க” (resolve it) did not trigger fire. Two false positives: a past fire that is now out (“போன வாரம் தீ பிடிச்சது, இப்போ சரியாயிடுச்சு”) and a negated one (“fire illa, street light dhaan problem”) both triggered P0 fire. The rules match keywords on word boundaries with no handling for negation or tense.
+- Code reading found three more items, not run: consent accepts “சொல்லுங்க” (go ahead) as a yes; the hazard screen appears only after the agent detects an emergency, with no always-visible Emergency button; and the public call rate limit keys on the client IP while uvicorn trusts forwarded headers only from 127.0.0.1, so behind a tunnel or proxy every caller would likely share one bucket of 5 calls per 10 minutes.
+
+These results describe the prototype's code before the port, not this repository. The ported copy is unverified until new checks exist.
+
+## E018 — Main after merging the port
+
+**2026-11-30** · Fast-forwarded `main` from `6648744` to `b8de45c` (`layer1-impairment-watchdog`) and then to `4ecf827` (`port/studio-code`), both with `--ff-only` and no conflicts. On `main`: `notebook_versions.py` checked 12 documents with no updates, ruff passed, ESLint passed, and `run-lab.ps1 -Gate layer1` gave `8 passed, 6 skipped, 3 deselected in 35.65s`. The 6 skipped cases are the impair cases, 3 more than before because `b8de45c` added the shaping profiles. The `impair` gate was not rerun on `main`.
 
 ## Record the next run
 

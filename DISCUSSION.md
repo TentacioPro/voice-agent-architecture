@@ -1,7 +1,7 @@
 ---
 id: voice-agent.discussion
-version: 6
-content_sha256: b8f12d933040cef5eba1fae1ded6757db924fee10bbcae249859d134e81f107a
+version: 8
+content_sha256: 8e34863a502e870efc91b16818054afd6a1429b83c77fbe75ddd8a86fc202a25
 type: discussion-notes
 title: Discussion notes
 description: Subject index of brainstormed designs, use cases, and examples.
@@ -73,6 +73,10 @@ This is a topic index of the conversation. Use the layer documents for detailed 
   - A hosted query embedding from Mumbai may use most of the 150 ms retrieval deadline. A local embedding model is the alternative.
   - UDP-blocked networks may push setup past 5 s while the connection falls back to TURN over TCP or TLS.
   - Proving 0.1% one-way audio needs about 3,000 clean connected calls, so the sample has to be automated.
+
+- Planning estimates from 2026-11-30, not commitments: about 2 to 3 weeks to a recorded demo of 5 to 9 flows on the ported code, with Layer 2 latency as the gate for everything after it. Application code at launch is expected around 10,000 to 13,000 lines plus 6,000 to 9,000 lines of tests. Two ported modules already exceed a reviewable size: `studio_platform/studio/app.py` (982 lines) and `workflow/civic/core/orchestrator.py` (848). Size limits per module and per layer, and porting the prototype's `dead_code.py`, were proposed for the codebase-health skill but not decided.
+- Loop engineering was deferred. Unattended agent loops need executable checks: rules written as Given/When/Then, asserted at the boundary the caller sees, run against a faked world (fake clock, scripted providers), with a binary threshold and proof that the check fails on its bug. Acceptance checks stay read-only to the implementing agent, and a holdout set catches tuning to visible examples.
+- The prototype's tests were not ported because they would pull the redesign back toward the finite-state flow. Checks that survive a redesign assert routes, slots, state, and side effects, never reply wording.
 
 ## Reliability, governance and releases
 

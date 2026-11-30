@@ -1,7 +1,7 @@
 ---
 id: voice-agent.layer-04-governance
-version: 4
-content_sha256: 70453224a0b8e3aadcba86a33027df0a3759db607736d850fd56272546f8600b
+version: 5
+content_sha256: af59d4af3eb26a1209291099a20317da237226925f234efdf9ffae5fb04d9b3f
 type: layer
 title: Layer 4 — Security, observability and release
 description: Identity, data handling, traces, operator studio, the agent platform, and release gates.
@@ -120,3 +120,5 @@ These checks extend the [Layer 3 combined fixture](03-shared-context-workflow-an
 - A failed draft write produces no receipt.
 - Declined recording consent produces no audio artifact.
 - A concurrent publish cannot change the canary's pinned version.
+
+**Open from the prototype review** ([E017](TEST-EVIDENCE.md#e017--prototype-review-of-nammakural-studio)): the ported public call endpoint rate-limits by client IP in an in-memory dict, and uvicorn trusts forwarded headers only from 127.0.0.1. Behind a tunnel or proxy, every caller would likely share one bucket of 5 calls per 10 minutes, and the dict only grows. Set the trusted proxy addresses and move the limit to a bounded store before any public link.
