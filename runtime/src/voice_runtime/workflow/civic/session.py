@@ -17,6 +17,8 @@ Rules owned here:
   and returns to the confirm step (D042).
 - Aadhaar is redacted from text and readings before anything is stored or spoken (D027).
 - Exact speech (consent, read-back, receipt, safety) comes from templates in data, per language profile.
+- One turn ID spans both layers: a turn or a consent answer carries Layer 2's ID, and the snapshot and the draft
+  record it. The seal words belong here: Layer 2 asks `is_confirmation(text)` (D050).
 
 The domain half (reading an utterance, the field schema, routing) is a `DomainPlugin`; the civic
 grievance plug-in is `research.CivicPlugin`. `legacy` serves the ported orchestrator until the Layer 2
@@ -42,7 +44,15 @@ from voice_runtime.workflow.civic.core.flow_engine import DeclarativeFlowEngine,
 from voice_runtime.workflow.civic.core.privacy_firewall import AADHAAR_MARK, PrivacyFirewall
 from voice_runtime.workflow.civic.core.safety_guard import SafetyGuard, SafetyVerdict
 from voice_runtime.workflow.civic.draft_store import DraftStore, Lifecycle
-from voice_runtime.workflow.civic.research import DATA_VERSION, CivicPlugin, DataRef, Place, RoutingResult
+from voice_runtime.workflow.civic.research import (
+    DATA_VERSION,
+    CivicPlugin,
+    DataRef,
+    Place,
+    RoutingResult,
+    find_phrase,
+    tokens,
+)
 from voice_runtime.workflow.protocol import DomainPlugin, SessionProtocol
 
 __all__ = [
@@ -90,6 +100,7 @@ class TurnEvidence:
     confidence: float = 0.9
     slot_readings: Mapping[str, Any] = field(default_factory=dict)
     source: str = "voice"
+    turn_id: str = ""  # Layer 2's ID for this turn; empty numbers the turn here
 
 
 @dataclass(frozen=True)
@@ -302,13 +313,20 @@ class GrievanceSession:
         self._check_danger: EmergencyVerdict | None = None  # a suppressed mention, awaiting "is there danger now?"
         self._emergency_flag = False
         self._redactions: tuple[str, ...] = ()
+        self._turn_label: str | None = None  # Layer 2's ID for the last turn, when it gave one
+        self._checked: tuple[str, SafetyVerdict] | None = None  # the last evaluate_emergency(): its text and verdict
         if self.legacy is not None:
             self.flow_state = FlowSessionState(session_id=self.call_id)
             self.case = CaseRecord(session_id=self.call_id, channel_id=self.legacy.channel_id)
 
     @property
     def turn_id(self) -> str:
+        if self._turn_label:
+            return self._turn_label
         return f"{self.call_id}#{self._turns}" if self._turns else ""
+
+    def _label_turn(self, turn_id: str) -> None:
+        self._turn_label = turn_id or None
 
     def _payload(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -338,6 +356,7 @@ class GrievanceSession:
         self.draft_id = draft_id
         self._revision = revision
         self._turns = p.get("turns", 0)
+        self._turn_label = p.get("turn_id") or None
         self._consent_source = (p.get("consent") or {}).get("source")
         self._fields = {k: FieldState(**{**v, "candidates": tuple(v["candidates"])}) for k, v in p.get("fields", {}).items()}
         self._place = Place(**p["place"]) if p.get("place") else None
@@ -378,7 +397,9 @@ class GrievanceSession:
 
     # ---- consent ----
 
-    def grant_consent(self, source: Literal["screen", "spoken"] = "spoken") -> Snapshot:
+    def grant_consent(self, source: Literal["screen", "spoken"] = "spoken", turn_id: str = "") -> Snapshot:
+        if turn_id:
+            self._label_turn(turn_id)
         if self.consent != "granted":
             self.consent = "granted"
             rec = self.store.get_or_create(self.call_id)
@@ -390,15 +411,17 @@ class GrievanceSession:
                 self._save()
         return self.snapshot()
 
-    def answer_consent(self, text: str) -> Snapshot:
+    def answer_consent(self, text: str, turn_id: str = "") -> Snapshot:
         """The emergency rules run first; a reported danger is never taken as only a consent answer."""
+        if turn_id:
+            self._label_turn(turn_id)
         self._new_emergency = False
         self._register(self.safety.check_deterministic(text))
         if self._hold:
             return self.snapshot()
         ans = consent_answer(text, self.locale_cfg["consent_words"])
         if ans is True:
-            return self.grant_consent("spoken")
+            return self.grant_consent("spoken", turn_id)
         if ans is False:
             return self.withdraw_consent()
         self.consent_tries += 1
@@ -452,6 +475,7 @@ class GrievanceSession:
         if not v.triggered and pending is not None and v.suppressed is None:
             self._check_danger = pending
             self._answer_danger_check(text)
+        self._checked = (text, v)
         return v
 
     def continue_after_emergency(self) -> Snapshot:
@@ -464,11 +488,16 @@ class GrievanceSession:
 
     # ---- turns ----
 
-    async def apply(self, ev: TurnEvidence, *, expected_revision: int) -> Snapshot:
+    async def apply(
+        self, ev: TurnEvidence, *, expected_revision: int, emergency: SafetyVerdict | None = None,
+    ) -> Snapshot:
+        """One caller turn. `emergency` is this turn's verdict from `evaluate_emergency(ev.text)`; the rules run
+        again only when it is missing or is not the verdict this session gave for these words."""
         async with self._lock:
             if expected_revision != self.revision:
                 raise StaleRevision(f"reading for revision {expected_revision}, current is {self.revision}")
-            self._new_emergency = False
+            checked, self._checked = self._checked, None
+            reuse = emergency is not None and checked is not None and checked[0] == ev.text and checked[1] is emergency
             scrubbed = self.privacy.scrub(ev.text)
             kinds = list(scrubbed.redactions_applied)
             readings: dict[str, Any] = {}
@@ -479,13 +508,19 @@ class GrievanceSession:
                         kinds.append("aadhaar")
                 readings[k] = v
             self._redactions = tuple(kinds)
-            await self.evaluate_emergency(ev.text)
+            if reuse:
+                self._new_emergency = bool(emergency.triggered)  # type: ignore[union-attr]
+            else:
+                self._new_emergency = False
+                await self.evaluate_emergency(ev.text)
+                self._checked = None
             if expected_revision != self.revision:  # re-check after the classifier await
                 raise StaleRevision(f"revision moved to {self.revision} during the turn")
             if self.consent != "granted" or self.lifecycle().state == "finalized":
                 return self.snapshot()  # nothing is recorded
 
             self._turns += 1
+            self._label_turn(ev.turn_id)
             frozen = self.sealed and not self._is_correction(scrubbed.redacted_text)
             before = {k: f.value for k, f in self._fields.items()}
             if self.legacy is None and not frozen:
@@ -494,6 +529,11 @@ class GrievanceSession:
                 self._revision += 1
             self._save()
             return self.snapshot()
+
+    def is_confirmation(self, text: str) -> bool:
+        """A short answer holding one of the locale's seal words: a sentence that mentions one is not a seal."""
+        words = tokens(text)
+        return 0 < len(words) <= 3 and any(find_phrase(tokens(p), words) is not None for p in self.locale_cfg["seal_phrases"])
 
     def _is_correction(self, text: str) -> bool:
         """A correction verb or a negation from the locale data. It reopens a sealed draft only when the

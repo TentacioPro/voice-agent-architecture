@@ -72,7 +72,6 @@ def test_the_llm_reading_runs_when_the_goal_is_still_unfilled(make):
     asyncio.run(go())
 
 
-@pytest.mark.xfail(strict=True, reason="until Layer 3 adds is_confirmation(text) (D050); voice/ reads seal_phrases")
 def test_layer2_never_reads_seal_phrases():
     root = Path(voice_pkg.__file__).parent
     hits = [str(p.relative_to(root)) for p in root.rglob("*.py") if "seal_phrases" in p.read_text(encoding="utf-8")]

@@ -21,7 +21,6 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from voice_runtime.voice.definition import CallPin
-from voice_runtime.voice.turn import layer3_pending as l3
 from voice_runtime.voice.turn.acknowledgements import Acknowledgements
 from voice_runtime.voice.turn.contract import ReplySource, TurnContract, build_contract
 from voice_runtime.voice.turn.emergency import EmergencyAudio
@@ -31,7 +30,7 @@ from voice_runtime.voice.turn.playback import Generation, PlaybackGate
 from voice_runtime.voice.turn.providers import AudioChunk, CallerTurn, LLMReading, Reader, Synth, Worder
 from voice_runtime.voice.turn.trace import TurnTrace
 from voice_runtime.workflow.civic.research import find_phrase, tokens
-from voice_runtime.workflow.civic.session import NotReady, Snapshot, StaleRevision
+from voice_runtime.workflow.civic.session import NotReady, Snapshot, StaleRevision, TurnEvidence
 from voice_runtime.workflow.protocol import SessionProtocol
 
 ReadingPolicy = Literal["when_unfilled", "always"]
@@ -64,6 +63,11 @@ class _Speculation:
 
 class _Superseded(Exception):
     """The turn was superseded while a provider was working; nothing more of it may play or be applied."""
+
+
+def _turn_number(turn_id: str) -> int:
+    tail = turn_id.rsplit("#", 1)[-1] if turn_id else ""
+    return int(tail) if tail.isdigit() else 0
 
 
 def _norm(text: str) -> str:
@@ -104,7 +108,7 @@ class TurnRunner:
         self._epoch = 0
         self._work: asyncio.Task | None = None
         self._closed = False
-        self._local = 0
+        self._local = _turn_number(session.turn_id)  # a resumed call keeps counting
         self._count = 0
         self._history: dict[tuple[str, str | None], list[str]] = {}
         self._ack_audio: dict[str, list[Any]] = {}
@@ -117,7 +121,7 @@ class TurnRunner:
         self._call_id = f"{pin.call_id}#call"
         self.trace.emit("call_pinned", self._call_id, 0, level=pin.definition.level, language=pin.definition.language,
                         filing_claims=filing_guard.version, acknowledgements=self.acknowledgements.version,
-                        language_markers=markers_version(), turn_detection=pin.definition.turn_detection,
+                        language_markers=markers_version(session.locale_cfg), turn_detection=pin.definition.turn_detection,
                         tts=dict(pin.definition.tts))
 
     # ---- public ----
@@ -125,19 +129,17 @@ class TurnRunner:
     async def start(self) -> TurnOutcome:
         """The opening: the consent template, exact speech. Prepares the acknowledgement audio first."""
         await self._prepare_acks()
-        tid = self._turn_id(False)
+        tid = self._turn_id()
         return await self._own(lambda epoch: self._template_reply(tid, self.session.snapshot(), epoch, None), tid)
 
     async def run_turn(self, turn: CallerTurn) -> TurnOutcome:
         """One committed caller turn through steps 1-7. A newer call supersedes this one."""
-        snap = self.session.snapshot()
-        applies = snap.consent == "granted"
-        tid = self._turn_id(applies)
+        tid = self._turn_id()
         return await self._own(lambda epoch: self._turn(turn, tid, epoch), tid)
 
     async def screen_action(self, action: Literal["consent", "confirm", "continue"], revision: int) -> TurnOutcome:
         """A tap on the caller's page, tied to the revision the page showed. Consent and confirmation are Layer 3's."""
-        tid = self._turn_id(False)
+        tid = self._turn_id()
         return await self._own(lambda epoch: self._screen(action, revision, tid, epoch), tid)
 
     def on_pause(self, text: str) -> None:
@@ -221,9 +223,10 @@ class TurnRunner:
 
     # ---- turn ownership ----
 
-    def _turn_id(self, applies: bool) -> str:
+    def _turn_id(self) -> str:
+        """Layer 2 issues every turn's ID; Layer 3 records it on the turns and consent answers it applies (D050)."""
         self._local += 1
-        return l3.next_turn_id(self.session, self.pin.call_id, applies, self._local)
+        return f"{self.pin.call_id}#{self._local}"
 
     async def _own(self, body: Callable[[int], Coroutine[Any, Any, TurnOutcome]], tid: str) -> TurnOutcome:
         if self._closed:
@@ -263,7 +266,7 @@ class TurnRunner:
         consented = snap.consent == "granted"
         verdict = None
         if not consented:
-            snap = l3.answer_consent(s, turn.text, tid)
+            snap = s.answer_consent(turn.text, turn_id=tid)
             triggered = snap.emergency.triggered and snap.emergency.new_this_turn
         else:
             verdict = await s.evaluate_emergency(turn.text)
@@ -289,17 +292,17 @@ class TurnRunner:
             else:
                 self._drop_speculation("speculation_discarded", "settled")
             try:
-                snap = await l3.apply(s, turn.text, turn.confidence, slots, expected_revision=read_at, turn_id=tid,
-                                      emergency=verdict)
+                snap = await s.apply(TurnEvidence(turn.text, turn.confidence, slots, turn_id=tid),
+                                     expected_revision=read_at, emergency=verdict)
             except StaleRevision:  # the draft moved while the LLM read: drop the reading, keep the caller's words
                 self.trace.emit("reading_stale", tid, s.revision, read_at=read_at)
-                snap = await l3.apply(s, turn.text, turn.confidence, {}, expected_revision=s.revision, turn_id=tid,
-                                      emergency=verdict)
+                snap = await s.apply(TurnEvidence(turn.text, turn.confidence, turn_id=tid),
+                                     expected_revision=s.revision, emergency=verdict)
             self._live(epoch)
             self.trace.emit("applied", tid, snap.revision, l3_turn=snap.turn_id)
 
             # 6. the seal, in code: a spoken confirmation of the revision read this turn
-            if goal_before.kind == "confirm" and snap.next_goal.kind == "confirm" and l3.is_confirmation(s, turn.text):
+            if goal_before.kind == "confirm" and snap.next_goal.kind == "confirm" and s.is_confirmation(turn.text):
                 try:
                     snap = s.confirm(snap.revision, "spoken")
                 except (StaleRevision, NotReady):
@@ -485,7 +488,7 @@ class TurnRunner:
     async def _screen(self, action: str, revision: int, tid: str, epoch: int) -> TurnOutcome:
         s = self.session
         if action == "consent":
-            l3.grant_consent(s, tid)
+            s.grant_consent("screen", turn_id=tid)
         elif action == "confirm":
             try:
                 s.confirm(revision, "screen")

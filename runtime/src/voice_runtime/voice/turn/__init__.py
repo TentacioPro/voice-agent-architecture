@@ -23,7 +23,7 @@ One caller turn runs these steps in order. Every Layer 3 call is on the public s
    `session.fallback_prompt(goal)` exactly. `llm` goals at the guided or open level stream from the worder.
 5. Guards on each complete clause before TTS: `FilingGuard`, then `GroundingGuard` against
    `snap.speakable_facts` with `grounding=True`. A failure drops the clause and plays the fallback.
-6. The seal, in code. On a `confirm` goal a seal phrase from the locale's `seal_phrases` gives
+6. The seal, in code. On a `confirm` goal, `session.is_confirmation(text)` (Layer 3's seal words) gives
    `session.confirm(snap.revision, "spoken")`. A screen tap gives `session.confirm(revision, "screen")`
    and a screen consent `session.grant_consent("screen")`. `StaleRevision` and `NotReady` speak the
    current goal's template; nothing claims a seal the session did not record.
