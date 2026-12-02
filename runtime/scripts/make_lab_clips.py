@@ -41,6 +41,9 @@ def main() -> None:
                      "review": "needs_tamil_review", "status": "lab-only"})
     manifest = {
         "id": "civic-lab", "stage": "lab", "languages": list(languages), "architectures": ["civic_flow"],
+        # A filler only when a reply is really slow: scripted replies start in about a second, and a filler before
+        # each of them sounded mechanical in the 1 Dec scripted calls.
+        "deadlines": {"ack_by_ms": 1100},
         "emergency_clips": refs,
         "default_agent": {"agent_id": "civic-ta", "version": "lab", "architecture": "civic_flow", "language": "ta-IN",
                           "level": "guided", "tts": {"provider": "sarvam"}, "stt": {"provider": "sarvam"},

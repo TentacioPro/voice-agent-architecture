@@ -1,0 +1,37 @@
+{
+ "name": "Streetlight, location said before the issue",
+ "why": "The 30 Nov demo call: the caller gave the place, paused, then the problem. The place was dropped and asked again, and the read-back left it out.",
+ "steps": [
+  {
+   "say": "ஆமா"
+  },
+  {
+   "say": "அண்ணா நகர் டவர் பார்க் பின்னாடி",
+   "then_pause": 0.4
+  },
+  {
+   "say": "தெருவிளக்கு ரெண்டு நாளா எரியல"
+  },
+  {
+   "say": "ராஜ் அவென்யூ தெரு"
+  },
+  {
+   "say": "ஆமா"
+  },
+  {
+   "say": "ஆமா, சரிதான்"
+  },
+  {
+   "say": "சரி, ஆமா"
+  },
+  {
+   "say": "நன்றி"
+  }
+ ],
+ "expect": {
+  "draft_saved": true,
+  "agent_mentions": [
+   "சென்னை பெருநகர"
+  ]
+ }
+}

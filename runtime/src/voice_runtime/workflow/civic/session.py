@@ -296,6 +296,7 @@ class GrievanceSession:
         self._revision = 0
         self._turns = 0
         self._fields: dict[str, FieldState] = {}
+        self._unanswered: dict[str, int] = {}  # how many replies in a row left an asked field unfilled
         self._place: Place | None = None
         self._place_candidates: tuple[Place, ...] = ()
         self._road_class = "local"
@@ -498,6 +499,7 @@ class GrievanceSession:
             if self.legacy is None and not frozen:
                 self._read(scrubbed.redacted_text, readings)
                 self._take_bare_answer(asked, scrubbed.redacted_text)
+                self._cap_reasks(asked, scrubbed.redacted_text)
             if {k: f.value for k, f in self._fields.items()} != before:
                 self._revision += 1
             self._save()
@@ -513,6 +515,19 @@ class GrievanceSession:
             ans = consent_answer(text, self.locale_cfg["consent_words"])
             if ans is not None:
                 self._set(asked.field, "yes" if ans else "no", "valid", "answer")
+
+    def _cap_reasks(self, asked: Goal, text: str) -> None:
+        """A detail question is asked at most twice. On the second unclear reply the caller's own words are kept
+        as a tentative answer (a yes-or-no field is taken as no), so the call moves on instead of looping.
+        The issue and the place are never skipped: routing needs them."""
+        field = asked.field or ""
+        if asked.kind != "ask_field" or field in ("issue", "location") or self._filled(field):
+            self._unanswered.pop(field, None)
+            return
+        self._unanswered[field] = self._unanswered.get(field, 0) + 1
+        if self._unanswered[field] >= 2:
+            value = "no" if field in YES_NO_FIELDS else (text.strip() or "not given")
+            self._set(field, value, "tentative", "reask_cap")
 
     def _is_correction(self, text: str) -> bool:
         """A correction verb or a negation from the locale data. It reopens a sealed draft only when the
@@ -645,8 +660,10 @@ class GrievanceSession:
             return goal("emergency_hold")
         if self.legacy is None and self._check_danger is not None:
             return goal("check_danger")
+        if self.consent == "refused":
+            return Goal("closing", None, "template", "consent.refused")
         if self.consent != "granted":
-            return goal("consent")
+            return goal("consent") if self.consent_tries == 0 else Goal("consent", None, "template", "consent.reask")
         if self.sealed:
             return goal("closing")
         if self.legacy is not None:
@@ -720,7 +737,17 @@ class GrievanceSession:
             issue=facts.get("issue", {}).get(lang, ""),
             local_body=facts.get("local_body", {}).get(lang, ""),
             reference=self.draft_id or "",
+            place=self._landmark_phrase(lang),
         )
+
+    def _landmark_phrase(self, lang: str) -> str:
+        """The caller's nearby street or landmark for the read-back, as ", <words> அருகே" / " near <words>".
+        The place itself is still named only by its official label; a Tamil prompt carries no Latin text."""
+        f = self._fields.get("location_landmark")
+        words = str(f.value).strip(" .,") if f is not None and f.value else ""
+        if not words or (lang == "ta" and re.search(r"[A-Za-z]", words)):
+            return ""
+        return f", {words} அருகே" if lang == "ta" else f" near {words}"
 
     def _check_danger_number(self) -> str:
         return self._check_danger.number if self._check_danger else ""

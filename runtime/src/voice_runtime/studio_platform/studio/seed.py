@@ -24,6 +24,8 @@ SEED_AGENTS = [
         "description": "Tanglish-first civic complaint intake for Tamil Nadu. Deterministic flow; double-confirm seal in code.",
         "config": {
             "architecture": "civic_flow",
+            # Scripted replies (D043): exact, fast speech; the LLM still reads free speech into slots.
+            "level": "scripted",
             "language": "ta-IN",
             "stt": {"provider": "sarvam", "model": "saaras:v3", "mode": "transcribe", "keyterms": [], "high_vad_sensitivity": True},
             "tts": {"provider": "sarvam", "model": "bulbul:v3", "speaker": "kavitha", "pace": 1.0},

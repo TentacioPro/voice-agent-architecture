@@ -194,11 +194,14 @@ class FlowAgent(Agent):
         self.runner = runner
         self.publish_card = publish_card or (lambda c: None)
         self._tasks: set[asyncio.Task] = set()
+        self._turn_task: asyncio.Task | None = None
+        self._turn_text = ""
 
-    def _spawn(self, coro: Any) -> None:
+    def _spawn(self, coro: Any) -> asyncio.Task:
         task = asyncio.create_task(coro)
         self._tasks.add(task)
         task.add_done_callback(self._done)
+        return task
 
     def _done(self, task: asyncio.Task) -> None:
         self._tasks.discard(task)
@@ -211,9 +214,16 @@ class FlowAgent(Agent):
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         conf = getattr(new_message, "transcript_confidence", None)
-        turn = CallerTurn(new_message.text_content or "", 0.9 if conf is None else max(conf, 0.0),
-                          final_at=time.monotonic())
-        self._spawn(self.runner.run_turn(turn))
+        text = (new_message.text_content or "").strip()
+        # A caller who pauses mid-thought produces two finals. If the reply to the first has not finished,
+        # supersede it and take both pieces as one turn, so "Anna Nagar ... streetlight" keeps the place.
+        if self._turn_task is not None and not self._turn_task.done():
+            self.runner.supersede()
+            self._turn_task.cancel()
+            text = f"{self._turn_text} {text}".strip()
+        self._turn_text = text
+        turn = CallerTurn(text, 0.9 if conf is None else max(conf, 0.0), final_at=time.monotonic())
+        self._turn_task = self._spawn(self.runner.run_turn(turn))
         raise StopResponse()
 
     async def control(self, payload: str) -> str:

@@ -3,11 +3,13 @@
 # Layer 2 plays when the LLM misses its deadline. Placeholders are filled only from the session's
 # fields and labels. A Tamil template carries no Latin text; the draft reference is the one exception.
 prompts_id: civic_prompts_tn
-version: 1.0.0
+version: 1.1.0
 
 templates:
   ta:
-    consent.ask: வணக்கம்! இது ஒரு சுயாதீனமான புகார் வரைவு சேவை. உங்கள் புகாரைப் பதிவு செய்ய உங்கள் விவரங்களைக் குறித்துக்கொள்ளலாமா? ஆமா அல்லது இல்லை என்று சொல்லுங்க.
+    consent.ask: வணக்கம்! இது ஒரு சுயாதீனமான புகார் வரைவு சேவை. உங்க புகாரைப் பதிவு செய்யலாமா? ஆமா அல்லது வேண்டாம் சொல்லுங்க.
+    consent.reask: மன்னிக்கவும், சரியா கேட்கல. உங்க புகாரைப் பதிவு செய்யலாமா? ஆமா அல்லது வேண்டாம் சொல்லுங்க.
+    consent.refused: சரிங்க, எதுவும் பதிவு செய்யவில்லை. நன்றி, வணக்கம்!
     emergency.hold: இது அவசர நிலை. உடனே {numbers} எண்ணை அழைக்கவும். பாதுகாப்பான இடத்துக்குச் செல்லுங்க. புகாரைத் தொடர விரும்பினால் சொல்லுங்க.
     check_danger.ask: இப்போது அங்கே யாருக்காவது ஆபத்து இருக்கா? ஆமா அல்லது இல்லை என்று சொல்லுங்க.
     ask_field.issue: என்ன பிரச்சனை என்று சுருக்கமாகச் சொல்லுங்க.
@@ -15,13 +17,15 @@ templates:
     ask_field.location_landmark: பக்கத்தில் உள்ள தெரு பெயர் அல்லது முக்கிய இடம் சொல்ல முடியுமா?
     ask_field.generic: '{field} சொல்ல முடியுமா?'
     disambiguate.location: எந்த ஊர் அல்லது நகரம் என்று சொல்ல முடியுமா?
-    confirm.readback: '{local_body} பகுதியில் {issue} பற்றிய புகார். சரியா? சரி என்றால் உறுதி என்று சொல்லுங்க.'
+    confirm.readback: '{local_body} பகுதியில்{place} {issue} பற்றிய புகார். சரியா? சரி என்றால் உறுதி என்று சொல்லுங்க.'
     confirm.after_screen: திரையில் உறுதி கிடைத்தது. இப்போ உறுதி என்று ஒரு முறை சொல்லுங்க.
     confirm.again: கேட்டேன். இன்னொரு முறை உறுதி என்று சொல்லுங்க, இல்ல திரையில் உறுதி பொத்தானை அழுத்துங்க.
     closing.goodbye: நன்றி, வணக்கம்!
     closing.receipt: உங்கள் வரைவு உள் மதிப்பாய்வுக்காகச் சேமிக்கப்பட்டது. உங்கள் வரைவு எண் {reference}. இதைச் செயலியில் பார்க்கலாம். அரசிடம் புகார் அளிப்பது தனிப் படி.
   en:
-    consent.ask: Hello! This is an independent grievance-drafting service. May I note your details to prepare your grievance? Please say yes or no.
+    consent.ask: Hello! This is an independent grievance-drafting service. May I record your complaint? Please say yes or no.
+    consent.reask: Sorry, I didn't catch that. May I record your complaint? Please say yes or no.
+    consent.refused: All right, nothing has been recorded. Thank you, goodbye!
     emergency.hold: This is an emergency. Call {numbers} now and move to a safe place. Tell me if you want to continue the draft.
     check_danger.ask: Is anyone in danger there right now? Please say yes or no.
     ask_field.issue: Briefly, what is the problem?
@@ -29,7 +33,7 @@ templates:
     ask_field.location_landmark: Can you tell me a street name or a landmark nearby?
     ask_field.generic: Could you tell me the {field}?
     disambiguate.location: Which town or city is that in?
-    confirm.readback: A complaint about {issue} in {local_body}. Is that right? If so, please say confirm.
+    confirm.readback: A complaint about {issue}{place} in {local_body}. Is that right? If so, please say confirm.
     confirm.after_screen: Got your tap on the screen. Now please say confirm once.
     confirm.again: Heard you. Say confirm once more, or tap confirm on the screen.
     closing.goodbye: Thank you, goodbye!

@@ -6,6 +6,8 @@ languages:
 - en
 architectures:
 - civic_flow
+deadlines:
+  ack_by_ms: 1100
 emergency_clips:
 - guidance_id: guidance/P0_ELECTRICAL_HAZARD
   language: en

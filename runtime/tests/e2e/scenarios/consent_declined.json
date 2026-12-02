@@ -1,0 +1,12 @@
+{
+ "name": "Caller declines consent",
+ "why": "A no must end the call honestly with nothing saved.",
+ "steps": [
+  {
+   "say": "வேண்டாம்"
+  }
+ ],
+ "expect": {
+  "draft_saved": false
+ }
+}

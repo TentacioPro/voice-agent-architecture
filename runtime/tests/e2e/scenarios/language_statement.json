@@ -1,0 +1,39 @@
+{
+ "name": "Caller states their language at consent",
+ "why": "'I speak Tamil' at the consent question got an acknowledgement followed by the whole consent speech again.",
+ "steps": [
+  {
+   "say": "நான் தமிழ்ல பேசுறேன்"
+  },
+  {
+   "say": "சரி, ஆமா"
+  },
+  {
+   "say": "வேளச்சேரி மெயின் ரோட்ல குப்பை ஒரு வாரமா எடுக்கல"
+  },
+  {
+   "say": "விஜயநகர் பஸ் ஸ்டாப் பக்கத்துல"
+  },
+  {
+   "say": "ஆமா"
+  },
+  {
+   "say": "ஆமா, சரிதான்"
+  },
+  {
+   "say": "சரி, ஆமா"
+  },
+  {
+   "say": "ஆமா"
+  },
+  {
+   "say": "ஆமா, சரிதான்"
+  },
+  {
+   "say": "சரி, ஆமா"
+  }
+ ],
+ "expect": {
+  "draft_saved": true
+ }
+}

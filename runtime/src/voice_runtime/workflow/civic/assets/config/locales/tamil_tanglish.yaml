@@ -1,7 +1,7 @@
 locale_id: tamil_tanglish_in
 language_code: ta-IN
 timezone: Asia/Kolkata
-version: 2.3.0
+version: 2.4.0
 endpointing_ms:
   YES_NO: 600
   SHORT_CHOICE: 650
@@ -306,7 +306,16 @@ readback_accept_phrases:
 - சரின்னு சொல்லுவோம்ல
 - கரெக்ட்
 seal_phrases:
+# The read-back asks "சரியா?", so its natural answers count too; the seal still needs two confirmations.
 - உறுதி
+- ஆமா
+- ஆமாம்
+- சரி
+- சரிதான்
+- கரெக்ட்
+- correct
+- aama
+- sari
 - கன்ஃபார்ம்
 - கன்பார்ம்
 - urudhi

@@ -1,0 +1,30 @@
+{
+ "name": "A misheard word at the read-back",
+ "why": "A garbled reply at the confirm step replayed the whole summary word for word.",
+ "steps": [
+  {
+   "say": "ஆமா"
+  },
+  {
+   "say": "அண்ணா நகர்ல தெருவிளக்கு ரெண்டு நாளா எரியல"
+  },
+  {
+   "say": "டவர் பார்க் பக்கத்துல"
+  },
+  {
+   "say": "ஆமா"
+  },
+  {
+   "say": "ஒரு நிமிஷம்"
+  },
+  {
+   "say": "ஆமா, சரிதான்"
+  },
+  {
+   "say": "சரி, ஆமா"
+  }
+ ],
+ "expect": {
+  "draft_saved": true
+ }
+}
